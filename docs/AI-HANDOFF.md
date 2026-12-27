@@ -270,3 +270,47 @@ AI prototype done criteria:
 ## Product-owner decision — ADR-0001
 
 **27 December 2026:** The product owner approved Kotlin + Jetpack Compose + Material 3 for the Android feasibility prototype. Implementation is limited to the approved UI toolkit and prototype shell. Production acceptance remains conditional on Arabic/RTL, accessibility, Compose UI test, and low-tier-device validation. ADR-0002 (Room/DataStore), ADR-0003 (DI), and ADR-0004 (AI runtime) remain unapproved; do not implement those choices without separate approval.
+
+
+## 9. Current Android focus-session runtime prototype — 27 December 2026
+
+**Branch:** `feat/android-focus-prototype`  
+**Latest known implementation commit at handoff update:** `409c6b74e7ccd531817fa8f3a246298d0f3594e6` (documentation update; check the live branch head before continuing).
+
+The product owner approved the bounded device-prototype direction in ADR-0005:
+- Focus session starts only from an explicit in-app user action.
+- A user-visible ongoing notification includes a Stop action.
+- Swiping Quran First from Recent Apps is not a Stop Session command.
+- Android active-app/system stop controls and force-stop remain respected.
+- No reboot auto-start or guarantee after process death.
+- Approval is for side-loaded device feasibility only. DEC-003 remains BLOCKED for public/Play distribution.
+
+Current code added on the feature branch:
+- `FocusSessionService.kt`: user-started, notification-backed foreground-service prototype declared as `specialUse` for this feasibility build only.
+- Monitoring polls UsageEvents on a dedicated HandlerThread, for only the developer test package allowlist `com.whatsapp` and `com.shopee.id`.
+- Selected package identifiers are used transiently in memory only; no usage timeline, persistence, logs, network upload, or server telemetry.
+- Service uses `START_NOT_STICKY`; it does not silently recreate session state after process death.
+- `onTaskRemoved` does not stop the service.
+- Runtime controls request POST_NOTIFICATIONS where required and provide in-app/notification stop actions.
+- `FocusEngine` includes task-removal no-op and LIMITED handling, with unit tests.
+- Diagnostics identify the new runtime prototype stage and still mark automatic blocking overlay and focus timer as not implemented.
+
+Important limits:
+- This prototype currently tests foreground-service lifecycle and local foreground-event observation only.
+- It does not attach an automatic Blocking Overlay, does not yet present the Quran reading gate, does not grant app access, and has no timer.
+- Focus session state is in memory only. Process recreation/reboot recovery is not implemented because persistence ADR-0002 remains PROPOSED.
+- `specialUse` is not a Play approval. Google Play use-case declaration and policy acceptance remain outstanding; see DEC-003 / ADR-0005.
+- Manual Activity-owned overlay remains separate and is still removed when the Activity is destroyed.
+
+Next validation:
+1. Check the latest CI run for build, lint, unit tests and emulator UI test; report each job separately.
+2. Install the resulting debug APK on the Samsung Galaxy A52 / Android 14 only after CI build succeeds.
+3. Grant Usage Access and POST_NOTIFICATIONS, start the session, and verify the ongoing notification is present.
+4. Open WhatsApp, then Shopee; verify the notification reports a target event without displaying package identifiers.
+5. Swipe Quran First from Recent Apps; verify the notification remains and the service still detects target foreground events.
+6. Stop from the notification action; verify the notification disappears and monitoring stops.
+7. Separately test Android Settings > Apps > Active apps / Stop and force-stop. Do not expect or attempt auto-restart.
+8. Verify battery impact, foreground event latency, and behavior after Usage Access or notification revocation.
+9. Export the new diagnostic JSON. Never include package names or usage history.
+
+Do not add automatic overlay, persistence, boot receiver, timer, or package picker in the same increment. First prove the service lifecycle behavior on the Samsung device and close the relevant evidence gates.
