@@ -71,8 +71,7 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      # GitHub-hosted Linux runners do not expose KVM. Android Emulator
-      # requires explicit opt-in to its slower TCG software CPU emulation.
+      # GitHub-hosted runners use software CPU emulation when KVM is unavailable.
       ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
@@ -96,20 +95,32 @@ jobs:
       - name: Run Compose UI tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
-          profile: pixel_6
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -cores 2 -memory 2048
           script: |
+            set +e
+            adb devices -l
+            adb shell getprop sys.boot_completed
             gradle --no-daemon connectedDebugAndroidTest --stacktrace
-      - name: Upload instrumented test reports
+            test_status=$?
+            mkdir -p app/build/ci-emulator-diagnostics
+            adb devices -l > app/build/ci-emulator-diagnostics/adb-devices.txt 2>&1
+            adb logcat -d -t 3000 > app/build/ci-emulator-diagnostics/logcat.txt 2>&1
+            adb shell dumpsys activity activities > app/build/ci-emulator-diagnostics/activities.txt 2>&1
+            exit "$test_status"
+      - name: Upload instrumented test reports and emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: quran-first-instrumented-test-reports-${{ github.run_number }}
-          path: app/build/reports/androidTests/connected/debug/
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            app/build/ci-emulator-diagnostics/
           if-no-files-found: warn
           retention-days: 14
-
