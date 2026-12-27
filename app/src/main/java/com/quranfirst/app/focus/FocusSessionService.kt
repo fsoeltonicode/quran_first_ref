@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import com.quranfirst.app.MainActivity
@@ -28,7 +29,9 @@ import com.quranfirst.app.MainActivity
  * reconciled. Force-stop never triggers a restart.
  */
 class FocusSessionService : Service() {
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var monitorThread: HandlerThread
+    private lateinit var monitorHandler: Handler
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: FocusEngine? = null
     private var targetPackages: Set<String> = emptySet()
     private val seenEventKeys = LinkedHashSet<String>()
@@ -43,6 +46,8 @@ class FocusSessionService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = false
+        monitorThread = HandlerThread("QuranFirstFocusMonitor").apply { start() }
+        monitorHandler = Handler(monitorThread.looper)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -100,8 +105,8 @@ class FocusSessionService : Service() {
         seenEventKeys.clear()
         running = true
         updateNotification("Sesi uji aktif. Memantau WhatsApp dan Shopee secara lokal.")
-        handler.removeCallbacks(pollTask)
-        handler.post(pollTask)
+        monitorHandler.removeCallbacks(pollTask)
+        monitorHandler.post(pollTask)
     }
 
     private fun pollForegroundEvents() {
@@ -109,9 +114,14 @@ class FocusSessionService : Service() {
 
         if (!FocusAccess.hasUsageAccess(this)) {
             engine?.markRuntimeLimited()
-            updateNotification("Sesi dihentikan karena izin Usage Access tidak tersedia.")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            engine?.markRuntimeLimited()
+            mainHandler.post {
+                if (running) {
+                    updateNotification("Sesi dihentikan karena izin Usage Access tidak tersedia.")
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
             return
         }
 
@@ -146,8 +156,8 @@ class FocusSessionService : Service() {
             trimSeenEvents()
         }
 
-        handler.removeCallbacks(pollTask)
-        handler.postDelayed(pollTask, POLL_INTERVAL_MILLIS)
+        monitorHandler.removeCallbacks(pollTask)
+        monitorHandler.postDelayed(pollTask, POLL_INTERVAL_MILLIS)
     }
 
     private fun trimSeenEvents() {
@@ -175,7 +185,7 @@ class FocusSessionService : Service() {
     }
 
     private fun stopSession() {
-        handler.removeCallbacks(pollTask)
+        monitorHandler.removeCallbacks(pollTask)
         engine?.stop()
         engine = null
         targetPackages = emptySet()
@@ -186,7 +196,8 @@ class FocusSessionService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(pollTask)
+        monitorHandler.removeCallbacks(pollTask)
+        monitorThread.quitSafely()
         engine?.stop()
         engine = null
         running = false
