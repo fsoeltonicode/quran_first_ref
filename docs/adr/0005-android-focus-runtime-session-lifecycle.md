@@ -1,6 +1,6 @@
 # ADR-0005: Android Focus Runtime and Session Lifecycle
 
-- **Status:** PROPOSED — requires product-owner approval and Android / Google Play feasibility evidence
+- **Status:** APPROVED FOR DEVICE PROTOTYPE ONLY — product-owner approval recorded 27 December 2026; Google Play distribution and production runtime remain BLOCKED pending policy and device evidence
 - **Date:** 27 December 2026
 - **Decision owner:** Product owner + Android platform lead
 - **Scope:** Keep an explicitly started focus session independent of the launcher Activity; evaluate a compliant Android execution model for foreground observation and overlay lifecycle.
@@ -29,12 +29,12 @@ The current prototype only proves user-triggered UsageStats event lookup and man
 | AccessibilityService | Can observe UI/window events | Highly sensitive capability and Play policy constraints; not justified as a shortcut to continuous monitoring; risks exceeding product scope | Do not use for this purpose |
 | No persistent monitor; observe only while Quran First is visible | Lowest background/privacy/policy burden | Cannot reliably show a gate when a selected app is opened after Quran First leaves foreground | Safe fallback if no compliant execution model is approved |
 
-## Proposed direction (not yet approved)
+## Approved prototype direction (bounded scope)
 
 1. Introduce a platform-neutral Focus Session Controller as the sole owner of focus state transitions. It must not be owned by an Activity or overlay view.
 2. Keep the controller/domain state machine pure Kotlin. Android service, UsageStats access, capability checks, notification, and overlay windows remain platform adapters.
 3. Evaluate a user-started foreground service as the candidate runtime. Start it only from an explicit user action while Quran First is visible. It must show a truthful ongoing notification with a clear stop action.
-4. Do not select `specialUse` merely because it is available. First document the exact user-visible purpose, verify the current Android service-type requirements, and obtain the required Google Play policy assessment/declaration outcome. If no valid type and distribution path exist, do not ship continuous monitoring; use the visible-only fallback.
+4. For this side-loaded feasibility build only, declare `specialUse` with an explicit subtype because no standard type currently describes the focus-session monitor. Android documentation says the use case must be valid, not covered by another type, described in the manifest, and is reviewed by Google Play. This declaration is not Play approval. Do not ship continuous monitoring until the exact use case receives the required Play policy assessment/declaration outcome. If no valid type and distribution path exist, use the visible-only fallback.
 5. Treat Recent Apps task removal separately from force-stop. A task removal must not call the product-level Stop Session action. Test actual behavior on Samsung Android 14. Do not attempt to restart a service after force-stop or bypass Android's user/system stop controls.
 6. Persisted focus intent, deadlines, and side-effect operation IDs require a separately approved persistence decision (ADR-0002 remains PROPOSED). Until persistence is approved, this ADR does not authorize Room, DataStore, or any new storage dependency.
 7. On process recreation or service restart, reconcile actual Usage Access, overlay permission, current foreground observation freshness, and overlay attachment/visibility before resuming. Stored intent alone is not proof of an attached/visible overlay. Any ambiguous state becomes LIMITED/UNKNOWN.
@@ -59,7 +59,7 @@ The current prototype only proves user-triggered UsageStats event lookup and man
 - The ongoing notification must accurately describe the active focus session and provide an explicit stop action.
 - Overlay remains a best-effort screen-level barrier below protected system UI; it is not OS package suspension or an unbypassable lock.
 
-## Validation required before ACCEPTED
+## Validation required before production / Play distribution
 
 1. Verify current Android foreground-service type and start restrictions for the app's target SDK, including Android 14 and newer.
 2. Obtain a documented Google Play policy assessment for the exact foreground-service purpose and declaration. A local prototype build is not policy approval.
@@ -70,9 +70,13 @@ The current prototype only proves user-triggered UsageStats event lookup and man
 7. Demonstrate that no user-linked data leaves the device; no diagnostics or package names may be uploaded to CI.
 8. Obtain product-owner approval of service UX, notification copy, stop semantics, and the fallback if continuous monitoring is not policy-compliant.
 
+## Owner approval record
+
+**27 December 2026 — Product owner approved** the bounded device-prototype direction: user-started session, launcher Activity-independent runtime, a clear ongoing notification with Stop action, Recent Apps task removal does not issue Stop Session, and Android/system stop controls remain available. Approval covers side-loaded feasibility testing only. It does not approve Play distribution, continuous monitoring in production, a reboot receiver, persistence technology, or an unbypassable restriction.
+
 ## Consequences
 
-If accepted after validation, focus sessions can be architected independently of the launcher Activity, and the Recent Apps task-removal behavior can be tested as a separate lifecycle event. This still does not guarantee survival after force-stop, OS/OEM termination, reboot, or policy changes.
+If the feasibility and policy gates pass, focus sessions can be architected independently of the launcher Activity, and Recent Apps task-removal behavior can be validated as a separate lifecycle event. The approved prototype does not guarantee survival after force-stop, OS/OEM termination, reboot, or policy changes.
 
 If the foreground-service path is not valid or reliable, Quran First must not silently switch to AccessibilityService or another workaround. The supported product behavior must be reduced to the visible-only fallback or the product's focus-control promise must be revised.
 
