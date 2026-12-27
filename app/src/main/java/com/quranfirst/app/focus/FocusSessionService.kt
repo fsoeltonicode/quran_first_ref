@@ -147,9 +147,7 @@ class FocusSessionService : Service() {
                 val previous = engine?.current()
                 val current = engine?.onForegroundPackage(observedPackage)
                 if (current != null && previous != current) {
-                    updateNotification(
-                        "Aplikasi target terdeteksi. Pemantauan lokal aktif; Focus Gate otomatis belum diterapkan.",
-                    )
+                    updateNotification(TargetAppPresentation.notificationMessage(observedPackage))
                 }
             }
             trimSeenEvents()
