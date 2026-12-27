@@ -8,7 +8,7 @@ class TargetAppPresentationTest {
     @Test
     fun notificationNamesWhatsApp() {
         assertEquals(
-            "WhatsApp terdeteksi. Pemantauan lokal aktif; Focus Gate otomatis belum diterapkan.",
+            "WhatsApp terdeteksi. Gerbang fokus uji dipasang; alur membaca dan akses otomatis belum aktif.",
             TargetAppPresentation.notificationMessage("com.whatsapp"),
         )
     }
@@ -16,8 +16,16 @@ class TargetAppPresentationTest {
     @Test
     fun notificationNamesShopee() {
         assertEquals(
-            "Shopee terdeteksi. Pemantauan lokal aktif; Focus Gate otomatis belum diterapkan.",
+            "Shopee terdeteksi. Gerbang fokus uji dipasang; alur membaca dan akses otomatis belum aktif.",
             TargetAppPresentation.notificationMessage("com.shopee.id"),
+        )
+    }
+
+    @Test
+    fun pendingNotificationNamesTargetWithoutLeakingPackageIdentifier() {
+        assertEquals(
+            "WhatsApp terdeteksi. Menyiapkan gerbang fokus uji.",
+            TargetAppPresentation.pendingMessage("com.whatsapp"),
         )
     }
 
@@ -27,7 +35,7 @@ class TargetAppPresentationTest {
         val message = TargetAppPresentation.notificationMessage(unknownPackage)
 
         assertEquals(
-            "Aplikasi target terdeteksi. Pemantauan lokal aktif; Focus Gate otomatis belum diterapkan.",
+            "Aplikasi target terdeteksi. Gerbang fokus uji dipasang; alur membaca dan akses otomatis belum aktif.",
             message,
         )
         assertFalse(message.contains(unknownPackage))
