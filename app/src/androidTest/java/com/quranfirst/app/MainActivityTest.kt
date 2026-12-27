@@ -3,6 +3,7 @@ package com.quranfirst.app
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -16,15 +17,23 @@ class MainActivityTest {
     @Test
     fun showsFocusCapabilityProbesAndDiagnosticExport() {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
-        composeRule.onNodeWithText("Deteksi aplikasi foreground").assertIsDisplayed()
-        composeRule.onNodeWithText("Uji event aplikasi terakhir").assertIsDisplayed()
-        composeRule.onNodeWithText("Uji overlay manual").assertIsDisplayed()
-        composeRule.onNodeWithText("Uji sesi fokus latar belakang").assertIsDisplayed()
-        composeRule.onNodeWithText("Mulai sesi fokus uji").assertIsDisplayed()
-        composeRule.onNodeWithText("Hentikan sesi fokus uji").assertIsDisplayed()
-        composeRule.onNodeWithText("Mulai uji overlay").assertIsDisplayed()
-        composeRule.onNodeWithText("Ekspor laporan diagnostik").assertIsDisplayed()
+        composeRule.onNodeWithText("Deteksi aplikasi foreground", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Uji event aplikasi terakhir")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Uji overlay manual", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Uji sesi fokus latar belakang", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Mulai sesi fokus uji")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Hentikan sesi fokus uji")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Mulai uji overlay")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Ekspor laporan diagnostik")
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Belum menampilkan Focus Gate otomatis", substring = true)
-            .assertIsDisplayed()
+            .performScrollTo().assertIsDisplayed()
     }
 }
