@@ -114,7 +114,6 @@ class FocusSessionService : Service() {
 
         if (!FocusAccess.hasUsageAccess(this)) {
             engine?.markRuntimeLimited()
-            engine?.markRuntimeLimited()
             mainHandler.post {
                 if (running) {
                     updateNotification("Sesi dihentikan karena izin Usage Access tidak tersedia.")
