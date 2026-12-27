@@ -491,7 +491,7 @@ private fun QuranFirstContent(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
-                text = "Privasi: pemeriksaan event hanya berjalan saat Anda menekan tombol. Nama paket yang terdeteksi hanya ditampilkan sementara di layar; tidak disimpan dan tidak dikirim ke server. Tidak ada daftar aplikasi yang dipindai.",
+                text = "Privasi: selama sesi uji aktif, Quran First memeriksa event foreground untuk dua aplikasi uji yang ditentukan di build ini. Nama paket hanya digunakan sementara di perangkat, tidak disimpan, tidak ditampilkan, dan tidak dikirim ke server. Tidak ada inventaris aplikasi atau riwayat penggunaan yang dikirim.",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
