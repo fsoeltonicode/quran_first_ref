@@ -456,8 +456,11 @@ The following candidate choices are documented separately. All remain **PROPOSED
 - [ADR-0002 — Local persistence: Room + DataStore](adr/0002-local-persistence-room-datastore.md) — PROPOSED
 - [ADR-0003 — Dependency injection: Manual constructor injection first](adr/0003-dependency-injection-manual-constructor.md) — PROPOSED
 - [ADR-0004 — Local AI runtime: sherpa-onnx / ONNX Runtime](adr/0004-on-device-ai-runtime-sherpa-onnx.md) — PROPOSED
+- [ADR-0005 — Android focus runtime and session lifecycle](adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
 
 An ADR does not become ACCEPTED merely because its file exists or a prototype imports the library. Record owner approval, exact version and evidence in the ADR and Decision Register. Keep architecture boundaries unchanged if a candidate fails validation.
+
+ADR-0005 is approved only for a side-loaded Android device-feasibility prototype. It permits evaluating a user-started, ongoing-notification foreground service with `specialUse` and no reboot auto-start; it does not close DEC-003 or establish Google Play eligibility. The prototype uses an in-memory session and `START_NOT_STICKY`; it is not a production recovery implementation.
 
 ## 13. References
 
