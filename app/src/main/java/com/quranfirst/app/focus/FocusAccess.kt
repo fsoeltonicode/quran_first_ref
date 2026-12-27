@@ -4,12 +4,52 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Process
 
 data class ForegroundAppObservation(
     val packageName: String,
     val ageSeconds: Long,
 )
+
+internal data class ForegroundEvent(
+    val packageName: String,
+    val timestampMillis: Long,
+)
+
+/**
+ * Selects the most recent non-launcher app foreground event immediately before
+ * Quran First itself resumed. The probe is deliberately historical: when the
+ * user taps the button, Quran First is already foreground.
+ */
+internal fun selectPreviousExternalForeground(
+    events: List<ForegroundEvent>,
+    ownPackageName: String,
+    homePackageName: String?,
+    nowMillis: Long,
+    lookbackMillis: Long,
+): ForegroundAppObservation? {
+    val cutoff = nowMillis - lookbackMillis
+    val ownResumeTimestamp = events.asSequence()
+        .filter { it.packageName == ownPackageName }
+        .filter { it.timestampMillis in cutoff..nowMillis }
+        .maxOfOrNull { it.timestampMillis }
+        ?: return null
+
+    val previousApp = events.asSequence()
+        .filter { it.timestampMillis in cutoff..ownResumeTimestamp }
+        .filter { it.packageName.isNotBlank() }
+        .filter { it.packageName != ownPackageName }
+        .filter { homePackageName == null || it.packageName != homePackageName }
+        .maxByOrNull { it.timestampMillis }
+        ?: return null
+
+    return ForegroundAppObservation(
+        packageName = previousApp.packageName,
+        ageSeconds = ((nowMillis - previousApp.timestampMillis).coerceAtLeast(0L)) / 1000L,
+    )
+}
 
 /**
  * User-triggered capability probe only. This class does not schedule polling,
@@ -37,28 +77,33 @@ object FocusAccess {
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val events = manager.queryEvents(nowMillis - LOOKBACK_MILLIS, nowMillis) ?: return null
         val event = UsageEvents.Event()
-        var latestPackage: String? = null
-        var latestTimestamp = 0L
+        val foregroundEvents = mutableListOf<ForegroundEvent>()
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val isForegroundTransition =
                 event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
                     event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-            if (
-                isForegroundTransition &&
-                event.packageName != context.packageName &&
-                event.timeStamp > latestTimestamp
-            ) {
-                latestPackage = event.packageName
-                latestTimestamp = event.timeStamp
+            if (isForegroundTransition) {
+                foregroundEvents += ForegroundEvent(
+                    packageName = event.packageName.orEmpty(),
+                    timestampMillis = event.timeStamp,
+                )
             }
         }
 
-        val packageName = latestPackage ?: return null
-        return ForegroundAppObservation(
-            packageName = packageName,
-            ageSeconds = ((nowMillis - latestTimestamp).coerceAtLeast(0L)) / 1000L,
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val homePackageName = context.packageManager
+            .resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo
+            ?.packageName
+
+        return selectPreviousExternalForeground(
+            events = foregroundEvents,
+            ownPackageName = context.packageName,
+            homePackageName = homePackageName,
+            nowMillis = nowMillis,
+            lookbackMillis = LOOKBACK_MILLIS,
         )
     }
 }
