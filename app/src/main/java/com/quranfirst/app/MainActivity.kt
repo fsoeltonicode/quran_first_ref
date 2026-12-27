@@ -313,6 +313,7 @@ fun QuranFirstHome(
                         DiagnosticCheck("USAGE_ACCESS", if (usageAccessGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus Usage Access."),
                         DiagnosticCheck("OVERLAY_PERMISSION", if (overlayPermissionGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus tampil di atas aplikasi lain."),
                         DiagnosticCheck("FOREGROUND_EVENT_PROBE", "MANUAL_PROBE_ONLY", "Uji tombol tetap manual; pemantauan foreground lokal hanya berjalan selama service uji aktif."),
+                        DiagnosticCheck("FOREGROUND_MONITOR", if (FocusSessionService.running) "RUNNING" else "NOT_RUNNING", "Service uji memeriksa event foreground untuk dua target uji secara lokal selama sesi aktif."),
                         DiagnosticCheck("FOCUS_SESSION_RUNTIME", if (FocusSessionService.running) "RUNNING" else "NOT_RUNNING", "Status service uji yang dikelola terpisah dari MainActivity; bukan bukti pemulihan setelah proses dihentikan."),
                         DiagnosticCheck("BLOCKING_OVERLAY", "NOT_IMPLEMENTED", "Overlay Gate otomatis belum dibuat; overlay yang tersedia masih uji manual."),
                         DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses dan penyimpanan/pemulihan sesi belum dibuat."),
