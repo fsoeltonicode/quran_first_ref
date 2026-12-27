@@ -1,12 +1,12 @@
 # Technical Architecture
 
-**Status:** Normative architecture baseline for all implementation; framework and library choices remain explicitly open unless recorded as approved  
+**Status:** Normative architecture baseline; Kotlin + Jetpack Compose + Material 3 approved for the Android prototype under ADR-0001; other open choices remain gated  
 **Product:** Quran First  
 **Parent documents:** [Product Vision](01-product-vision.md) · [User Flow](02-user-flow.md) · [Product Requirements](03-product-requirements.md) · [Android-First Platform Assessment](04-android-first-platform-assessment.md)
 
 ## 1. Purpose
 
-This document is the normative software architecture baseline for Quran First. It defines the required structure, component responsibilities, dependency direction, data flows, state ownership, and technical guardrails. Every AI agent and contributor must follow it. It does not silently approve framework/library choices that remain OPEN in this document or the Decision Register.
+This document is the normative software architecture baseline for Quran First. It defines the required structure, component responsibilities, dependency direction, data flows, state ownership, and technical guardrails. Every AI agent and contributor must follow it. It does not silently approve framework/library choices that remain OPEN in this document or the Decision Register. ADR-0001 records product-owner approval of Kotlin + Jetpack Compose + Material 3 for the Android feasibility prototype only; production acceptance remains subject to its validation gates.
 
 ## 2. Architecture constraints and guardrails
 
@@ -411,7 +411,7 @@ Keep package boundaries even if the first prototype remains in one Gradle module
 
 The architecture rules above do **not** approve every framework or implementation library. These choices remain OPEN until evidence and an accepted ADR are recorded:
 
-- UI toolkit and component system (Jetpack Compose/Material 3 is a candidate, not an approved dependency).
+- Jetpack Compose + Material 3 is approved for the Android prototype under ADR-0001; production acceptance remains conditional on validation.
 - Navigation library and state-holder framework details.
 - Dependency injection framework (manual constructor injection is the initial default).
 - Local persistence choice and schema/migration approach (Room and DataStore are candidates, not yet approved).
@@ -452,7 +452,7 @@ The PR description must include these answers. If any answer is unclear, stop an
 
 The following candidate choices are documented separately. All remain **PROPOSED** until product-owner acceptance and the validation evidence in each ADR are recorded:
 
-- [ADR-0001 — UI: Jetpack Compose + Material 3](adr/0001-ui-framework-jetpack-compose.md) — PROPOSED
+- [ADR-0001 — UI: Jetpack Compose + Material 3](adr/0001-ui-framework-jetpack-compose.md) — APPROVED FOR PROTOTYPE; production validation pending
 - [ADR-0002 — Local persistence: Room + DataStore](adr/0002-local-persistence-room-datastore.md) — PROPOSED
 - [ADR-0003 — Dependency injection: Manual constructor injection first](adr/0003-dependency-injection-manual-constructor.md) — PROPOSED
 - [ADR-0004 — Local AI runtime: sherpa-onnx / ONNX Runtime](adr/0004-on-device-ai-runtime-sherpa-onnx.md) — PROPOSED
