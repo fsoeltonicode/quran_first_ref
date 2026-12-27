@@ -19,9 +19,12 @@ class MainActivityTest {
         composeRule.onNodeWithText("Deteksi aplikasi foreground").assertIsDisplayed()
         composeRule.onNodeWithText("Uji event aplikasi terakhir").assertIsDisplayed()
         composeRule.onNodeWithText("Uji overlay manual").assertIsDisplayed()
+        composeRule.onNodeWithText("Uji sesi fokus latar belakang").assertIsDisplayed()
+        composeRule.onNodeWithText("Mulai sesi fokus uji").assertIsDisplayed()
+        composeRule.onNodeWithText("Hentikan sesi fokus uji").assertIsDisplayed()
         composeRule.onNodeWithText("Mulai uji overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Ekspor laporan diagnostik").assertIsDisplayed()
-        composeRule.onNodeWithText("Ini belum memblokir aplikasi secara otomatis.", substring = true)
+        composeRule.onNodeWithText("Belum menampilkan Focus Gate otomatis", substring = true)
             .assertIsDisplayed()
     }
 }
