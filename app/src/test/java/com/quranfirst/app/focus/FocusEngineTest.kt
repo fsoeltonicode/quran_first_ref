@@ -1,0 +1,75 @@
+package com.quranfirst.app.focus
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class FocusEngineTest {
+    private val engine = FocusEngine(ownPackageName = "com.quranfirst.app")
+
+    @Test
+    fun startRequiresAtLeastOneTarget() {
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.start(emptySet())
+        }
+        assertEquals(FocusPhase.IDLE, engine.current().phase)
+    }
+
+    @Test
+    fun ownPackageCannotBeATarget() {
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.start(setOf("com.quranfirst.app"))
+        }
+    }
+
+    @Test
+    fun targetForegroundRequiresGateAndRecordsOnlyInMemoryPackage() {
+        engine.start(setOf("com.example.social"))
+
+        val result = engine.onForegroundPackage("com.example.social")
+
+        assertEquals(FocusPhase.GATE_REQUIRED, result.phase)
+        assertEquals("com.example.social", result.lastTargetPackage)
+    }
+
+    @Test
+    fun unrelatedForegroundPackageDoesNotTriggerGate() {
+        engine.start(setOf("com.example.social"))
+
+        val result = engine.onForegroundPackage("com.example.reader")
+
+        assertEquals(FocusPhase.FOCUSING, result.phase)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
+    fun ownPackageDoesNotTriggerGate() {
+        engine.start(setOf("com.example.social"))
+
+        val result = engine.onForegroundPackage("com.quranfirst.app")
+
+        assertEquals(FocusPhase.FOCUSING, result.phase)
+    }
+
+    @Test
+    fun readingAcknowledgementReturnsToFocusing() {
+        engine.start(setOf("com.example.social"))
+        engine.onForegroundPackage("com.example.social")
+
+        val result = engine.acknowledgeReadingRequirement()
+
+        assertEquals(FocusPhase.FOCUSING, result.phase)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
+    fun stopClearsSessionAndTargets() {
+        engine.start(setOf("com.example.social"))
+        engine.onForegroundPackage("com.example.social")
+
+        val result = engine.stop()
+
+        assertEquals(FocusSnapshot(), result)
+    }
+}
