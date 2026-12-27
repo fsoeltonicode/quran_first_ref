@@ -1,0 +1,80 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, feat/android-focus-prototype]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-unit-test:
+    name: Build, lint, unit tests, APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+      - name: Run lint, unit tests and build debug APK
+        run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug
+      - name: Add APK checksum and build metadata
+        run: |
+          mkdir -p delivery
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/quran-first-debug.apk
+          sha256sum delivery/quran-first-debug.apk > delivery/quran-first-debug.apk.sha256
+          {
+            echo "repository=${GITHUB_REPOSITORY}"
+            echo "commit=${GITHUB_SHA}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_number=${GITHUB_RUN_NUMBER}"
+            echo "version_name=0.1.0"
+            echo "version_code=1"
+            echo "build_type=debug"
+            echo "target_sdk=36"
+            echo "compile_sdk=37"
+          } > delivery/build-info.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quran-first-debug-${{ github.run_number }}
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 14
+
+  instrumented-ui-test:
+    name: Compose UI test on Android emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+      - name: Run Compose UI tests
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: gradle --no-daemon connectedDebugAndroidTest
