@@ -9,6 +9,7 @@ enum class FocusPhase {
     IDLE,
     FOCUSING,
     GATE_REQUIRED,
+    LIMITED,
 }
 
 data class FocusSnapshot(
@@ -36,11 +37,32 @@ class FocusEngine(
     }
 
     fun onForegroundPackage(packageName: String): FocusSnapshot {
-        if (snapshot.phase == FocusPhase.IDLE || packageName == ownPackageName) return snapshot
+        if (snapshot.phase == FocusPhase.IDLE || snapshot.phase == FocusPhase.LIMITED) return snapshot
+        if (packageName == ownPackageName) return snapshot
         if (packageName in snapshot.targetPackages) {
             snapshot = snapshot.copy(
                 phase = FocusPhase.GATE_REQUIRED,
                 lastTargetPackage = packageName,
+            )
+        }
+        return snapshot
+    }
+
+    /**
+     * Removing the launcher task from Recents is not an explicit Stop Session
+     * action. The runtime owner (service) remains responsible for the session.
+     */
+    fun onTaskRemoved(): FocusSnapshot = snapshot
+
+    /**
+     * Marks the session uncertain when a required platform capability/runtime
+     * is unavailable. LIMITED is never interpreted as an active restriction.
+     */
+    fun markRuntimeLimited(): FocusSnapshot {
+        if (snapshot.phase != FocusPhase.IDLE) {
+            snapshot = snapshot.copy(
+                phase = FocusPhase.LIMITED,
+                lastTargetPackage = null,
             )
         }
         return snapshot
@@ -58,6 +80,7 @@ class FocusEngine(
         return snapshot
     }
 
+    /** Only an explicit Stop Session action should call this method. */
     fun stop(): FocusSnapshot {
         snapshot = FocusSnapshot()
         return snapshot
