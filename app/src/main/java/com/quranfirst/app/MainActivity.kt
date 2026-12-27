@@ -110,9 +110,9 @@ class MainActivity : ComponentActivity() {
         }
         val observation = FocusAccess.latestForegroundApp(this)
         focusProbeMessage = if (observation == null) {
-            "Belum ditemukan event aplikasi lain dalam 5 menit terakhir. Coba buka aplikasi lain, kembali ke Quran First, lalu ulangi."
+            "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi."
         } else {
-            "Event terakhir: ${observation.packageName} (sekitar ${observation.ageSeconds} detik lalu). Hanya ditampilkan sementara di perangkat ini."
+            "Aplikasi terakhir sebelum Quran First dibuka: ${observation.packageName} (sekitar ${observation.ageSeconds} detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
         }
     }
 
