@@ -65,7 +65,7 @@ Exact metrics and report presentation remain open decisions.
 - [ADR-0003 — Manual constructor injection first](docs/adr/0003-dependency-injection-manual-constructor.md)
 - [ADR-0004 — sherpa-onnx / ONNX Runtime evaluation path](docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md)
 
-All four are **PROPOSED**, not yet approved for production adoption. See each ADR for validation gates.
+ADR-0001 is **APPROVED FOR PROTOTYPE** by the product owner (27 Dec 2026); production acceptance still requires its validation gates. ADR-0002, ADR-0003 and ADR-0004 remain **PROPOSED** and are not approved for implementation.
 
 ## Instructions for AI agents and contributors
 
@@ -82,7 +82,7 @@ The audit remediation, decision register, and prototype plans were squash-merged
 
 ## Delivery status
 
-- Repository currently contains product/design documentation and prototype plans. It does not yet contain an Android application source tree, runnable Android prototype, AI model package, automated tests, or CI workflow.
+- The Android source tree and first CI workflow are being established on `feat/android-focus-prototype`; no build or test result is claimed until a GitHub Actions run provides evidence. The AI model package and physical-device validation remain outstanding.
 - The next implementation gate is to approve and execute the Android and AI feasibility prototypes; production development remains conditional on their evidence and the decisions in the register.
 - The product remains local-first: no cloud audio inference, no audio/transcript/phoneme/embedding upload, no hidden recording, no app-usage timeline, and no remote analytics/crash/advertising SDK in the baseline.
 - A qualified Quran activity does not itself prove temporary app access. The timer starts only after the applicable access-release condition has been established; failed or unknown release state means no active countdown.
