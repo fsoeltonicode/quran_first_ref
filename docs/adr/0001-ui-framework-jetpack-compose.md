@@ -1,6 +1,6 @@
 # ADR-0001: Native Android UI — Jetpack Compose + Material 3
 
-- **Status:** PROPOSED — pending product-owner approval and prototype validation
+- **Status:** APPROVED FOR PROTOTYPE — product-owner approval recorded 27 December 2026; production acceptance remains pending prototype validation
 - **Date:** 27 December 2026
 - **Decision owner:** Product owner + Android lead
 - **Scope:** Quran First Android UI
@@ -65,3 +65,8 @@ Costs:
 - Material 3 for Compose: https://developer.android.com/jetpack/androidx/releases/compose-material3
 - Compose accessibility semantics: https://developer.android.com/develop/ui/compose/accessibility/semantics
 - Compose interoperability/migration: https://developer.android.com/codelabs/jetpack-compose-migration
+
+
+## Product-owner approval record
+
+**27 December 2026:** The product owner explicitly approved Kotlin + Jetpack Compose + Material 3 for the Android feasibility prototype. This approval authorizes prototype implementation only. It does not approve a production release or waive the validation criteria below. Keep this ADR in `APPROVED FOR PROTOTYPE` until representative screens, Arabic/RTL rendering, accessibility, UI tests, and low-tier-device checks have evidence; then request production acceptance.
