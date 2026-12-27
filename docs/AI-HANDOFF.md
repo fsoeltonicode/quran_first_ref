@@ -134,11 +134,11 @@ The overlay is a **best-effort screen-level barrier**, not OS package suspension
 
 ---
 
-### Current ADR proposals (27 December 2026)
+### Current ADR decisions (27 December 2026)
 
-Four ADRs were added on the Android prototype branch. They are recommendations, not ACCEPTED decisions:
+Four ADRs are recorded on the Android prototype branch. ADR-0001 has product-owner approval for prototype implementation only; production acceptance is still gated by validation. ADR-0002, ADR-0003 and ADR-0004 remain proposals:
 
-- `docs/adr/0001-ui-framework-jetpack-compose.md`
+- `docs/adr/0001-ui-framework-jetpack-compose.md` — APPROVED FOR PROTOTYPE; production validation pending.
 - `docs/adr/0002-local-persistence-room-datastore.md`
 - `docs/adr/0003-dependency-injection-manual-constructor.md`
 - `docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md`
@@ -264,3 +264,8 @@ AI prototype done criteria:
 6. Create a PR and report build/test evidence, limitations, and go/no-go recommendation.
 
 **End of handoff.**
+
+
+## Product-owner decision — ADR-0001
+
+**27 December 2026:** The product owner approved Kotlin + Jetpack Compose + Material 3 for the Android feasibility prototype. Implementation is limited to the approved UI toolkit and prototype shell. Production acceptance remains conditional on Arabic/RTL, accessibility, Compose UI test, and low-tier-device validation. ADR-0002 (Room/DataStore), ADR-0003 (DI), and ADR-0004 (AI runtime) remain unapproved; do not implement those choices without separate approval.
