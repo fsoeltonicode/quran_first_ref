@@ -64,6 +64,40 @@ class FocusEngineTest {
     }
 
     @Test
+    fun removingRecentAppsTaskDoesNotStopSession() {
+        engine.start(setOf("com.example.social"))
+        engine.onForegroundPackage("com.example.social")
+
+        val result = engine.onTaskRemoved()
+
+        assertEquals(FocusPhase.GATE_REQUIRED, result.phase)
+        assertEquals(setOf("com.example.social"), result.targetPackages)
+        assertEquals("com.example.social", result.lastTargetPackage)
+    }
+
+    @Test
+    fun runtimeUnavailableMovesActiveSessionToLimited() {
+        engine.start(setOf("com.example.social"))
+
+        val result = engine.markRuntimeLimited()
+
+        assertEquals(FocusPhase.LIMITED, result.phase)
+        assertEquals(setOf("com.example.social"), result.targetPackages)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
+    fun limitedSessionDoesNotTreatTargetEventAsSuccessfulGate() {
+        engine.start(setOf("com.example.social"))
+        engine.markRuntimeLimited()
+
+        val result = engine.onForegroundPackage("com.example.social")
+
+        assertEquals(FocusPhase.LIMITED, result.phase)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
     fun stopClearsSessionAndTargets() {
         engine.start(setOf("com.example.social"))
         engine.onForegroundPackage("com.example.social")
