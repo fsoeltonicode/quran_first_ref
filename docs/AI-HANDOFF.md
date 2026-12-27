@@ -136,12 +136,13 @@ The overlay is a **best-effort screen-level barrier**, not OS package suspension
 
 ### Current ADR decisions (27 December 2026)
 
-Four ADRs are recorded on the Android prototype branch. ADR-0001 has product-owner approval for prototype implementation only; production acceptance is still gated by validation. ADR-0002, ADR-0003 and ADR-0004 remain proposals:
+Five ADRs are recorded on the Android prototype branch. ADR-0001 has product-owner approval for prototype implementation only; production acceptance is still gated by validation. ADR-0002, ADR-0003, ADR-0004 and ADR-0005 remain proposals:
 
 - `docs/adr/0001-ui-framework-jetpack-compose.md` — APPROVED FOR PROTOTYPE; production validation pending.
 - `docs/adr/0002-local-persistence-room-datastore.md`
 - `docs/adr/0003-dependency-injection-manual-constructor.md`
 - `docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md`
+- `docs/adr/0005-android-focus-runtime-session-lifecycle.md` — PROPOSED; Activity-independent focus session and user-visible foreground-service candidate. DEC-003 remains BLOCKED pending platform and Google Play evidence.
 
 Read each ADR before choosing these frameworks. Keep status PROPOSED until the validation criteria and owner approval are recorded. Do not install or wire a library merely because an ADR recommends it.
 
