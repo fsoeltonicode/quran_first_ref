@@ -39,7 +39,7 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
       - name: Install Android SDK packages
-        run: sdkmanager --install "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Run lint, unit tests and build debug APK
         run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug
       - name: Add APK checksum and build metadata
@@ -56,7 +56,7 @@ jobs:
             echo "version_code=1"
             echo "build_type=debug"
             echo "target_sdk=36"
-            echo "compile_sdk=37"
+            echo "compile_sdk=36"
           } > delivery/build-info.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -89,7 +89,7 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
       - name: Install Android SDK packages
-        run: sdkmanager --install "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Run Compose UI tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
