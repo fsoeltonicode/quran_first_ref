@@ -14,10 +14,14 @@ class MainActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun showsPrototypeHomeAndDiagnosticExport() {
+    fun showsFocusCapabilityProbesAndDiagnosticExport() {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
+        composeRule.onNodeWithText("Deteksi aplikasi foreground").assertIsDisplayed()
+        composeRule.onNodeWithText("Uji event aplikasi terakhir").assertIsDisplayed()
+        composeRule.onNodeWithText("Uji overlay manual").assertIsDisplayed()
+        composeRule.onNodeWithText("Mulai uji overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Ekspor laporan diagnostik").assertIsDisplayed()
-        composeRule.onNodeWithText("Fitur pemantauan aplikasi, overlay, verifikasi bacaan, dan penyimpanan progres belum aktif.")
+        composeRule.onNodeWithText("Ini belum memblokir aplikasi secara otomatis.", substring = true)
             .assertIsDisplayed()
     }
 }
