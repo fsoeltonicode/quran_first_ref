@@ -64,7 +64,7 @@ Exact metrics and report presentation remain open decisions.
 - [ADR-0002 — Room + DataStore](docs/adr/0002-local-persistence-room-datastore.md)
 - [ADR-0003 — Manual constructor injection first](docs/adr/0003-dependency-injection-manual-constructor.md)
 - [ADR-0004 — sherpa-onnx / ONNX Runtime evaluation path](docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md)
-- [ADR-0005 — Android focus runtime and session lifecycle](docs/adr/0005-android-focus-runtime-session-lifecycle.md) — PROPOSED; execution-model and policy gate remains open
+- [ADR-0005 — Android focus runtime and session lifecycle](docs/adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
 
 ADR-0001 is **APPROVED FOR PROTOTYPE** by the product owner (27 Dec 2026); production acceptance still requires its validation gates. ADR-0002, ADR-0003 and ADR-0004 remain **PROPOSED** and are not approved for implementation.
 
