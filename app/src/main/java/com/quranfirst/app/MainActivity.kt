@@ -1,6 +1,9 @@
 package com.quranfirst.app
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -49,6 +52,7 @@ import com.quranfirst.app.diagnostics.DiagnosticCheck
 import com.quranfirst.app.diagnostics.DiagnosticReport
 import com.quranfirst.app.diagnostics.DiagnosticReportJson
 import com.quranfirst.app.focus.FocusAccess
+import com.quranfirst.app.focus.FocusSessionService
 import com.quranfirst.app.ui.theme.QuranFirstTheme
 import java.time.Instant
 
@@ -57,6 +61,17 @@ class MainActivity : ComponentActivity() {
     private var overlayPermissionGranted by mutableStateOf(false)
     private var focusProbeMessage by mutableStateOf("Belum ada pengujian deteksi aplikasi.")
     private var overlayMessage by mutableStateOf("Overlay belum dijalankan.")
+    private var focusSessionMessage by mutableStateOf("Sesi uji belum dijalankan.")
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            startFocusSessionService()
+        } else {
+            focusSessionMessage = "Izin notifikasi diperlukan agar sesi selalu terlihat dan dapat dihentikan dari notifikasi."
+        }
+    }
 
     private var testOverlayView: View? = null
 
@@ -70,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     overlayPermissionGranted = overlayPermissionGranted,
                     focusProbeMessage = focusProbeMessage,
                     overlayMessage = overlayMessage,
+                    focusSessionMessage = focusSessionMessage,
                     onOpenUsageSettings = {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     },
@@ -83,6 +99,8 @@ class MainActivity : ComponentActivity() {
                     onProbeForegroundEvent = ::probeForegroundEvent,
                     onStartOverlayTest = ::showTestOverlay,
                     onStopOverlayTest = ::removeTestOverlay,
+                    onStartFocusSession = ::startFocusSession,
+                    onStopFocusSession = ::stopFocusSession,
                 )
             }
         }
@@ -101,6 +119,53 @@ class MainActivity : ComponentActivity() {
     private fun refreshSpecialAccess() {
         usageAccessGranted = FocusAccess.hasUsageAccess(this)
         overlayPermissionGranted = Settings.canDrawOverlays(this)
+        focusSessionMessage = if (FocusSessionService.running) {
+            "Sesi uji berjalan sebagai service dengan notifikasi aktif."
+        } else {
+            "Sesi uji tidak sedang berjalan."
+        }
+    }
+
+    private fun startFocusSession() {
+        if (!usageAccessGranted) {
+            focusSessionMessage = "Aktifkan Usage Access sebelum memulai sesi uji."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            focusSessionMessage = "Berikan izin notifikasi agar sesi fokus terlihat dan memiliki kontrol berhenti."
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        if (notificationManager?.areNotificationsEnabled() != true) {
+            focusSessionMessage = "Notifikasi Quran First dinonaktifkan. Aktifkan notifikasi di Pengaturan Android."
+            return
+        }
+        startFocusSessionService()
+    }
+
+    private fun startFocusSessionService() {
+        runCatching { FocusSessionService.start(this) }
+            .onSuccess {
+                focusSessionMessage = "Permintaan memulai sesi dikirim. Pastikan notifikasi Quran First muncul."
+            }
+            .onFailure { failure ->
+                focusSessionMessage = "Gagal memulai sesi uji (${failure.javaClass.simpleName})."
+            }
+    }
+
+    private fun stopFocusSession() {
+        if (!FocusSessionService.running) {
+            focusSessionMessage = "Tidak ada sesi uji yang sedang berjalan."
+            return
+        }
+        runCatching { FocusSessionService.stop(this) }
+            .onSuccess { focusSessionMessage = "Perintah berhenti dikirim. Periksa notifikasi untuk memastikan sesi berakhir." }
+            .onFailure { failure ->
+                focusSessionMessage = "Gagal mengirim perintah berhenti (${failure.javaClass.simpleName})."
+            }
     }
 
     private fun probeForegroundEvent() {
@@ -213,11 +278,14 @@ fun QuranFirstHome(
     overlayPermissionGranted: Boolean,
     focusProbeMessage: String,
     overlayMessage: String,
+    focusSessionMessage: String,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onProbeForegroundEvent: () -> Unit,
     onStartOverlayTest: () -> Unit,
     onStopOverlayTest: () -> Unit,
+    onStartFocusSession: () -> Unit,
+    onStopFocusSession: () -> Unit,
 ) {
     val context = LocalContext.current
     var exportMessage by androidx.compose.runtime.remember {
@@ -239,14 +307,15 @@ fun QuranFirstHome(
                     deviceModel = Build.MODEL.orEmpty(),
                     androidRelease = Build.VERSION.RELEASE.orEmpty(),
                     sdkInt = Build.VERSION.SDK_INT,
-                    prototypeStage = "ANDROID_FOCUS_CAPABILITY_PROBE",
+                    prototypeStage = "ANDROID_FOCUS_SESSION_RUNTIME_PROBE",
                     checks = listOf(
                         DiagnosticCheck("APP_LAUNCH", "PASS", "Aplikasi berhasil dibuka untuk membuat laporan."),
                         DiagnosticCheck("USAGE_ACCESS", if (usageAccessGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus Usage Access."),
                         DiagnosticCheck("OVERLAY_PERMISSION", if (overlayPermissionGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus tampil di atas aplikasi lain."),
-                        DiagnosticCheck("FOREGROUND_EVENT_PROBE", "MANUAL_PROBE_ONLY", "Pemeriksaan event dilakukan hanya saat pengguna menekan tombol; tidak ada pemantauan berkelanjutan."),
-                        DiagnosticCheck("BLOCKING_OVERLAY", "NOT_IMPLEMENTED", "Overlay otomatis berdasarkan aplikasi target belum dibuat."),
-                        DiagnosticCheck("FOCUS_SESSION", "NOT_IMPLEMENTED", "Sesi fokus dan timer belum dibuat."),
+                        DiagnosticCheck("FOREGROUND_EVENT_PROBE", "MANUAL_PROBE_ONLY", "Uji tombol tetap manual; pemantauan foreground lokal hanya berjalan selama service uji aktif."),
+                        DiagnosticCheck("FOCUS_SESSION_RUNTIME", if (FocusSessionService.running) "RUNNING" else "NOT_RUNNING", "Status service uji yang dikelola terpisah dari MainActivity; bukan bukti pemulihan setelah proses dihentikan."),
+                        DiagnosticCheck("BLOCKING_OVERLAY", "NOT_IMPLEMENTED", "Overlay Gate otomatis belum dibuat; overlay yang tersedia masih uji manual."),
+                        DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses dan penyimpanan/pemulihan sesi belum dibuat."),
                     ),
                 )
                 val output = context.contentResolver.openOutputStream(uri)
@@ -276,12 +345,15 @@ fun QuranFirstHome(
             overlayPermissionGranted = overlayPermissionGranted,
             focusProbeMessage = focusProbeMessage,
             overlayMessage = overlayMessage,
+            focusSessionMessage = focusSessionMessage,
             exportMessage = exportMessage,
             onOpenUsageSettings = onOpenUsageSettings,
             onOpenOverlaySettings = onOpenOverlaySettings,
             onProbeForegroundEvent = onProbeForegroundEvent,
             onStartOverlayTest = onStartOverlayTest,
             onStopOverlayTest = onStopOverlayTest,
+            onStartFocusSession = onStartFocusSession,
+            onStopFocusSession = onStopFocusSession,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
         )
     }
@@ -294,12 +366,15 @@ private fun QuranFirstContent(
     overlayPermissionGranted: Boolean,
     focusProbeMessage: String,
     overlayMessage: String,
+    focusSessionMessage: String,
     exportMessage: String,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onProbeForegroundEvent: () -> Unit,
     onStartOverlayTest: () -> Unit,
     onStopOverlayTest: () -> Unit,
+    onStartFocusSession: () -> Unit,
+    onStopFocusSession: () -> Unit,
     onExport: () -> Unit,
 ) {
     Column(
@@ -368,6 +443,25 @@ private fun QuranFirstContent(
             }
         }
 
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("3. Uji sesi fokus latar belakang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text("Service uji terpisah dari layar Quran First. Selama aktif, service memeriksa event WhatsApp dan Shopee secara lokal. Notifikasi persisten menyediakan kontrol untuk menghentikan sesi.")
+                Spacer(Modifier.height(8.dp))
+                Text("Ini hanya uji lifecycle dan deteksi. Belum menampilkan Focus Gate otomatis atau memblokir aplikasi.")
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onStartFocusSession, enabled = usageAccessGranted, modifier = Modifier.fillMaxWidth()) {
+                    Text("Mulai sesi fokus uji")
+                }
+                Button(onClick = onStopFocusSession, modifier = Modifier.fillMaxWidth()) {
+                    Text("Hentikan sesi fokus uji")
+                }
+                Text(focusSessionMessage, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -375,7 +469,7 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Ini belum memblokir aplikasi secara otomatis. Deteksi hanya diperiksa saat tombol uji ditekan; overlay hanya ditampilkan secara manual. Belum ada service latar depan, timer, atau penyimpanan sesi.")
+                Text("Pemantauan lokal berjalan hanya ketika service uji aktif dan notifikasinya terlihat. Focus Gate otomatis, overlay pemblokir, alur membaca Al-Quran, timer, serta penyimpanan dan pemulihan sesi belum dibuat.")
             }
         }
 
