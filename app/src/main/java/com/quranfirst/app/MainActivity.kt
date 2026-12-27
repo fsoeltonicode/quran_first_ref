@@ -131,6 +131,10 @@ class MainActivity : ComponentActivity() {
             focusSessionMessage = "Aktifkan Usage Access sebelum memulai sesi uji."
             return
         }
+        if (!overlayPermissionGranted) {
+            focusSessionMessage = "Aktifkan izin overlay agar gerbang fokus otomatis dapat diuji."
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -307,7 +311,7 @@ fun QuranFirstHome(
                     deviceModel = Build.MODEL.orEmpty(),
                     androidRelease = Build.VERSION.RELEASE.orEmpty(),
                     sdkInt = Build.VERSION.SDK_INT,
-                    prototypeStage = "ANDROID_FOCUS_SESSION_RUNTIME_PROBE",
+                    prototypeStage = "ANDROID_AUTOMATIC_OVERLAY_PROBE",
                     checks = listOf(
                         DiagnosticCheck("APP_LAUNCH", "PASS", "Aplikasi berhasil dibuka untuk membuat laporan."),
                         DiagnosticCheck("USAGE_ACCESS", if (usageAccessGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus Usage Access."),
@@ -315,7 +319,8 @@ fun QuranFirstHome(
                         DiagnosticCheck("FOREGROUND_EVENT_PROBE", "MANUAL_PROBE_ONLY", "Uji tombol tetap manual; pemantauan foreground lokal hanya berjalan selama service uji aktif."),
                         DiagnosticCheck("FOREGROUND_MONITOR", if (FocusSessionService.running) "RUNNING" else "NOT_RUNNING", "Service uji memeriksa event foreground untuk dua target uji secara lokal selama sesi aktif."),
                         DiagnosticCheck("FOCUS_SESSION_RUNTIME", if (FocusSessionService.running) "RUNNING" else "NOT_RUNNING", "Status service uji yang dikelola terpisah dari MainActivity; bukan bukti pemulihan setelah proses dihentikan."),
-                        DiagnosticCheck("BLOCKING_OVERLAY", "NOT_IMPLEMENTED", "Overlay Gate otomatis belum dibuat; overlay yang tersedia masih uji manual."),
+                        DiagnosticCheck("BLOCKING_OVERLAY", FocusSessionService.blockingOverlayStatus, "Status lampiran overlay yang diamati aplikasi; bukan attestation penguncian oleh Android."),
+                        DiagnosticCheck("QURAN_READING_FLOW", "NOT_IMPLEMENTED", "Konten tilawah, verifikasi bacaan, dan keputusan kelayakan belum tersedia."),
                         DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses dan penyimpanan/pemulihan sesi belum dibuat."),
                     ),
                 )
@@ -449,9 +454,9 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("3. Uji sesi fokus latar belakang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Service uji terpisah dari layar Quran First. Selama aktif, service memeriksa event WhatsApp dan Shopee secara lokal. Notifikasi persisten menyediakan kontrol untuk menghentikan sesi.")
+                Text("Service berjalan terpisah dari layar Quran First. Ketika WhatsApp atau Shopee terdeteksi di depan, service mencoba memasang overlay layar penuh yang menyerap sentuhan pada area aplikasi target.")
                 Spacer(Modifier.height(8.dp))
-                Text("Ini hanya uji lifecycle dan deteksi. Belum menampilkan Focus Gate otomatis atau memblokir aplikasi.")
+                Text("Ini masih uji overlay otomatis: belum ada konten tilawah, verifikasi bacaan, pemberian waktu akses, atau penguncian oleh sistem Android. Navigasi Android dan tombol Hentikan sesi tetap tersedia.")
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onStartFocusSession, enabled = usageAccessGranted, modifier = Modifier.fillMaxWidth()) {
                     Text("Mulai sesi fokus uji")
@@ -470,7 +475,7 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Pemantauan lokal berjalan hanya ketika service uji aktif dan notifikasinya terlihat. Focus Gate otomatis, overlay pemblokir, alur membaca Al-Quran, timer, serta penyimpanan dan pemulihan sesi belum dibuat.")
+                Text("Pemantauan lokal dan overlay otomatis hanya diuji selama service aktif. Overlay adalah penghalang layar tingkat aplikasi, bukan penangguhan aplikasi oleh Android. Konten membaca Al-Quran, verifikasi, pembukaan akses dan timer, serta penyimpanan/pemulihan sesi belum dibuat.")
             }
         }
 
@@ -492,7 +497,7 @@ private fun QuranFirstContent(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
-                text = "Privasi: selama sesi uji aktif, Quran First memeriksa event foreground untuk dua aplikasi uji yang ditentukan di build ini. Nama paket hanya digunakan sementara di perangkat, tidak disimpan, tidak ditampilkan, dan tidak dikirim ke server. Tidak ada inventaris aplikasi atau riwayat penggunaan yang dikirim.",
+                text = "Privasi: selama sesi uji aktif, Quran First memeriksa event foreground untuk dua aplikasi uji yang ditentukan di build ini. Identifier paket hanya digunakan sementara di perangkat; tidak disimpan atau dikirim ke server. Nama tampilan WhatsApp/Shopee dapat muncul pada notifikasi dan overlay. Tidak ada inventaris aplikasi atau riwayat penggunaan yang dikirim.",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,

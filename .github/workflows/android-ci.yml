@@ -52,8 +52,8 @@ jobs:
             echo "commit=${GITHUB_SHA}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_number=${GITHUB_RUN_NUMBER}"
-            echo "version_name=0.2.1"
-            echo "version_code=3"
+            echo "version_name=0.2.2"
+            echo "version_code=4"
             echo "build_type=debug"
             echo "target_sdk=36"
             echo "compile_sdk=36"
@@ -102,17 +102,14 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -cores 2 -memory 2048
-          script: |
-            set +e
-            adb devices -l
-            adb shell getprop sys.boot_completed
-            gradle --no-daemon connectedDebugAndroidTest --stacktrace
-            test_status=$?
-            mkdir -p app/build/ci-emulator-diagnostics
-            adb devices -l > app/build/ci-emulator-diagnostics/adb-devices.txt 2>&1
-            adb logcat -d -t 3000 > app/build/ci-emulator-diagnostics/logcat.txt 2>&1
-            adb shell dumpsys activity activities > app/build/ci-emulator-diagnostics/activities.txt 2>&1
-            exit "$test_status"
+          script: gradle --no-daemon connectedDebugAndroidTest --stacktrace
+      - name: Capture emulator diagnostics
+        if: always()
+        run: |
+          mkdir -p app/build/ci-emulator-diagnostics
+          adb devices -l > app/build/ci-emulator-diagnostics/adb-devices.txt 2>&1 || true
+          adb logcat -d -t 3000 > app/build/ci-emulator-diagnostics/logcat.txt 2>&1 || true
+          adb shell dumpsys activity activities > app/build/ci-emulator-diagnostics/activities.txt 2>&1 || true
       - name: Upload instrumented test reports and emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4

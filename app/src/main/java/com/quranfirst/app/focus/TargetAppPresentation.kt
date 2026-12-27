@@ -12,8 +12,15 @@ internal object TargetAppPresentation {
         "com.shopee.id" to "Shopee",
     )
 
+    fun displayName(packageName: String): String? = displayNames[packageName]
+
+    fun pendingMessage(packageName: String): String {
+        val appName = displayName(packageName) ?: "Aplikasi target"
+        return "$appName terdeteksi. Menyiapkan gerbang fokus uji."
+    }
+
     fun notificationMessage(packageName: String): String {
-        val appName = displayNames[packageName] ?: "Aplikasi target"
-        return "$appName terdeteksi. Pemantauan lokal aktif; Focus Gate otomatis belum diterapkan."
+        val appName = displayName(packageName) ?: "Aplikasi target"
+        return "$appName terdeteksi. Gerbang fokus uji dipasang; alur membaca dan akses otomatis belum aktif."
     }
 }

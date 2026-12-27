@@ -41,11 +41,17 @@ class FocusEngine(
     @Synchronized
     fun onForegroundPackage(packageName: String): FocusSnapshot {
         if (snapshot.phase == FocusPhase.IDLE || snapshot.phase == FocusPhase.LIMITED) return snapshot
-        if (packageName == ownPackageName) return snapshot
         if (packageName in snapshot.targetPackages) {
             snapshot = snapshot.copy(
                 phase = FocusPhase.GATE_REQUIRED,
                 lastTargetPackage = packageName,
+            )
+        } else if (snapshot.phase == FocusPhase.GATE_REQUIRED) {
+            // A different app (including Quran First or the launcher) is now
+            // foreground, so the target-app overlay should be removed.
+            snapshot = snapshot.copy(
+                phase = FocusPhase.FOCUSING,
+                lastTargetPackage = null,
             )
         }
         return snapshot

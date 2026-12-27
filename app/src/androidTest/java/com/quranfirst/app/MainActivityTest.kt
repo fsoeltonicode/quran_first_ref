@@ -33,7 +33,7 @@ class MainActivityTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Ekspor laporan diagnostik")
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Belum menampilkan Focus Gate otomatis", substring = true)
+        composeRule.onNodeWithText("Konten tilawah, verifikasi bacaan", substring = true)
             .performScrollTo().assertIsDisplayed()
     }
 }

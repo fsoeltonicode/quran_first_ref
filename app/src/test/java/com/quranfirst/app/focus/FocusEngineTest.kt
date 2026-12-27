@@ -53,6 +53,28 @@ class FocusEngineTest {
     }
 
     @Test
+    fun leavingTargetForegroundClearsPendingGate() {
+        engine.start(setOf("com.example.social"))
+        engine.onForegroundPackage("com.example.social")
+
+        val result = engine.onForegroundPackage("com.example.reader")
+
+        assertEquals(FocusPhase.FOCUSING, result.phase)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
+    fun returningToOwnAppClearsPendingGate() {
+        engine.start(setOf("com.example.social"))
+        engine.onForegroundPackage("com.example.social")
+
+        val result = engine.onForegroundPackage("com.quranfirst.app")
+
+        assertEquals(FocusPhase.FOCUSING, result.phase)
+        assertNull(result.lastTargetPackage)
+    }
+
+    @Test
     fun readingAcknowledgementReturnsToFocusing() {
         engine.start(setOf("com.example.social"))
         engine.onForegroundPackage("com.example.social")

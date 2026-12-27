@@ -1,0 +1,60 @@
+package com.quranfirst.app.application.focus
+
+import com.quranfirst.app.focus.FocusEngine
+import com.quranfirst.app.focus.FocusPhase
+import com.quranfirst.app.focus.FocusSnapshot
+
+sealed interface FocusOverlayCommand {
+    data class Show(val targetPackage: String) : FocusOverlayCommand
+    data object Hide : FocusOverlayCommand
+    data object None : FocusOverlayCommand
+}
+
+data class FocusSessionTransition(
+    val snapshot: FocusSnapshot,
+    val overlayCommand: FocusOverlayCommand,
+)
+
+/**
+ * Application-layer owner of focus decisions for the bounded Android prototype.
+ * Platform services execute the returned overlay command; they do not decide
+ * whether a foreground observation requires a gate.
+ */
+class FocusSessionController(ownPackageName: String) {
+    private val engine = FocusEngine(ownPackageName)
+
+    @Synchronized
+    fun start(targetPackages: Set<String>): FocusSnapshot = engine.start(targetPackages)
+
+    @Synchronized
+    fun observeForegroundPackage(packageName: String): FocusSessionTransition {
+        val previous = engine.current()
+        val current = engine.onForegroundPackage(packageName)
+        val command = when {
+            current.phase == FocusPhase.GATE_REQUIRED &&
+                current.lastTargetPackage != null &&
+                (previous.phase != FocusPhase.GATE_REQUIRED ||
+                    previous.lastTargetPackage != current.lastTargetPackage) ->
+                FocusOverlayCommand.Show(current.lastTargetPackage)
+
+            previous.phase == FocusPhase.GATE_REQUIRED &&
+                current.phase != FocusPhase.GATE_REQUIRED ->
+                FocusOverlayCommand.Hide
+
+            else -> FocusOverlayCommand.None
+        }
+        return FocusSessionTransition(current, command)
+    }
+
+    @Synchronized
+    fun onTaskRemoved(): FocusSnapshot = engine.onTaskRemoved()
+
+    @Synchronized
+    fun markRuntimeLimited(): FocusSnapshot = engine.markRuntimeLimited()
+
+    @Synchronized
+    fun current(): FocusSnapshot = engine.current()
+
+    @Synchronized
+    fun stop(): FocusSnapshot = engine.stop()
+}
