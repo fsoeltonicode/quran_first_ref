@@ -23,8 +23,10 @@ class FocusEngine(
 ) {
     private var snapshot = FocusSnapshot()
 
+    @Synchronized
     fun current(): FocusSnapshot = snapshot
 
+    @Synchronized
     fun start(targetPackages: Set<String>): FocusSnapshot {
         require(targetPackages.isNotEmpty()) { "Pilih minimal satu aplikasi target." }
         require(targetPackages.none(String::isBlank)) { "Nama paket aplikasi tidak boleh kosong." }
@@ -36,6 +38,7 @@ class FocusEngine(
         return snapshot
     }
 
+    @Synchronized
     fun onForegroundPackage(packageName: String): FocusSnapshot {
         if (snapshot.phase == FocusPhase.IDLE || snapshot.phase == FocusPhase.LIMITED) return snapshot
         if (packageName == ownPackageName) return snapshot
@@ -52,12 +55,14 @@ class FocusEngine(
      * Removing the launcher task from Recents is not an explicit Stop Session
      * action. The runtime owner (service) remains responsible for the session.
      */
+    @Synchronized
     fun onTaskRemoved(): FocusSnapshot = snapshot
 
     /**
      * Marks the session uncertain when a required platform capability/runtime
      * is unavailable. LIMITED is never interpreted as an active restriction.
      */
+    @Synchronized
     fun markRuntimeLimited(): FocusSnapshot {
         if (snapshot.phase != FocusPhase.IDLE) {
             snapshot = snapshot.copy(
@@ -73,6 +78,7 @@ class FocusEngine(
      * completion policy has been satisfied. The verifier itself has no access
      * to this engine or to Android permissions/overlay controls.
      */
+    @Synchronized
     fun acknowledgeReadingRequirement(): FocusSnapshot {
         if (snapshot.phase == FocusPhase.GATE_REQUIRED) {
             snapshot = snapshot.copy(phase = FocusPhase.FOCUSING, lastTargetPackage = null)
@@ -81,6 +87,7 @@ class FocusEngine(
     }
 
     /** Only an explicit Stop Session action should call this method. */
+    @Synchronized
     fun stop(): FocusSnapshot {
         snapshot = FocusSnapshot()
         return snapshot
