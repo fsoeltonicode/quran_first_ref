@@ -33,11 +33,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions { jvmTarget = JvmTarget.JVM_17 }
-    }
-
     testOptions { animationsDisabled = true }
+}
+
+kotlin {
+    compilerOptions { jvmTarget = JvmTarget.JVM_17 }
 }
 
 dependencies {
