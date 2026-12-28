@@ -246,11 +246,11 @@ class FocusPrototypeCoordinator(
         val current = state()
         val runtimeStatus = sessionStateStore.snapshot().sessionStatus
         val outcome = when {
-            current.selectedTargetPackages.isEmpty() ->
-                FocusSessionStartOutcome.TargetAppSelectionRequired
             runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 runtimeStatus == FocusSessionRuntimeStatus.STARTING ->
                 FocusSessionStartOutcome.SessionAlreadyActive
+            current.selectedTargetPackages.isEmpty() ->
+                FocusSessionStartOutcome.TargetAppSelectionRequired
             else -> runCatching {
                 gateway.startFocusSession(current.selectedTargetPackages)
             }.getOrElse {

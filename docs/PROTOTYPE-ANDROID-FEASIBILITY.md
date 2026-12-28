@@ -73,13 +73,36 @@ No component can attest that every interaction with a target app is available. T
 
 ### 5.3 App selection
 
-Experiment with the narrowest feasible package visibility:
-- target known package identifiers for a small test set;
-- test user-initiated selection or a system-mediated picker if available;
-- document which apps can and cannot be enumerated;
-- do not add QUERY_ALL_PACKAGES without a written Play policy assessment and a documented comparison against narrower options.
+The current working APK remains the bounded test harness from ADR-0006 (WhatsApp and Shopee). It is not the product answer to the user's broader requirement.
 
-The prototype can use a fixed test package allowlist in a developer-only build to test overlay behavior. That test mode must not be represented as the final user app picker.
+The next candidate experiment is a **system-mediated, one-app-at-a-time picker**:
+
+1. From an explicit "Tambah aplikasi" action, open Android's documented `Intent.ACTION_PICK_ACTIVITY`.
+2. Supply an `Intent.EXTRA_INTENT` for `ACTION_MAIN` with `CATEGORY_LAUNCHER`, so the system offers activities normally launched from the app drawer/home screen.
+3. On a successful result, read the returned explicit component and keep only its package identifier as the new selection. Do not start the selected activity.
+4. Let the user repeat the action to add more apps. Deduplicate by package identifier so apps with multiple launcher activities are not selected more than once.
+5. Keep the selected identifiers in the app's local in-memory session for this prototype. Do not create an app-usage history or send identifiers to logs, diagnostics, analytics or a server.
+6. When a selected package is uninstalled or no longer launchable, remove it or show an unavailable state; never start a session using stale package identifiers.
+
+Important limitations to measure:
+- The system picker may be absent or behave differently on some OEM Android builds. Handle `ActivityNotFoundException` and cancellation without crashing; do not silently switch to broad package enumeration.
+- The Android API returns the selected activity/component, not a guaranteed user-friendly app label or icon. Verify whether Quran First can resolve the label for the one package the user explicitly picked under Android 11+ package-visibility rules. If not, record the UX limitation rather than adding a broad `<queries><intent>` declaration as a shortcut.
+- The picker lists activities, not necessarily one row per app. Multiple launcher entries may point to one package.
+- The system picker is a technical possibility, not proof of Google Play compliance. Google Play also restricts alternative methods that approximate broad app visibility. Document why selecting and managing each app is part of Quran First's promoted core user-facing functionality and obtain an appropriate policy review before store distribution.
+
+Compare, but do not implement without separate approval:
+- An in-app list obtained through `<queries><intent>` for `ACTION_MAIN` + `CATEGORY_LAUNCHER` gives a smoother checklist, but can expose a broad set of launchable apps and may be considered an alternative way to approximate `QUERY_ALL_PACKAGES`.
+- `QUERY_ALL_PACKAGES` exposes the full package inventory and is restricted to specific core use cases. No evidence currently establishes Quran First's eligibility.
+
+Validation must include:
+- Confirm the system picker is available and returns a component on the Samsung Galaxy A52 / Android 14 device previously used for overlay tests.
+- Test Android 14, 15 and 16 AOSP/emulator builds plus representative Samsung, Xiaomi/Redmi, OPPO, vivo and realme devices.
+- Add multiple different apps, cancel selection, select an app with multiple launcher activities, uninstall a selected app, and verify package deduplication.
+- Verify friendly label/icon resolution for a user-selected package without broad package visibility.
+- Verify only selected packages are forwarded to the focus session and an unselected app never triggers the overlay.
+- Recheck Google Play policy and any required declaration before claiming that the experience is distributable.
+
+The limited WhatsApp/Shopee picker may remain as a fallback for controlled overlay experiments while the user-mediated selection experiment is evaluated. It must not be presented as satisfying the user's intended product scope.
 
 ## 6. Foreground observation and background execution
 

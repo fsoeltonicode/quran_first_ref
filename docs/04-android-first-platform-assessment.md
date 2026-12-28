@@ -35,9 +35,17 @@ Google Play treats the installed-app inventory as sensitive user data. A request
 
 **Feasibility question:** Can Quran First provide a useful and complete-enough app-selection experience using package visibility that is both technically available and acceptable for the intended distribution channel?
 
+**Candidate for a more privacy-preserving experiment:** Android publicly documents `Intent.ACTION_PICK_ACTIVITY`, which asks the system to show activities matching an `Intent.EXTRA_INTENT` and returns the activity chosen by the user. The AOSP Settings implementation for Android 14, 15 and 16 includes an `ActivityPicker`; it performs the activity lookup inside the system picker and returns an explicit component for the single choice. Quran First could pass an `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent and add the returned package to the user's selected set, one app at a time. This avoids Quran First itself obtaining a complete launcher-app list.
+
+This is only a **candidate**, not an approved implementation or Google Play ruling. OEM builds may omit or change the system picker; it returns an activity/component rather than a ready-made app name/icon, and an app with multiple launcher activities may appear more than once. The caller's ability to read a friendly label/icon for only the selected package must be tested without adding broad visibility. The method may still be assessed as a way to approximate broad app visibility, so the core-purpose, app-management and Play-policy requirements still apply. Do not fall back to broad intent queries or `QUERY_ALL_PACKAGES` if the system picker is unavailable.
+
 References:
 - [Android package visibility guidance](https://developer.android.com/training/package-visibility/declaring)
 - [Google Play: QUERY_ALL_PACKAGES policy](https://support.google.com/googleplay/android-developer/answer/10158779)
+- [Android Intent.ACTION_PICK_ACTIVITY](https://developer.android.com/reference/android/content/Intent#ACTION_PICK_ACTIVITY)
+- [AOSP Android 14 ActivityPicker registration](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android14-release/AndroidManifest.xml)
+- [AOSP Android 15 ActivityPicker implementation](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android15-release/src/com/android/settings/ActivityPicker.java)
+- [AOSP Android 16 ActivityPicker registration](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android16-release/AndroidManifest.xml)
 
 ### 3.2 Understanding app usage
 
