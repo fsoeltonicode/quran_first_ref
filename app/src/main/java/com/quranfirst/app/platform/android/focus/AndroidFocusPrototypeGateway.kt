@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.quranfirst.app.application.focus.FocusDiagnosticSnapshot
 import com.quranfirst.app.application.focus.FocusPrototypeCapabilities
 import com.quranfirst.app.application.focus.FocusPrototypeGateway
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
@@ -95,11 +96,9 @@ internal class AndroidFocusPrototypeGateway(
 
     override fun exportDiagnostic(
         destination: String,
-        usageAccessGranted: Boolean,
-        overlayPermissionGranted: Boolean,
+        snapshot: FocusDiagnosticSnapshot,
     ): Result<Unit> = diagnosticExporter.export(
         destination = Uri.parse(destination),
-        usageAccessGranted = usageAccessGranted,
-        overlayPermissionGranted = overlayPermissionGranted,
+        focusSnapshot = snapshot,
     )
 }
