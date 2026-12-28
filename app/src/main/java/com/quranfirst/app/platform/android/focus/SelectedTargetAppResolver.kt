@@ -3,8 +3,8 @@ package com.quranfirst.app.platform.android.focus
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -12,17 +12,17 @@ import android.graphics.drawable.Drawable
 import android.os.Process
 import android.util.Base64
 import com.quranfirst.app.application.focus.SelectableTargetApp
+import com.quranfirst.app.application.focus.TargetAppMetadataDiagnostic
 import java.io.ByteArrayOutputStream
 
 /**
  * Enriches only the exact component returned by Android's user-mediated picker.
  *
- * The selected ComponentName is the target identity. Package labels and icons
- * are optional presentation metadata: package visibility, OEM behavior, or
- * Drawable encoding must never erase a choice the user has already made.
+ * The selected ComponentName is the target identity. Label and icon metadata
+ * are optional presentation data: failures never invalidate the user's choice.
  *
- * IMPORTANT: getActivityList always receives this non-null selected package.
- * A null package would query launcher activities across the whole profile.
+ * Every PackageManager/LauncherApps fallback is scoped to this exact component
+ * or its non-null package name. This class must never enumerate installed apps.
  */
 internal object SelectedTargetAppResolver {
     private const val ICON_SIZE_PX = 144
@@ -40,75 +40,265 @@ internal object SelectedTargetAppResolver {
             return null
         }
 
+        val diagnostics = mutableListOf<TargetAppMetadataDiagnostic>()
         val selectedComponent = ComponentName(packageName, activityClassName)
         val user = Process.myUserHandle()
-        val launcherApps = context.getSystemService(LauncherApps::class.java)
-
-        // Resolve the selected launcher component, never an arbitrary activity
-        // from the same package. The package-scoped list is an exact fallback.
-        val selectedActivity = launcherApps?.let {
-            resolveExactActivity(it, selectedComponent, user)
-        }
-
-        // App-level metadata is still scoped to the package the user selected.
-        // It can enrich a fallback label/icon, but it does not change identity.
-        val applicationInfo = selectedActivity?.applicationInfo
-            ?: runCatching {
-                launcherApps?.getApplicationInfo(packageName, 0, user)
-            }.getOrNull()
-
         val packageManager = context.packageManager
-        val displayName = cleanLabel(
-            runCatching { selectedActivity?.label?.toString() }.getOrNull(),
+
+        val launcherServiceAttempt = runCatching {
+            context.getSystemService(LauncherApps::class.java)
+        }
+        val launcherApps = launcherServiceAttempt.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_SERVICE",
+            when {
+                launcherServiceAttempt.isFailure ->
+                    failureOutcome(launcherServiceAttempt.exceptionOrNull())
+                launcherApps == null -> "UNAVAILABLE"
+                else -> "AVAILABLE"
+            },
+        )
+
+        val explicitLauncherIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(selectedComponent)
+
+        val directResolveAttempt = if (launcherApps != null) {
+            runCatching { launcherApps.resolveActivity(explicitLauncherIntent, user) }
+        } else {
+            null
+        }
+        val directActivity = directResolveAttempt
+            ?.getOrNull()
+            ?.takeIf { it.componentName == selectedComponent }
+
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_RESOLVE",
+            when {
+                launcherApps == null -> "SERVICE_UNAVAILABLE"
+                directResolveAttempt?.isFailure == true ->
+                    failureOutcome(directResolveAttempt.exceptionOrNull())
+                directActivity != null -> "EXACT_MATCH"
+                directResolveAttempt?.getOrNull() != null -> "COMPONENT_MISMATCH"
+                else -> "NO_MATCH"
+            },
+        )
+
+        // A package-scoped fallback is used only when exact direct resolution
+        // did not succeed. The package argument must remain non-null.
+        val activityListAttempt = when {
+            launcherApps == null -> null
+            directActivity != null -> null
+            else -> runCatching {
+                launcherApps.getActivityList(selectedComponent.packageName, user)
+            }
+        }
+        val listedActivity = activityListAttempt
+            ?.getOrNull()
+            ?.firstOrNull { it.componentName == selectedComponent }
+
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_LIST",
+            when {
+                launcherApps == null -> "SERVICE_UNAVAILABLE"
+                directActivity != null -> "NOT_NEEDED_DIRECT_MATCH"
+                activityListAttempt?.isFailure == true ->
+                    failureOutcome(activityListAttempt.exceptionOrNull())
+                listedActivity != null -> "EXACT_MATCH"
+                else -> "NO_EXACT_MATCH"
+            },
+        )
+
+        val selectedActivity = directActivity ?: listedActivity
+
+        // Exact selected-component fallback; this does not issue an intent query.
+        val packageManagerActivityAttempt = runCatching {
+            packageManager.getActivityInfo(selectedComponent, 0)
+        }
+        val packageManagerActivity = packageManagerActivityAttempt.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "PACKAGE_MANAGER_ACTIVITY",
+            when {
+                packageManagerActivityAttempt.isFailure ->
+                    failureOutcome(packageManagerActivityAttempt.exceptionOrNull())
+                packageManagerActivity != null -> "AVAILABLE"
+                else -> "NO_RESULT"
+            },
+        )
+
+        val launcherActivityApplicationInfo = runCatching {
+            selectedActivity?.applicationInfo
+        }.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_APPLICATION_INFO",
+            when {
+                selectedActivity == null -> "NO_LAUNCHER_ACTIVITY"
+                launcherActivityApplicationInfo != null -> "AVAILABLE"
+                else -> "UNAVAILABLE"
+            },
+        )
+
+        val launcherApplicationInfoAttempt = when {
+            launcherActivityApplicationInfo != null -> null
+            launcherApps == null -> null
+            else -> runCatching {
+                launcherApps.getApplicationInfo(packageName, 0, user)
+            }
+        }
+        val launcherApplicationInfo = launcherApplicationInfoAttempt?.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_GET_APP_INFO",
+            when {
+                launcherActivityApplicationInfo != null -> "NOT_NEEDED"
+                launcherApps == null -> "SERVICE_UNAVAILABLE"
+                launcherApplicationInfoAttempt?.isFailure == true ->
+                    failureOutcome(launcherApplicationInfoAttempt.exceptionOrNull())
+                launcherApplicationInfo != null -> "AVAILABLE"
+                else -> "NO_RESULT"
+            },
+        )
+
+        // This is a single-package lookup, not an installed-app inventory query.
+        val packageManagerApplicationAttempt = runCatching {
+            packageManager.getApplicationInfo(packageName, 0)
+        }
+        val packageManagerApplicationInfo = packageManagerApplicationAttempt.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "PACKAGE_MANAGER_APP_INFO",
+            when {
+                packageManagerApplicationAttempt.isFailure ->
+                    failureOutcome(packageManagerApplicationAttempt.exceptionOrNull())
+                packageManagerApplicationInfo != null -> "AVAILABLE"
+                else -> "NO_RESULT"
+            },
+        )
+
+        val applicationInfo = launcherActivityApplicationInfo
+            ?: launcherApplicationInfo
+            ?: packageManagerActivity?.applicationInfo
+            ?: packageManagerApplicationInfo
+
+        val applicationLabelAttempt = applicationInfo?.let {
+            runCatching { it.loadLabel(packageManager)?.toString() }
+        }
+        val applicationLabel = cleanLabel(applicationLabelAttempt?.getOrNull(), packageName)
+        diagnostics += TargetAppMetadataDiagnostic(
+            "APPLICATION_LABEL",
+            when {
+                applicationInfo == null -> "NO_APPLICATION_INFO"
+                applicationLabelAttempt?.isFailure == true ->
+                    failureOutcome(applicationLabelAttempt.exceptionOrNull())
+                applicationLabel != null -> "AVAILABLE"
+                else -> "UNUSABLE"
+            },
+        )
+
+        val launcherActivityLabelAttempt = selectedActivity?.let {
+            runCatching { it.label?.toString() }
+        }
+        val launcherActivityLabel = cleanLabel(launcherActivityLabelAttempt?.getOrNull(), packageName)
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_ACTIVITY_LABEL",
+            when {
+                selectedActivity == null -> "NO_LAUNCHER_ACTIVITY"
+                launcherActivityLabelAttempt?.isFailure == true ->
+                    failureOutcome(launcherActivityLabelAttempt.exceptionOrNull())
+                launcherActivityLabel != null -> "AVAILABLE"
+                else -> "UNUSABLE"
+            },
+        )
+
+        val packageManagerActivityLabelAttempt = packageManagerActivity?.let {
+            runCatching { it.loadLabel(packageManager)?.toString() }
+        }
+        val packageManagerActivityLabel = cleanLabel(
+            packageManagerActivityLabelAttempt?.getOrNull(),
             packageName,
-        ) ?: cleanLabel(
-            runCatching { applicationInfo?.loadLabel(packageManager)?.toString() }.getOrNull(),
-            packageName,
-        ) ?: FALLBACK_DISPLAY_NAME
+        )
+        diagnostics += TargetAppMetadataDiagnostic(
+            "PACKAGE_MANAGER_ACTIVITY_LABEL",
+            when {
+                packageManagerActivity == null -> "NO_ACTIVITY_INFO"
+                packageManagerActivityLabelAttempt?.isFailure == true ->
+                    failureOutcome(packageManagerActivityLabelAttempt.exceptionOrNull())
+                packageManagerActivityLabel != null -> "AVAILABLE"
+                else -> "UNUSABLE"
+            },
+        )
+
+        // Keep the accepted ADR-0007 precedence: selected activity, then app metadata.
+        val displayName = launcherActivityLabel
+            ?: applicationLabel
+            ?: packageManagerActivityLabel
+            ?: FALLBACK_DISPLAY_NAME
 
         val density = context.resources.displayMetrics.densityDpi
-        val iconDrawable = runCatching {
-            selectedActivity?.getBadgedIcon(density)
-        }.getOrNull() ?: runCatching {
-            applicationInfo?.loadIcon(packageManager)
-        }.getOrNull()
+        val launcherIconAttempt = selectedActivity?.let {
+            runCatching { it.getBadgedIcon(density) }
+        }
+        val launcherIcon = launcherIconAttempt?.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_BADGED_ICON",
+            when {
+                selectedActivity == null -> "NO_LAUNCHER_ACTIVITY"
+                launcherIconAttempt?.isFailure == true ->
+                    failureOutcome(launcherIconAttempt.exceptionOrNull())
+                launcherIcon != null -> "LOADED"
+                else -> "NO_DRAWABLE"
+            },
+        )
 
-        // Icons may be adaptive/vector/custom Drawables. Conversion is optional
-        // and bounded; an encoding failure does not invalidate the selection.
-        val iconPngBase64 = iconDrawable?.let { drawableToPngBase64(it) }.orEmpty()
+        val applicationIconAttempt = when {
+            launcherIcon != null -> null
+            applicationInfo == null -> null
+            else -> runCatching { applicationInfo.loadIcon(packageManager) }
+        }
+        val applicationIcon = applicationIconAttempt?.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "APPLICATION_ICON",
+            when {
+                launcherIcon != null -> "NOT_NEEDED"
+                applicationInfo == null -> "NO_APPLICATION_INFO"
+                applicationIconAttempt?.isFailure == true ->
+                    failureOutcome(applicationIconAttempt.exceptionOrNull())
+                applicationIcon != null -> "LOADED"
+                else -> "NO_DRAWABLE"
+            },
+        )
+
+        val activityIconAttempt = when {
+            launcherIcon != null || applicationIcon != null -> null
+            packageManagerActivity == null -> null
+            else -> runCatching { packageManagerActivity.loadIcon(packageManager) }
+        }
+        val activityIcon = activityIconAttempt?.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "PACKAGE_MANAGER_ACTIVITY_ICON",
+            when {
+                launcherIcon != null || applicationIcon != null -> "NOT_NEEDED"
+                packageManagerActivity == null -> "NO_ACTIVITY_INFO"
+                activityIconAttempt?.isFailure == true ->
+                    failureOutcome(activityIconAttempt.exceptionOrNull())
+                activityIcon != null -> "LOADED"
+                else -> "NO_DRAWABLE"
+            },
+        )
+
+        val iconDrawable = launcherIcon ?: applicationIcon ?: activityIcon
+        val encoding = drawableToPngBase64(iconDrawable)
+        diagnostics += TargetAppMetadataDiagnostic("ICON_ENCODING", encoding.outcome)
+
         val metadataComplete =
-            displayName != FALLBACK_DISPLAY_NAME && iconPngBase64.isNotBlank()
+            displayName != FALLBACK_DISPLAY_NAME && encoding.base64.isNotBlank()
 
         return SelectableTargetApp(
             packageName = packageName,
             displayName = displayName,
             activityClassName = activityClassName,
-            iconPngBase64 = iconPngBase64,
+            iconPngBase64 = encoding.base64,
             metadataComplete = metadataComplete,
+            metadataDiagnostics = diagnostics,
         )
-    }
-
-    private fun resolveExactActivity(
-        launcherApps: LauncherApps,
-        selectedComponent: ComponentName,
-        user: android.os.UserHandle,
-    ): LauncherActivityInfo? {
-        val explicitLauncherIntent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setComponent(selectedComponent)
-
-        val directMatch = runCatching {
-            launcherApps.resolveActivity(explicitLauncherIntent, user)
-        }.getOrNull()?.takeIf { it.componentName == selectedComponent }
-
-        if (directMatch != null) return directMatch
-
-        return runCatching {
-            // A non-null package name is mandatory here. Do not replace it
-            // with null and do not accept the first unrelated activity.
-            launcherApps.getActivityList(selectedComponent.packageName, user)
-                .firstOrNull { it.componentName == selectedComponent }
-        }.getOrNull()
     }
 
     private fun cleanLabel(value: String?, packageName: String): String? =
@@ -122,29 +312,62 @@ internal object SelectedTargetAppResolver {
                     it.any(Char::isLetter)
             }
 
-    private fun drawableToPngBase64(source: Drawable): String? {
-        val drawable = runCatching {
+    private fun failureOutcome(failure: Throwable?): String = when (failure) {
+        is SecurityException -> "SECURITY_EXCEPTION"
+        is PackageManager.NameNotFoundException -> "NOT_FOUND"
+        is IllegalArgumentException -> "INVALID_ARGUMENT"
+        null -> "FAILED"
+        else -> "FAILED"
+    }
+
+    private data class IconEncodingResult(
+        val base64: String,
+        val outcome: String,
+    )
+
+    private fun drawableToPngBase64(source: Drawable?): IconEncodingResult {
+        if (source == null) {
+            return IconEncodingResult("", "NO_DRAWABLE")
+        }
+
+        val drawable = try {
             source.constantState?.newDrawable()?.mutate() ?: source.mutate()
-        }.getOrNull() ?: return null
-        val bitmap = runCatching {
+        } catch (_: Exception) {
+            return IconEncodingResult("", "DRAWABLE_CLONE_FAILED")
+        }
+
+        val bitmap = try {
             Bitmap.createBitmap(ICON_SIZE_PX, ICON_SIZE_PX, Bitmap.Config.ARGB_8888)
-        }.getOrNull() ?: return null
+        } catch (_: Exception) {
+            return IconEncodingResult("", "BITMAP_ALLOCATION_FAILED")
+        }
+
         val originalBounds = Rect(drawable.bounds)
-        return try {
-            val canvas = Canvas(bitmap)
+        var encoded = ""
+        var outcome = "DRAW_FAILED"
+        try {
             drawable.setBounds(0, 0, ICON_SIZE_PX, ICON_SIZE_PX)
-            drawable.draw(canvas)
+            drawable.draw(Canvas(bitmap))
             ByteArrayOutputStream().use { output ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                    return null
+                    outcome = "PNG_COMPRESSION_FAILED"
+                } else {
+                    encoded = try {
+                        Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    outcome = if (encoded.isNotBlank()) "SUCCESS" else "BASE64_ENCODING_FAILED"
                 }
-                Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
             }
         } catch (_: Exception) {
-            null
+            outcome = "DRAW_FAILED"
+            encoded = ""
         } finally {
-            drawable.bounds = originalBounds
+            runCatching { drawable.bounds = originalBounds }
             bitmap.recycle()
         }
+
+        return IconEncodingResult(encoded, outcome)
     }
 }

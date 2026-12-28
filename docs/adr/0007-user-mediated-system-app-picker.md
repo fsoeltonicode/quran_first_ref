@@ -60,6 +60,27 @@ The device prototype allows the user to add any launcher activity offered by the
 
 This decision approves an experiment, not a production architecture, permission entitlement, legal opinion or Google Play distribution.
 
+## Device report received — Samsung Galaxy A52 / Android 14
+
+On 29 December 2026, the tester reported that **all apps they selected** were added without a friendly name and icon on a Samsung Galaxy A52 running Android 14. This is a device observation, not yet an independently reproduced result and not proof of a Samsung-specific defect. The cause remains unknown until the individual lookup stages are observed on that device.
+
+The resolver revision records package-free local outcomes for the picker component, LauncherApps service, exact resolveActivity, package-scoped getActivityList, exact PackageManager.getActivityInfo, selected-package getApplicationInfo, label loading, icon loading, and bounded PNG encoding. If launcher metadata is unavailable, the resolver tries exact PackageManager activity/application lookups for only the component/package the user selected. These targeted calls do not enumerate installed apps and do not add manifest visibility declarations. They may still be filtered by Android package-visibility rules; a fallback attempt is not a guarantee that Android will expose the metadata.
+
+Only fixed stage/result codes are stored in the bounded in-memory event log and in the optional local diagnostic export. Package names, app labels, exception messages, full inventories and foreground app identities are excluded. Selection identity remains the exact component returned by Android even when metadata is incomplete.
+
+**Specification note:** ADR-0007 currently prefers the selected activity label before package-level metadata, while a later paragraph in the Android feasibility plan describes package-level label first. This revision does not silently resolve that precedence conflict; the code continues to follow the accepted ADR-0007 sequence pending an explicit product decision.
+
+### Samsung reference-device retest checklist
+
+1. Install the exact debug APK produced from the new CI commit on the Galaxy A52 / Android 14.
+2. Add one common app and one different app through Android's system picker. Confirm that both are added even if metadata remains unavailable.
+3. Inspect the local UI diagnostic line or export a local JSON report, then review APP_METADATA_LOOKUP and APP_METADATA_PRESENTATION events.
+4. Compare LAUNCHER_SERVICE, LAUNCHER_RESOLVE, LAUNCHER_LIST, PACKAGE_MANAGER_ACTIVITY, LAUNCHER_GET_APP_INFO, PACKAGE_MANAGER_APP_INFO, label, icon and encoding outcomes. Share only the sanitized report; do not send screenshots or logs containing unrelated personal information.
+5. Repeat after restarting Quran First. The current test app keeps selections in process memory, so reselect the test apps after a process restart.
+6. Separately verify that Usage Access and overlay permission readiness enable the foreground probe and session controls; metadata failure alone must not disable either function.
+
+Do not mark Samsung compatibility as passed until this physical-device retest is completed. A green GitHub build or hosted emulator does not establish Galaxy A52 behavior.
+
 ## Official references
 
 - [Android Intent.ACTION_PICK_ACTIVITY](https://developer.android.com/reference/android/content/Intent#ACTION_PICK_ACTIVITY)

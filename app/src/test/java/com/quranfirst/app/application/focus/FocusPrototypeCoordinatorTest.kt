@@ -67,6 +67,74 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
+    fun metadataPipelineStagesAreRecordedWithoutAppIdentity() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(
+                metadataComplete = false,
+                metadataDiagnostics = listOf(
+                    TargetAppMetadataDiagnostic("LAUNCHER_SERVICE", "AVAILABLE"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_RESOLVE", "NO_MATCH"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_LIST", "NO_EXACT_MATCH"),
+                    TargetAppMetadataDiagnostic("PACKAGE_MANAGER_ACTIVITY", "NOT_FOUND"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_APPLICATION_INFO", "NO_LAUNCHER_ACTIVITY"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_GET_APP_INFO", "NO_RESULT"),
+                    TargetAppMetadataDiagnostic("PACKAGE_MANAGER_APP_INFO", "NO_RESULT"),
+                    TargetAppMetadataDiagnostic("APPLICATION_LABEL", "UNUSABLE"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_ACTIVITY_LABEL", "NO_LAUNCHER_ACTIVITY"),
+                    TargetAppMetadataDiagnostic("PACKAGE_MANAGER_ACTIVITY_LABEL", "NO_ACTIVITY_INFO"),
+                    TargetAppMetadataDiagnostic("LAUNCHER_BADGED_ICON", "NO_LAUNCHER_ACTIVITY"),
+                    TargetAppMetadataDiagnostic("APPLICATION_ICON", "NO_APPLICATION_INFO"),
+                    TargetAppMetadataDiagnostic("PACKAGE_MANAGER_ACTIVITY_ICON", "NO_ACTIVITY_INFO"),
+                    TargetAppMetadataDiagnostic("ICON_ENCODING", "NO_DRAWABLE"),
+                ),
+            ),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.addSelectedTargetApp(
+            "org.private.selection",
+            "org.private.selection.Launcher",
+        )
+
+        val events = coordinator.diagnosticSnapshot().events
+        val lookupEvent = events.single { it.code == "APP_METADATA_LOOKUP" }
+        val presentationEvent = events.single { it.code == "APP_METADATA_PRESENTATION" }
+        assertEquals("PARTIAL", lookupEvent.status)
+        assertEquals("PARTIAL", presentationEvent.status)
+        assertTrue(lookupEvent.detail.contains("L_RESOLVE=NO_MATCH"))
+        assertTrue(lookupEvent.detail.contains("PM_ACTIVITY=NOT_FOUND"))
+        assertTrue(presentationEvent.detail.contains("PNG_ENCODING=NO_DRAWABLE"))
+        assertFalse(events.toString().contains("org.private.selection"))
+        assertFalse(events.toString().contains("Nama aplikasi tidak tersedia"))
+        assertFalse(events.toString().contains("WhatsApp"))
+    }
+
+    @Test
+    fun metadataPipelineRejectsUntrustedDiagnosticTokens() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(
+                metadataComplete = false,
+                metadataDiagnostics = listOf(
+                    TargetAppMetadataDiagnostic("PACKAGE_MANAGER_ACTIVITY", "NOT_FOUND"),
+                    TargetAppMetadataDiagnostic("org.private.selection", "Private App Label"),
+                ),
+            ),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.addSelectedTargetApp(
+            "org.private.selection",
+            "org.private.selection.Launcher",
+        )
+
+        val events = coordinator.diagnosticSnapshot().events
+        val lookupEvent = events.single { it.code == "APP_METADATA_LOOKUP" }
+        assertTrue(lookupEvent.detail.contains("PM_ACTIVITY=NOT_FOUND"))
+        assertFalse(events.toString().contains("org.private.selection"))
+        assertFalse(events.toString().contains("Private App Label"))
+    }
+
+    @Test
     fun selectedComponentIsKeptWhenMetadataCannotBeResolved() {
         val coordinator = FocusPrototypeCoordinator(
             FakeGateway(metadataUnavailablePackages = setOf("com.private.unknown")),
@@ -437,6 +505,8 @@ class FocusPrototypeCoordinatorTest {
         private val metadataUnavailablePackages: Set<String> = emptySet(),
         private val resolutionFailurePackages: Set<String> = emptySet(),
         private val activityClassOverrides: Map<String, String> = emptyMap(),
+        private val metadataComplete: Boolean = true,
+        private val metadataDiagnostics: List<TargetAppMetadataDiagnostic> = emptyList(),
     ) : FocusPrototypeGateway {
         var resolveCalled = false
         var foregroundProbeCalled = false
@@ -461,7 +531,9 @@ class FocusPrototypeCoordinatorTest {
                 packageName = packageName,
                 displayName = displayNameOverrides[packageName] ?: "Aplikasi uji",
                 activityClassName = activityClassOverrides[packageName] ?: activityClassName,
-                iconPngBase64 = "unit-test-icon-png",
+                iconPngBase64 = if (metadataComplete) "unit-test-icon-png" else "",
+                metadataComplete = metadataComplete,
+                metadataDiagnostics = metadataDiagnostics,
             )
         }
 
