@@ -28,6 +28,7 @@ data class SelectableTargetApp(
 sealed interface FocusSessionStartOutcome {
     data object Started : FocusSessionStartOutcome
     data object TargetAppSelectionRequired : FocusSessionStartOutcome
+    data object TargetAppsLoading : FocusSessionStartOutcome
     data object SelectedTargetAppsUnavailable : FocusSessionStartOutcome
     data object SessionAlreadyActive : FocusSessionStartOutcome
     data object UsageAccessRequired : FocusSessionStartOutcome
@@ -538,7 +539,9 @@ class FocusPrototypeCoordinator(
             runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 runtimeStatus == FocusSessionRuntimeStatus.STARTING ->
                 FocusSessionStartOutcome.SessionAlreadyActive
-            current.selectedTargetPackages.isEmpty() ->
+            current.targetAppsLoading ->
+                FocusSessionStartOutcome.TargetAppsLoading
+            current.selectedTargetPackages.isEmpty() || current.selectableTargetApps.isEmpty() ->
                 FocusSessionStartOutcome.TargetAppSelectionRequired
             else -> runCatching {
                 gateway.startFocusSession(current.selectableTargetApps)
@@ -556,6 +559,8 @@ class FocusPrototypeCoordinator(
                 "Permintaan memulai sesi dikirim. Pastikan notifikasi Quran First muncul."
             FocusSessionStartOutcome.TargetAppSelectionRequired ->
                 "Pilih minimal satu aplikasi yang ingin dibatasi sebelum memulai sesi."
+            FocusSessionStartOutcome.TargetAppsLoading ->
+                "Tunggu sampai aplikasi target selesai ditambahkan sebelum memulai sesi."
             FocusSessionStartOutcome.SelectedTargetAppsUnavailable ->
                 "Salah satu aplikasi pilihan tidak lagi tersedia. Hapus pilihan itu, lalu pilih kembali dari Android."
             FocusSessionStartOutcome.SessionAlreadyActive ->

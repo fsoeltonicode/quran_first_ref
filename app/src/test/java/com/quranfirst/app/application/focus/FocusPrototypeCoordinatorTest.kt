@@ -102,6 +102,44 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
+    fun mismatchedResolverActivityCannotReplaceTheComponentChosenByTheUser() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(activityClassOverrides = mapOf("org.sample.target" to "org.sample.target.OtherActivity")),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.addSelectedTargetApp("org.sample.target", "org.sample.target.ChosenActivity")
+
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertEquals("org.sample.target", selected.packageName)
+        assertEquals("org.sample.target.ChosenActivity", selected.activityClassName)
+        assertEquals("Nama aplikasi tidak tersedia", selected.displayName)
+        assertTrue(selected.iconPngBase64.isBlank())
+        assertFalse(selected.metadataComplete)
+    }
+
+    @Test
+    fun cannotStartSessionWhileASelectedTargetIsStillBeingResolved() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val gateway = FakeGateway(
+            capabilities = FocusPrototypeCapabilities(true, true),
+            startOutcome = FocusSessionStartOutcome.Started,
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            gateway,
+            FocusSessionStateStore(),
+            Executor { command -> queuedTasks += command },
+        )
+
+        coordinator.addSelectedTargetApp("org.sample.pending", "org.sample.pending.Launcher")
+
+        assertTrue(coordinator.state().targetAppsLoading)
+        assertEquals(FocusSessionStartOutcome.TargetAppsLoading, coordinator.startFocusSession())
+        assertFalse(gateway.startCalled)
+        assertEquals(1, queuedTasks.size)
+    }
+
+    @Test
     fun targetOutsideAnyTestLabelFixtureIsAcceptedAsSelectedIdentity() {
         val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
 
@@ -398,6 +436,7 @@ class FocusPrototypeCoordinatorTest {
         ),
         private val metadataUnavailablePackages: Set<String> = emptySet(),
         private val resolutionFailurePackages: Set<String> = emptySet(),
+        private val activityClassOverrides: Map<String, String> = emptyMap(),
     ) : FocusPrototypeGateway {
         var resolveCalled = false
         var foregroundProbeCalled = false
@@ -421,7 +460,7 @@ class FocusPrototypeCoordinatorTest {
             return SelectableTargetApp(
                 packageName = packageName,
                 displayName = displayNameOverrides[packageName] ?: "Aplikasi uji",
-                activityClassName = activityClassName,
+                activityClassName = activityClassOverrides[packageName] ?: activityClassName,
                 iconPngBase64 = "unit-test-icon-png",
             )
         }

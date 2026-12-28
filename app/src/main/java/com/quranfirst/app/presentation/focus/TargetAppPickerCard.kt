@@ -143,7 +143,7 @@ internal fun TargetAppPickerCard(
 
 /**
  * Loads the icon only for a package the user selected. If Android cannot
- * provide its icon, a simple initial is shown instead of a broken image.
+ * provide its icon, a neutral generic placeholder is shown instead.
  */
 @Composable
 private fun SelectedTargetAppIcon(app: SelectableTargetApp) {

@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
-import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
