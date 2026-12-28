@@ -1,6 +1,6 @@
 # AI Handoff — Quran First
 
-> **Current state update — 29 December 2026:** The active Android branch is `feat/android-focus-prototype`; verify the live head before continuing. Current app version is 0.2.7 / code 9. Selected-app identity resolution has been reworked to use LauncherApps scoped to the exact user-selected package, with real icon payload kept locally; missing metadata prevents accepting the selection. Foreground probe maps a matching selected package back to its friendly label and filters unselected events. Routine GitHub CI now covers lint, JVM unit tests and APK assembly; ADB-based Compose instrumentation tests should run locally against a connected device/emulator by default. The GitHub-hosted emulator test remains optional/manual via workflow_dispatch because hosted emulator/ADB execution was unstable. See the "Android test execution" section in README and docs/FOCUS-TEST-LOG.md. Physical Samsung A52 / Android 14 validation of this new code is still pending. Raw per-device diagnostic exports must stay off GitHub/CI. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
+> **Current state update — 29 December 2026:** The active Android branch is `feat/android-focus-prototype`; verify the live head before continuing. Current app version is 0.2.7 / code 9. Selected-app identity resolution uses LauncherApps scoped to the exact user-selected package, with icon data kept locally; missing metadata prevents accepting the selection. The foreground probe maps a matching selected package back to its friendly label and filters unselected events. **GitHub is the source of truth for routine development:** make code/documentation changes on the remote feature branch, run automated build/tests in GitHub Actions, and distribute only the APK artifact from a successful Actions run. Do not use a local workstation build or local ADB test as a substitute. Current automatic CI covers lint, JVM unit tests and APK assembly; Compose instrumentation remains an optional/manual GitHub-hosted emulator job via `workflow_dispatch`, not a normal push/PR gate. Physical-device validation of the current picker/runtime remains a separate owner-reported check. Raw per-device diagnostic exports must stay off GitHub/CI. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
 
 **Last updated:** 28 December 2026 — Android Focus report schema v2  
 **Purpose:** Persistent handoff for the next AI/developer session. Read this file first, then verify the live GitHub state before changing anything.
@@ -244,27 +244,32 @@ AI prototype done criteria:
 
 ---
 
-## 7. Git and delivery rules for the next AI
+## 7. GitHub-first development, CI, and delivery rules
 
-1. Start by checking live GitHub branch heads, PR state, and the working tree. This handoff may become stale.
-2. Use the relevant feature branch only. Never mix Android and AI implementation in one PR.
-3. Do not modify `main` directly for implementation.
-4. Keep PRs small, buildable, testable, and traceable to a requirement or Decision Register item.
-5. Update relevant documentation and evidence when behavior or a decision changes.
-6. Never put secrets, API tokens, private recordings, personal data, or user diagnostics in GitHub.
-7. Do not add backend, cloud inference, analytics, crash reporting, ads, or sync without a new explicit product decision. The default is no user-data egress.
-8. Do not claim tests, expert approvals, licensing permissions, or policy approvals without evidence.
-9. Do not merge implementation PRs unless the user explicitly asks for the merge.
-10. Keep the user informed in Indonesian. Explain blockers honestly and make the smallest practical next step.
+1. Start every task by checking live GitHub branch heads, comparison with `main`, open PRs, and the latest relevant Actions runs. Do not rely on this handoff as a substitute for live state.
+2. GitHub is the source of truth for routine work. Make code and documentation edits on the correct remote feature branch through GitHub. Do not create or rely on a local clone/worktree for routine coding, Gradle builds, or automated test execution.
+3. If GitHub permissions, connector access, or the necessary Actions runner is unavailable, stop and explain the blocker. Do not switch to a local workstation workflow without the product owner's explicit change of process.
+4. Use `feat/android-focus-prototype` for Android focus work and `feat/ai-local-evaluation` for AI evaluation. Keep the workstreams separate; never implement directly on `main`.
+5. Keep commits small and traceable to requirements/Decision Register items. Open a focused PR for review when a coherent increment is ready. Do not merge without explicit product-owner instruction.
+6. Let GitHub Actions provide the authoritative automated build/test evidence. For the current Android workflow, the normal push/PR job runs lint, JVM unit tests and debug APK assembly. The Compose instrumentation job is optional/manual and must be started from Actions with `run_instrumented_ui=true`; report its actual state separately.
+7. When hosted instrumentation cannot run reliably, record NOT RUN/BLOCKED with the reason. Do not run ADB instrumentation locally as a substitute and do not turn missing evidence into PASS.
+8. Download the APK only from the successful Actions run's Artifacts section. Match the artifact to its commit, version/build metadata and SHA-256 checksum. Current debug artifact retention is 14 days; confirm the live run.
+9. This is CI plus debug-artifact delivery, not a signed production release or automatic Play deployment. Do not claim production CD until signed APK/AAB generation and release publication are implemented and approved.
+10. Physical-device/OEM validation is separate from CI. The owner may install a CI-produced APK and provide an observation; record only non-identifying summaries and never upload raw device reports, audio, transcripts, package names or user diagnostics.
+11. Never put secrets, API tokens, private recordings, personal data, or user diagnostics in GitHub or CI. Do not add backend, cloud inference, analytics, crash reporting, ads, or sync without an explicit product decision.
+12. Do not claim tests, expert approvals, licensing permissions, policy approvals, or device results without evidence. Keep the user informed in Indonesian and explain blockers honestly.
 
 ## 8. First actions when resuming
 
 1. Read `AGENTS.md`, `README.md`, `docs/05-technical-architecture.md`, `docs/DECISION-REGISTER.md`, and this file.
-2. Verify the live GitHub state; do not assume branch refs are unchanged.
-3. Confirm whether `docs/audit-remediation-prototype-plan` has been deleted. If not, it is safe to remove because PR #1 is merged; use a supported branch-delete operation or give the user the GitHub UI steps.
-4. Sync both feature branches with the latest `main` without discarding work.
-5. Begin with the Android feasibility prototype, unless the user explicitly changes the priority.
-6. Create a PR and report build/test evidence, limitations, and go/no-go recommendation.
+2. Verify the live GitHub branch heads, compare the relevant feature branch with `main`, inspect open PRs, and check the most recent Android CI run.
+3. For Android work, use only `feat/android-focus-prototype`; for AI work, use only `feat/ai-local-evaluation`. Do not alter an unrelated branch as part of routine task setup.
+4. Confirm the relevant feature branch contains the intended base and preserve all existing feature commits. Never force-push or discard unreviewed work.
+5. Make the smallest coherent change on GitHub, commit it, and verify the resulting GitHub Actions run and artifact.
+6. Record tests that were not executed as NOT RUN/BLOCKED. If the owner needs physical-device validation, provide the matching successful-CI APK and ask for the non-identifying outcome.
+7. Create or update a focused PR and report the branch, commit, CI run, artifact, evidence gaps and limitations. Do not merge without explicit owner instruction.
+
+**End of handoff.**
 
 **End of handoff.**
 
