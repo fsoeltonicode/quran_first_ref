@@ -18,7 +18,7 @@
 | Feature | Scope of the check | Implementation status | Validation still needed |
 |---|---|---|---|
 | System app picker | Android-mediated, one launcher app per selection | Implemented for device prototype | Validate on Samsung and other OEMs / Android versions |
-| App identity display | Resolve label + icon through LauncherApps for the exact selected package; retain icon data with the in-memory choice | Reworked in source; unit/UI rendering coverage in progress | Owner-reported physical-device validation using the APK from a successful GitHub Actions run; cover Samsung / other OEMs |
+| App identity display | Preserve the exact picker component and best-effort label/icon; metadata must not gate target selection | Source updated: exact component resolution, fallback name/icon and separate metadata status | Unit CI, optional Compose instrumentation and physical validation for varied apps/metadata failures still required |
 | Selection management | Add, deduplicate, cancel and remove | Implemented in source | JVM unit tests in GitHub Actions; optional hosted-emulator instrumentation evidence; separate owner physical-device scenarios |
 | Usage Access | Permission status and foreground probe limited to selected target package IDs | Reworked in source; UI maps result back to selected friendly label | Validate Home, Recent Apps, system Settings detours, and event freshness on device |
 | Manual overlay | User-initiated show and close | Implemented for prototype | Physical-device visibility, touch and navigation tests |
@@ -54,7 +54,7 @@ To locate the APK, open the successful **Android CI** run in GitHub Actions and 
 | Test ID | Feature | Expected behavior | Current result | Next step |
 |---|---|---|---|---|
 | FOCUS-PICKER-01 | System picker | User can choose one launcher app and return to Quran First | NOT_RUN for current build/device matrix | Verify OEM/API support |
-| FOCUS-PICKER-02 | App identity | Any selected launcher app shows its real icon, friendly name and package below | Code updated; normal push CI does not run Compose instrumentation; hosted-emulator run and physical-device icon/metadata checks need separate evidence | Install the matching successful-CI APK on Samsung A52; choose varied launcher apps and inspect every icon/name |
+| FOCUS-PICKER-02 | App identity | The exact app chosen in Android remains a target even if its label/icon cannot be read; show real metadata where available and safe fallbacks otherwise | Source updated; CI validation pending | Test activity aliases, missing labels/icons and metadata lookup failures on a physical device |
 | FOCUS-PICKER-03 | Selection handling | Duplicate, cancellation and removal are safe | Source implemented; automated coverage pending | Check JVM evidence in GitHub Actions; use the optional hosted-emulator job for instrumentation and record physical-device scenarios separately |
 | FOCUS-PERM-01 | Usage Access | Granted/denied/revoked states are reported truthfully; foreground probe returns only the latest selected target | Reworked source; pure event-selection unit coverage added; device validation pending | Check automated evidence in GitHub Actions; owner to validate permission lifecycle, Home/Recent Apps and Settings detours on the physical device |
 | FOCUS-PERM-02 | Overlay permission | Granted/denied/revoked states are reported truthfully | NOT_RUN for expanded matrix | Test permission lifecycle |
@@ -91,12 +91,12 @@ No single emulator or physical-device result establishes production readiness.
 
 ## Supported-app picker validation checklist
 
-This checklist preserves the Android-specific validation scope for the first finite, user-mediated picker increment. It is a test plan, not evidence that any case has passed.
+This checklist covers the unrestricted user-mediated launcher picker: any app offered by Android can be added one at a time. It is a test plan, not evidence that any case has passed.
 
-- **Unit tests:** cover empty-selection rejection, unsupported-package rejection, retention of only currently available catalog entries, and passing only the selected package set to the session gateway.
+- **Unit tests:** cover empty-selection rejection, arbitrary package/component identities, duplicate/cancel/remove behavior, metadata null/exception/mismatch fallback, permission gates, and forwarding only the selected package set to the session gateway.
 - **Focus-controller test:** prove that an app not selected for the session does not request an overlay.
-- **Compose instrumentation:** verify picker visibility, search input, and refresh control. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
-- **Physical-device matrix:** on Samsung Galaxy A52 / Android 14, test WhatsApp selected alone, Shopee selected alone, and both selected. In each case verify that only selected apps trigger the overlay. Treat these as pending scenarios until a result is recorded.
+- **Compose instrumentation:** verify selected-app rendering, partial-metadata warning, disabled-action blocker text and eligibility gates. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
+- **Physical-device matrix:** on Samsung Galaxy A52 / Android 14 and representative OEM/API devices, select varied user-chosen launcher apps (including activity aliases and unusual icons); verify only selected packages trigger the overlay. Treat all scenarios as pending until recorded.
 - **Permission lifecycle:** repeat at least one single-selection case after revoking and restoring a required permission.
 - **Privacy checks:** verify there is no full installed-app enumeration, no `QUERY_ALL_PACKAGES`, and no selected package IDs in diagnostic exports or uploaded CI artifacts.
 

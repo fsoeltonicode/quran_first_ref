@@ -1,6 +1,6 @@
 # ADR-0006: Finite Supported-App Picker for the Android Prototype
 
-- **Status:** APPROVED FOR LIMITED ANDROID DEVICE PROTOTYPE ONLY — product-owner direction recorded 28 December 2026
+- **Status:** SUPERSEDED by [ADR-0007](0007-user-mediated-system-app-picker.md) on 28 December 2026. Retained as a historical record of the earlier two-app experiment; it is not the current product requirement.
 - **Date:** 28 December 2026
 - **Decision owner:** Product owner + Android lead
 - **Scope:** Let users choose one or more supported installed apps for a prototype focus session without enumerating the device's complete installed-app inventory.
@@ -12,7 +12,9 @@ The initial Android feasibility build used a developer-only fixed test allowlist
 
 Android 11 and later filter package visibility by default. A finite list of exact package declarations in the manifest's `<queries>` element is a narrower option than `QUERY_ALL_PACKAGES`. Google Play treats installed-app inventory as sensitive information and restricts broad visibility. A scoped query is not, by itself, approval for the separate Usage Access, overlay, or foreground-service use cases.
 
-## Decision
+## Historical decision (superseded by ADR-0007)
+
+The finite-catalog approach below applied only to the earlier WhatsApp/Shopee experiment. It is retained for traceability and must not constrain current target selection.
 
 1. Implement an app picker over a finite catalog of explicitly supported targets.
 2. The initial prototype catalog contains only:
@@ -39,8 +41,8 @@ No database, DI framework, coroutine library, new permission, backend, telemetry
 
 ## Consequences and limitations
 
-- Users may choose WhatsApp, Shopee, either one individually, or both, provided the app is installed.
-- Other installed apps are not displayed until separately reviewed and added to the catalog.
+- The historical experiment allowed WhatsApp, Shopee, either one individually, or both, provided the app was installed.
+- Other installed apps were not displayed under that superseded experiment; this is no longer the active product requirement.
 - Selection currently lasts only for the active app process; persistence requires a separate accepted storage decision.
 - A package becoming unavailable after selection is treated as a setup error; the app must not start a session using stale identifiers.
 - This remains a side-loaded feasibility prototype. The `specialUse` foreground service, Usage Access, overlay, OEM behavior, and Play distribution gates remain independent and unresolved.
@@ -48,9 +50,9 @@ No database, DI framework, coroutine library, new permission, backend, telemetry
 
 ## Validation required
 
-- Unit-test non-empty selection, unsupported-package rejection, stale/uninstalled target rejection, and forwarding of only the selected package set.
+- Historical tests covered non-empty selection and forwarding only the selected package set; current tests must accept any valid component returned by Android and must not use an app allowlist.
 - Instrumented UI test confirms the picker renders and supports selection controls.
-- Physical-device test separately selects WhatsApp only, Shopee only, and both; an unselected app must not trigger the overlay.
+- Historical physical-device tests selected WhatsApp and Shopee; current validation must cover varied user-selected launcher apps and verify unselected apps do not trigger the overlay.
 - Confirm no `QUERY_ALL_PACKAGES` permission, no broad installed-app enumeration, and no selected-package identifiers in diagnostics or CI artifacts.
 - Recheck the Play policy and current Android package-visibility guidance before any store-distributed release.
 

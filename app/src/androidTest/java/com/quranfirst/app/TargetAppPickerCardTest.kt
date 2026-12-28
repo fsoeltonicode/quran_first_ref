@@ -54,6 +54,7 @@ class TargetAppPickerCardTest {
             displayName = "Sample Reader",
             activityClassName = "com.sample.reader.Launcher",
             iconPngBase64 = "",
+            metadataComplete = false,
         )
         composeRule.setContent {
             QuranFirstTheme {
@@ -70,6 +71,9 @@ class TargetAppPickerCardTest {
 
         composeRule.onNodeWithContentDescription(
             "Ikon aplikasi Sample Reader tidak tersedia",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Nama atau ikon tidak tersedia. Target tetap dipakai karena Anda memilihnya langsung.",
         ).assertIsDisplayed()
     }
 

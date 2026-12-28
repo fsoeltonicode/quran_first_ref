@@ -21,6 +21,8 @@ data class SelectableTargetApp(
     val activityClassName: String = "",
     /** PNG icon captured from LauncherApps for this selected package only. */
     val iconPngBase64: String = "",
+    /** False when Android could not provide a trustworthy label and icon. */
+    val metadataComplete: Boolean = true,
 )
 
 sealed interface FocusSessionStartOutcome {
@@ -86,7 +88,40 @@ data class FocusPrototypeUiState(
     val pickerOutcome: String = "NOT_TESTED",
     val focusSessionMessage: String = "Sesi uji belum dijalankan.",
     val exportMessage: String = "Laporan hanya dibuat saat Anda menekan tombol ekspor.",
-)
+) {
+    val canProbeForegroundEvent: Boolean
+        get() = !targetAppsLoading &&
+            usageAccessGranted &&
+            selectedTargetPackages.isNotEmpty()
+
+    val probeEligibilityMessage: String
+        get() = when {
+            targetAppsLoading -> "Sedang menambahkan aplikasi pilihan. Pengujian akan aktif setelah selesai."
+            selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
+            !usageAccessGranted -> "Aktifkan Usage Access untuk menguji deteksi aplikasi target."
+            else -> focusProbeMessage
+        }
+
+    val canStartFocusSession: Boolean
+        get() = !targetAppsLoading &&
+            usageAccessGranted &&
+            overlayPermissionGranted &&
+            selectedTargetPackages.isNotEmpty() &&
+            focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
+            focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING
+
+    val focusSessionEligibilityMessage: String
+        get() = when {
+            targetAppsLoading -> "Sedang menambahkan aplikasi pilihan. Sesi dapat dimulai setelah selesai."
+            selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
+            !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi fokus uji."
+            !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi fokus uji."
+            focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+                focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STARTING ->
+                "Sesi sedang aktif atau dimulai. Hentikan sesi sebelum mengubah pilihan."
+            else -> focusSessionMessage
+        }
+}
 
 /**
  * Coordinates prototype use cases and exposes immutable snapshots to the UI.
@@ -197,53 +232,70 @@ class FocusPrototypeCoordinator(
             val resolution = runCatching {
                 gateway.resolveSelectedTargetApp(packageName, activityClassName)
             }
+            val resolvedApp = resolution.getOrNull()?.takeIf {
+                // Never allow a resolver fallback to silently substitute a
+                // different launcher activity/package for the picked identity.
+                it.packageName == packageName &&
+                    it.activityClassName == activityClassName
+            }
+            if (resolution.isFailure || resolvedApp == null) {
+                recordDiagnosticEvent(
+                    "APP_SELECTION",
+                    "METADATA_UNAVAILABLE",
+                    "Pilihan dipertahankan; metadata aplikasi tidak dapat dibaca.",
+                )
+            }
+
+            val resolvedLabel = resolvedApp?.displayName
+                ?.takeIf {
+                    it.isNotBlank() && !it.equals(packageName, ignoreCase = true)
+                }
+            val displayName = resolvedLabel ?: "Nama aplikasi tidak tersedia"
+            val iconPngBase64 = resolvedApp?.iconPngBase64.orEmpty()
+            val metadataComplete = resolvedApp != null &&
+                resolvedApp.metadataComplete &&
+                resolvedLabel != null &&
+                iconPngBase64.isNotBlank()
+            val selectedApp = SelectableTargetApp(
+                packageName = packageName,
+                displayName = displayName,
+                activityClassName = activityClassName,
+                iconPngBase64 = iconPngBase64,
+                metadataComplete = metadataComplete,
+            )
+
             updateState { current ->
-                val selectedApp = resolution.getOrNull()
-                when {
-                    resolution.isFailure -> {
-                        recordDiagnosticEvent("APP_SELECTION", "RESOLUTION_FAILED", "Metadata pilihan tidak dapat dibaca.")
-                        current.copy(
-                            targetAppsLoading = false,
-                            pickerOutcome = "RESOLUTION_FAILED",
-                            targetAppsMessage = "Detail aplikasi tidak dapat dibaca. Anda dapat mencoba memilihnya lagi.",
-                        )
-                    }
-                    selectedApp == null ||
-                        selectedApp.displayName.isBlank() ||
-                        selectedApp.displayName.equals(selectedApp.packageName, ignoreCase = true) ||
-                        selectedApp.activityClassName.isBlank() ||
-                        selectedApp.iconPngBase64.isBlank() -> {
-                        recordDiagnosticEvent(
-                            "APP_SELECTION",
-                            "METADATA_INCOMPLETE",
-                            "Nama atau ikon asli aplikasi pilihan tidak dapat dibaca.",
-                        )
-                        current.copy(
-                            targetAppsLoading = false,
-                            pickerOutcome = "METADATA_INCOMPLETE",
-                            targetAppsMessage = "Nama dan ikon asli aplikasi tidak berhasil dibaca. Aplikasi belum ditambahkan; coba pilih ulang.",
-                        )
-                    }
-                    current.selectableTargetApps.any { it.packageName == selectedApp.packageName } -> {
-                        recordDiagnosticEvent("APP_SELECTION", "DUPLICATE", "Pilihan sudah ada; tidak ditambahkan dua kali.")
-                        current.copy(
-                            targetAppsLoading = false,
-                            pickerOutcome = "DUPLICATE",
-                            targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.",
-                        )
-                    }
-                    else -> {
-                        val newCount = current.selectableTargetApps.size + 1
-                        recordDiagnosticEvent("APP_SELECTION", "ADDED", "Satu pilihan baru ditambahkan. Jumlah pilihan: " + newCount + ".")
-                        current.copy(
-                            selectableTargetApps = (current.selectableTargetApps + selectedApp)
-                                .sortedBy { it.displayName.lowercase() },
-                            selectedTargetPackages = current.selectedTargetPackages + selectedApp.packageName,
-                            targetAppsLoading = false,
-                            pickerOutcome = "APP_ADDED",
-                            targetAppsMessage = selectedApp.displayName + " ditambahkan ke pilihan.",
-                        )
-                    }
+                if (current.selectableTargetApps.any { it.packageName == packageName }) {
+                    recordDiagnosticEvent(
+                        "APP_SELECTION",
+                        "DUPLICATE",
+                        "Pilihan sudah ada; tidak ditambahkan dua kali.",
+                    )
+                    current.copy(
+                        targetAppsLoading = false,
+                        pickerOutcome = "DUPLICATE",
+                        targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.",
+                    )
+                } else {
+                    val newCount = current.selectableTargetApps.size + 1
+                    val outcome = if (metadataComplete) "APP_ADDED" else "APP_ADDED_METADATA_PARTIAL"
+                    recordDiagnosticEvent(
+                        "APP_SELECTION",
+                        outcome,
+                        "Satu pilihan baru ditambahkan. Jumlah pilihan: " + newCount + ".",
+                    )
+                    current.copy(
+                        selectableTargetApps = (current.selectableTargetApps + selectedApp)
+                            .sortedBy { it.displayName.lowercase() },
+                        selectedTargetPackages = current.selectedTargetPackages + packageName,
+                        targetAppsLoading = false,
+                        pickerOutcome = outcome,
+                        targetAppsMessage = if (metadataComplete) {
+                            "$displayName ditambahkan ke pilihan."
+                        } else {
+                            "Aplikasi pilihan ditambahkan. Nama atau ikon tidak dapat dibaca; target tetap aktif berdasarkan pilihan Anda."
+                        },
+                    )
                 }
             }
         }
@@ -324,6 +376,16 @@ class FocusPrototypeCoordinator(
 
     fun probeForegroundEvent() {
         val current = state()
+        if (current.targetAppsLoading) {
+            updateState {
+                it.copy(
+                    focusProbeMessage = "Tunggu sampai aplikasi pilihan selesai ditambahkan.",
+                    foregroundProbeOutcome = "TARGETS_LOADING",
+                    foregroundEventAgeBucket = null,
+                )
+            }
+            return
+        }
         if (!current.usageAccessGranted) {
             recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "PERMISSION_REQUIRED", "Usage Access belum aktif.")
             updateState {

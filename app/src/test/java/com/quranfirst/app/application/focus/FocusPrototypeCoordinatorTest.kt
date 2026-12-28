@@ -39,7 +39,7 @@ class FocusPrototypeCoordinatorTest {
     @Test
     fun acceptsAnyPackageWhenPickerMetadataResolverReturnsItsLabelAndIcon() {
         val coordinator = FocusPrototypeCoordinator(
-            FakeGateway(knownSelections = mapOf("com.example.independent" to "Independent App")),
+            FakeGateway(displayNameOverrides = mapOf("com.example.independent" to "Independent App")),
             FocusSessionStateStore(),
         )
 
@@ -67,14 +67,78 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
-    fun aResultThatCannotBeResolvedIsNotAdded() {
-        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+    fun selectedComponentIsKeptWhenMetadataCannotBeResolved() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(metadataUnavailablePackages = setOf("com.private.unknown")),
+            FocusSessionStateStore(),
+        )
 
         coordinator.addSelectedTargetApp("com.private.unknown", "com.private.unknown.Launcher")
 
-        assertTrue(coordinator.state().selectableTargetApps.isEmpty())
-        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
-        assertTrue(coordinator.state().targetAppsMessage.contains("belum ditambahkan"))
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertEquals("com.private.unknown", selected.packageName)
+        assertEquals("com.private.unknown.Launcher", selected.activityClassName)
+        assertEquals("Nama aplikasi tidak tersedia", selected.displayName)
+        assertTrue(selected.iconPngBase64.isBlank())
+        assertFalse(selected.metadataComplete)
+        assertEquals(setOf("com.private.unknown"), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppsMessage.contains("target tetap aktif"))
+    }
+
+    @Test
+    fun resolverExceptionDoesNotDiscardTheComponentChosenByTheUser() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(resolutionFailurePackages = setOf("org.example.custom")),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.addSelectedTargetApp("org.example.custom", "org.example.custom.Start")
+
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertEquals("org.example.custom", selected.packageName)
+        assertEquals("org.example.custom.Start", selected.activityClassName)
+        assertFalse(selected.metadataComplete)
+        assertEquals(setOf("org.example.custom"), coordinator.state().selectedTargetPackages)
+    }
+
+    @Test
+    fun targetOutsideAnyTestLabelFixtureIsAcceptedAsSelectedIdentity() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+
+        coordinator.addSelectedTargetApp("net.random.vendor.app", "net.random.vendor.app.Launcher")
+
+        assertEquals(setOf("net.random.vendor.app"), coordinator.state().selectedTargetPackages)
+        assertEquals("net.random.vendor.app.Launcher", coordinator.state().selectableTargetApps.single().activityClassName)
+    }
+
+    @Test
+    fun partialMetadataDoesNotPreventProbeOrSessionEligibility() {
+        val gateway = FakeGateway(
+            capabilities = FocusPrototypeCapabilities(true, true),
+            startOutcome = FocusSessionStartOutcome.Started,
+            metadataUnavailablePackages = setOf("com.unknown.target"),
+        )
+        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
+        coordinator.refreshSpecialAccess()
+
+        coordinator.addSelectedTargetApp("com.unknown.target", "com.unknown.target.Launcher")
+
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertFalse(selected.metadataComplete)
+        assertTrue(coordinator.state().canProbeForegroundEvent)
+        assertTrue(coordinator.state().canStartFocusSession)
+        assertEquals(FocusSessionStartOutcome.Started, coordinator.startFocusSession())
+        assertEquals(false, gateway.startedTargetApps?.single()?.metadataComplete)
+    }
+
+    @Test
+    fun probeAndSessionGatesExplainThatTargetSelectionIsRequired() {
+        val state = FocusPrototypeUiState(usageAccessGranted = true, overlayPermissionGranted = true)
+
+        assertFalse(state.canProbeForegroundEvent)
+        assertFalse(state.canStartFocusSession)
+        assertTrue(state.probeEligibilityMessage.contains("minimal satu aplikasi"))
+        assertTrue(state.focusSessionEligibilityMessage.contains("minimal satu aplikasi"))
     }
 
     @Test
@@ -327,11 +391,13 @@ class FocusPrototypeCoordinatorTest {
         private val foregroundObservation: ForegroundAppObservation? = null,
         private val startOutcome: FocusSessionStartOutcome =
             FocusSessionStartOutcome.UsageAccessRequired,
-        private val knownSelections: Map<String, String> = mapOf(
+        private val displayNameOverrides: Map<String, String> = mapOf(
             "com.whatsapp" to "WhatsApp",
             "com.shopee.id" to "Shopee",
             "com.instagram.android" to "Instagram",
         ),
+        private val metadataUnavailablePackages: Set<String> = emptySet(),
+        private val resolutionFailurePackages: Set<String> = emptySet(),
     ) : FocusPrototypeGateway {
         var resolveCalled = false
         var foregroundProbeCalled = false
@@ -347,14 +413,17 @@ class FocusPrototypeCoordinatorTest {
             activityClassName: String,
         ): SelectableTargetApp? {
             resolveCalled = true
-            return knownSelections[packageName]?.let { label ->
-                SelectableTargetApp(
-                    packageName = packageName,
-                    displayName = label,
-                    activityClassName = activityClassName,
-                    iconPngBase64 = "unit-test-icon-png",
-                )
+            if (packageName in resolutionFailurePackages) {
+                error("Synthetic metadata resolver failure")
             }
+            if (packageName in metadataUnavailablePackages) return null
+
+            return SelectableTargetApp(
+                packageName = packageName,
+                displayName = displayNameOverrides[packageName] ?: "Aplikasi uji",
+                activityClassName = activityClassName,
+                iconPngBase64 = "unit-test-icon-png",
+            )
         }
 
         override fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation? {

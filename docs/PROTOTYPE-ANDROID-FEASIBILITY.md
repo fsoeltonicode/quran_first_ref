@@ -13,7 +13,7 @@ The prototype is not an unbypassable device lock. Android Home, Back, Overview, 
 
 ## 2. Questions to answer
 
-1. Can a narrowly scoped app picker identify a useful set of user-selectable apps without assuming QUERY_ALL_PACKAGES is approved?
+1. Can Android's user-mediated launcher picker let users choose any normally launchable app without Quran First constructing or collecting an installed-app inventory?
 2. Can UsageStatsManager provide sufficiently timely foreground observations on tested Android versions and OEMs?
 3. Can TYPE_APPLICATION_OVERLAY provide a visible, touch-consuming barrier without interfering with protected system controls?
 4. Can the app maintain truthful state through process death, reboot, battery restrictions, permission revocation, and Android background-start restrictions?
@@ -219,11 +219,13 @@ The report must include tested OS/API and devices, permission steps, sample coun
 - QUERY_ALL_PACKAGES policy: https://support.google.com/googleplay/android-developer/answer/10158779
 
 
-## App-selection prototype decision — 28 December 2026
+## App-selection prototype decision — 28–29 December 2026
 
-The product owner approved the user-mediated Android system picker for the device-feasibility prototype under ADR-0007 / DEC-026. The app invokes `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent. Android displays launcher activities; after the user chooses one, Quran First receives the explicit component and uses only that selected package for the session.
+The product owner approved the user-mediated Android system picker for the device-feasibility prototype under ADR-0007 / DEC-026. The app invokes `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent. Android displays launcher activities; after the user chooses one, Quran First receives the explicit component and uses only that selected package for the session. There is no app-name/package allowlist: users may add any app offered by Android, one at a time.
 
-Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to enumerate installed apps. The manifest must not include broad `<queries>` entries or `QUERY_ALL_PACKAGES`. If Android does not expose its picker, the app fails safely and explains that limitation rather than switching to a broad scan. The chosen component is deduplicated by package identifier. Quran First resolves the application label first, then activity label as a fallback; the selected-app list shows the app icon, friendly label and package identifier underneath. These metadata lookups are scoped to the one user-selected app.
+The selected `ComponentName` is target identity. Label/icon lookup through `LauncherApps` is best-effort enrichment. Missing or unreadable metadata must produce a clear fallback and warning, not rejection of the user selection. Exact component matching is required; choosing the first unrelated activity in a package is prohibited.
+
+Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to enumerate installed apps. The manifest must not include broad `<queries>` entries or `QUERY_ALL_PACKAGES`. Do not add a finite catalog or hardcoded package list as a fallback. If Android does not expose its picker, the app fails safely and explains that limitation rather than switching to a broad scan. The chosen component is deduplicated by package identifier. Quran First resolves the application label first, then activity label as a fallback; the selected-app list shows the app icon, friendly label and package identifier underneath. These metadata lookups are scoped to the one user-selected app.
 
 Selected package IDs and labels stay in process memory only. The service receives only explicitly selected apps; no app-inventory list or usage history is retained or transmitted. This approval is for device experiments only. OEM support, overlay behavior for arbitrary apps and Google Play compliance remain unproven.
 

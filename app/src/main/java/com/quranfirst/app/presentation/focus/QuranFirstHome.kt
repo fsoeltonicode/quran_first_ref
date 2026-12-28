@@ -130,12 +130,12 @@ private fun QuranFirstContent(
                 }
                 Button(
                     onClick = onProbeForegroundEvent,
-                    enabled = state.usageAccessGranted && state.selectedTargetPackages.isNotEmpty(),
+                    enabled = state.canProbeForegroundEvent,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Uji aplikasi target terakhir")
                 }
-                Text(state.focusProbeMessage, style = MaterialTheme.typography.bodySmall)
+                Text(state.probeEligibilityMessage, style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -174,12 +174,7 @@ private fun QuranFirstContent(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onStartFocusSession,
-                    enabled = state.usageAccessGranted &&
-                        state.overlayPermissionGranted &&
-                        state.selectedTargetPackages.isNotEmpty() &&
-                        !state.targetAppsLoading &&
-                        state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
-                        state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING,
+                    enabled = state.canStartFocusSession,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Mulai sesi fokus uji")
@@ -187,7 +182,7 @@ private fun QuranFirstContent(
                 Button(onClick = onStopFocusSession, modifier = Modifier.fillMaxWidth()) {
                     Text("Hentikan sesi fokus uji")
                 }
-                Text(state.focusSessionMessage, style = MaterialTheme.typography.bodySmall)
+                Text(state.focusSessionEligibilityMessage, style = MaterialTheme.typography.bodySmall)
             }
         }
 

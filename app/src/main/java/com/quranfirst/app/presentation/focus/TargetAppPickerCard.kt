@@ -58,7 +58,7 @@ internal fun TargetAppPickerCard(
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                "Tekan Tambah aplikasi untuk membuka pilihan dari Android. Pilih aplikasi satu per satu; hanya aplikasi yang Anda pilih yang ditampilkan di sini.",
+                "Tekan Tambah aplikasi untuk membuka pemilih Android. Pilih aplikasi apa pun yang ditampilkan di sana, satu per satu; tidak ada daftar aplikasi target yang di-hardcode.",
                 style = MaterialTheme.typography.bodySmall,
             )
 
@@ -110,6 +110,13 @@ internal fun TargetAppPickerCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (!app.metadataComplete) {
+                            Text(
+                                "Nama atau ikon tidak tersedia. Target tetap dipakai karena Anda memilihnya langsung.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     TextButton(
                         enabled = !sessionActive,
@@ -161,9 +168,9 @@ private fun SelectedTargetAppIcon(app: SelectableTargetApp) {
             modifier = iconModifier,
         )
     } else {
-        // Never use the first letter of the package/app label as a fake icon.
-        // Production selection rejects missing icon metadata before it reaches
-        // this card; this state is an explicit rendering/decoding failure.
+        // Never fabricate a brand icon from a package label. A generic
+        // fallback is shown when metadata was not available; selection identity
+        // remains valid because Android returned the explicit component.
         Box(
             modifier = iconModifier
                 .background(MaterialTheme.colorScheme.errorContainer)
