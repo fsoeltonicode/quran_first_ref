@@ -2,9 +2,14 @@ package com.quranfirst.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.quranfirst.app.application.focus.FocusPrototypeUiState
+import com.quranfirst.app.application.focus.SelectableTargetApp
+import com.quranfirst.app.presentation.focus.TargetAppPickerCard
+import com.quranfirst.app.ui.theme.QuranFirstTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,5 +46,30 @@ class MainActivityTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("konten tilawah, verifikasi bacaan", substring = true)
             .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedAppShowsIconFriendlyNameAndPackageId() {
+        composeRule.setContent {
+            QuranFirstTheme {
+                TargetAppPickerCard(
+                    state = FocusPrototypeUiState(
+                        selectableTargetApps = listOf(
+                            SelectableTargetApp(
+                                packageName = "com.example.whatsapp",
+                                displayName = "WhatsApp",
+                            ),
+                        ),
+                        selectedTargetPackages = setOf("com.example.whatsapp"),
+                    ),
+                    onAddApp = {},
+                    onSelectionChanged = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Logo WhatsApp").assertIsDisplayed()
+        composeRule.onNodeWithText("WhatsApp").assertIsDisplayed()
+        composeRule.onNodeWithText("com.example.whatsapp").assertIsDisplayed()
     }
 }

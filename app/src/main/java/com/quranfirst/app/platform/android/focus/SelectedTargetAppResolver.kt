@@ -25,19 +25,37 @@ internal object SelectedTargetAppResolver {
         }
 
         val component = ComponentName(packageName, activityClassName)
-        val displayName = runCatching {
-            loadActivityLabel(context, component)
-        }.getOrNull()
-            ?.replace(Regex("\\s+"), " ")
-            ?.trim()
-            ?.take(80)
-            ?.takeIf { it.isNotBlank() }
-            ?: packageName
+        // Prefer the app's main user-facing label. Some launcher activities
+        // expose a technical/activity label instead of the application name.
+        val displayName = cleanLabel(
+            runCatching { loadApplicationLabel(context, packageName) }.getOrNull(),
+            packageName,
+        ) ?: cleanLabel(
+            runCatching { loadActivityLabel(context, component) }.getOrNull(),
+            packageName,
+        ) ?: packageName
 
         return SelectableTargetApp(
             packageName = packageName,
             displayName = displayName,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun loadApplicationLabel(
+        context: Context,
+        packageName: String,
+    ): String {
+        val packageManager = context.packageManager
+        val applicationInfo = if (Build.VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
+            packageManager.getApplicationInfo(
+                packageName,
+                PackageManager.ApplicationInfoFlags.of(0L),
+            )
+        } else {
+            packageManager.getApplicationInfo(packageName, 0)
+        }
+        return applicationInfo.loadLabel(packageManager).toString()
     }
 
     @Suppress("DEPRECATION")
@@ -56,4 +74,11 @@ internal object SelectedTargetAppResolver {
         }
         return activityInfo.loadLabel(packageManager).toString()
     }
+
+    private fun cleanLabel(value: String?, packageName: String): String? =
+        value
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(80)
+            ?.takeIf { it.isNotBlank() && !it.equals(packageName, ignoreCase = true) }
 }
