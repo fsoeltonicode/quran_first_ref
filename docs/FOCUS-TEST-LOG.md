@@ -40,7 +40,7 @@ All routine Android source validation, automated tests, builds, and APK assembly
 
 Current workflow behavior:
 
-- Pushes to `feat/android-focus-prototype` and pull requests targeting `main` run the automatic GitHub-hosted job `Build, lint, unit tests, APK`.
+- The Android CI workflow currently exists on `feat/android-focus-prototype`; pushes to that branch run the automatic GitHub-hosted job `Build, lint, unit tests, APK`. Its YAML also declares `main` push and `main` pull-request triggers, but do not assume those checks are active until the workflow file is present on the relevant base/ref and a real Actions run is visible. The documentation-only sync PR does not copy the workflow YAML into `main`.
 - That job runs `clean lintDebug testDebugUnitTest assembleDebug` and uploads `quran-first-debug-<run_number>`, containing the debug APK, SHA-256 checksum, and build metadata. Artifact retention is 14 days.
 - Compose instrumentation tests are currently a separate optional/manual GitHub-hosted emulator job. Start **Actions → Android CI → Run workflow** and set `run_instrumented_ui=true` to execute it. Check and record the actual run; the regular push/PR workflow does not execute this job.
 - If hosted instrumentation is unstable or unavailable, record NOT_RUN/BLOCKED and the reason. Do not move automated test execution to a local workstation or report missing evidence as PASS.
