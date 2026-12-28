@@ -1,5 +1,6 @@
 package com.quranfirst.app.application.focus
 
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executor
 
@@ -37,6 +38,23 @@ enum class ManualOverlayTestOutcome {
     FAILED,
 }
 
+data class FocusDiagnosticEvent(
+    val occurredAtUtc: String,
+    val code: String,
+    val status: String,
+    val detail: String,
+)
+
+data class FocusDiagnosticSnapshot(
+    val selectedAppCount: Int,
+    val pickerOutcome: String,
+    val foregroundProbeOutcome: String,
+    val foregroundEventAgeBucket: String?,
+    val manualOverlayOutcome: String,
+    val events: List<FocusDiagnosticEvent>,
+    val droppedEventCount: Int,
+)
+
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
     fun resolveSelectedTargetApp(packageName: String, activityClassName: String): SelectableTargetApp?
@@ -45,11 +63,7 @@ interface FocusPrototypeGateway {
     fun stopFocusSession(): Result<Unit>
     fun showManualOverlay(onDismiss: () -> Unit): ManualOverlayTestOutcome
     fun removeManualOverlay(): Boolean
-    fun exportDiagnostic(
-        destination: String,
-        usageAccessGranted: Boolean,
-        overlayPermissionGranted: Boolean,
-    ): Result<Unit>
+    fun exportDiagnostic(destination: String, snapshot: FocusDiagnosticSnapshot): Result<Unit>
 }
 
 data class FocusPrototypeUiState(
@@ -61,7 +75,11 @@ data class FocusPrototypeUiState(
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
     val focusProbeMessage: String = "Belum ada pengujian deteksi aplikasi.",
+    val foregroundProbeOutcome: String = "NOT_TESTED",
+    val foregroundEventAgeBucket: String? = null,
     val overlayMessage: String = "Overlay belum dijalankan.",
+    val manualOverlayOutcome: String = "NOT_TESTED",
+    val pickerOutcome: String = "NOT_TESTED",
     val focusSessionMessage: String = "Sesi uji belum dijalankan.",
     val exportMessage: String = "Laporan hanya dibuat saat Anda menekan tombol ekspor.",
 )
@@ -78,6 +96,9 @@ class FocusPrototypeCoordinator(
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
+    private val diagnosticLock = Any()
+    private val diagnosticEvents = ArrayDeque<FocusDiagnosticEvent>()
+    private var droppedDiagnosticEvents = 0
 
     @Volatile
     private var currentState = FocusPrototypeUiState(
@@ -87,6 +108,11 @@ class FocusPrototypeCoordinator(
 
     @Suppress("unused")
     private val runtimeSubscription = sessionStateStore.observe { runtime ->
+        recordDiagnosticEvent(
+            "FOCUS_RUNTIME_STATE",
+            runtime.sessionStatus.name,
+            "Overlay runtime status: " + runtime.overlayStatus.name + ".",
+        )
         updateState {
             it.copy(
                 focusSessionMessage = sessionMessage(runtime),
@@ -106,6 +132,12 @@ class FocusPrototypeCoordinator(
     fun refreshSpecialAccess() {
         runCatching { gateway.readCapabilities() }
             .onSuccess { capabilities ->
+                recordDiagnosticEvent(
+                    "SPECIAL_ACCESS_REFRESH",
+                    "COMPLETED",
+                    "Usage Access=" + (if (capabilities.usageAccessGranted) "GRANTED" else "NOT_GRANTED") +
+                        "; overlay=" + (if (capabilities.overlayPermissionGranted) "GRANTED" else "NOT_GRANTED") + ".",
+                )
                 updateState {
                     it.copy(
                         usageAccessGranted = capabilities.usageAccessGranted,
@@ -142,6 +174,7 @@ class FocusPrototypeCoordinator(
             return
         }
         if (state().selectableTargetApps.any { it.packageName == packageName }) {
+            recordDiagnosticEvent("APP_SELECTION", "DUPLICATE", "Pilihan sudah ada; tidak ditambahkan dua kali.")
             updateState {
                 it.copy(targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.")
             }
@@ -149,6 +182,7 @@ class FocusPrototypeCoordinator(
         }
         if (state().targetAppsLoading) return
 
+        recordDiagnosticEvent("APP_PICKER_RESULT", "COMPONENT_RECEIVED", "Android mengembalikan satu pilihan; identitas tidak dicatat.")
         updateState {
             it.copy(
                 targetAppsLoading = true,
@@ -175,19 +209,25 @@ class FocusPrototypeCoordinator(
                             targetAppsLoading = false,
                             targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.",
                         )
-                    else -> current.copy(
-                        selectableTargetApps = (current.selectableTargetApps + selectedApp)
-                            .sortedBy { it.displayName.lowercase() },
-                        selectedTargetPackages = current.selectedTargetPackages + selectedApp.packageName,
-                        targetAppsLoading = false,
-                        targetAppsMessage = selectedApp.displayName + " ditambahkan ke pilihan.",
-                    )
+                    else -> {
+                        val newCount = current.selectableTargetApps.size + 1
+                        recordDiagnosticEvent("APP_SELECTION", "ADDED", "Satu pilihan baru ditambahkan. Jumlah pilihan: " + newCount + ".")
+                        current.copy(
+                            selectableTargetApps = (current.selectableTargetApps + selectedApp)
+                                .sortedBy { it.displayName.lowercase() },
+                            selectedTargetPackages = current.selectedTargetPackages + selectedApp.packageName,
+                            targetAppsLoading = false,
+                            pickerOutcome = "APP_ADDED",
+                            targetAppsMessage = selectedApp.displayName + " ditambahkan ke pilihan.",
+                        )
+                    }
                 }
             }
         }
     }
 
     fun targetAppPickerCancelled() {
+        recordDiagnosticEvent("APP_PICKER_RESULT", "CANCELLED", "Pengguna membatalkan pemilihan di layar Android.")
         updateState {
             it.copy(
                 targetAppsLoading = false,
@@ -201,6 +241,7 @@ class FocusPrototypeCoordinator(
     }
 
     fun targetAppPickerUnavailable() {
+        recordDiagnosticEvent("APP_PICKER_RESULT", "UNAVAILABLE", "Picker sistem tidak tersedia.")
         updateState {
             it.copy(
                 targetAppsLoading = false,
@@ -251,25 +292,62 @@ class FocusPrototypeCoordinator(
 
     fun probeForegroundEvent() {
         if (!state().usageAccessGranted) {
-            updateState { it.copy(focusProbeMessage = "Aktifkan Usage Access terlebih dahulu.") }
+            recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "PERMISSION_REQUIRED", "Usage Access belum aktif.")
+            updateState {
+                it.copy(
+                    focusProbeMessage = "Aktifkan Usage Access terlebih dahulu.",
+                    foregroundProbeOutcome = "PERMISSION_REQUIRED",
+                    foregroundEventAgeBucket = null,
+                )
+            }
             return
         }
-        updateState { it.copy(focusProbeMessage = "Memeriksa event aplikasi secara lokal...") }
+        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "STARTED", "Pemeriksaan event foreground manual dimulai.")
+        updateState {
+            it.copy(
+                focusProbeMessage = "Memeriksa event aplikasi secara lokal...",
+                foregroundProbeOutcome = "CHECKING",
+                foregroundEventAgeBucket = null,
+            )
+        }
         worker.execute {
             runCatching { gateway.latestForegroundApp() }
                 .onSuccess { observation ->
-                    val message = if (observation == null) {
-                        "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi."
+                    if (observation == null) {
+                        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "NO_EVENT", "Tidak ada event pada jendela pemeriksaan.")
+                        updateState {
+                            it.copy(
+                                focusProbeMessage = "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi.",
+                                foregroundProbeOutcome = "NO_EVENT",
+                                foregroundEventAgeBucket = null,
+                            )
+                        }
                     } else {
-                        "Aplikasi terakhir sebelum Quran First dibuka: " + observation.packageName +
-                            " (sekitar " + observation.ageSeconds + " detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
+                        val bucket = when {
+                            observation.ageSeconds < 10 -> "UNDER_10_SECONDS"
+                            observation.ageSeconds < 60 -> "10_TO_59_SECONDS"
+                            observation.ageSeconds < 300 -> "1_TO_4_MINUTES"
+                            else -> "5_MINUTES_OR_MORE"
+                        }
+                        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "EVENT_FOUND", "Event ditemukan; identitas disembunyikan; kelompok umur: " + bucket + ".")
+                        updateState {
+                            it.copy(
+                                focusProbeMessage = "Aplikasi foreground terakhir terdeteksi sekitar " +
+                                    observation.ageSeconds + " detik lalu. Nama aplikasi tidak disertakan di laporan.",
+                                foregroundProbeOutcome = "EVENT_FOUND",
+                                foregroundEventAgeBucket = bucket,
+                            )
+                        }
                     }
-                    updateState { it.copy(focusProbeMessage = message) }
                 }
                 .onFailure { failure ->
+                    recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "FAILED", "Pemeriksaan gagal: " + failure.javaClass.simpleName + ".")
                     updateState {
-                        it.copy(focusProbeMessage = "Uji event gagal (" +
-                            failure.javaClass.simpleName + ").")
+                        it.copy(
+                            focusProbeMessage = "Uji event gagal (" + failure.javaClass.simpleName + ").",
+                            foregroundProbeOutcome = "FAILED",
+                            foregroundEventAgeBucket = null,
+                        )
                     }
                 }
         }
@@ -277,14 +355,28 @@ class FocusPrototypeCoordinator(
 
     fun showManualOverlayTest() {
         if (!state().overlayPermissionGranted) {
-            updateState { it.copy(overlayMessage = "Izin overlay belum aktif. Aktifkan melalui Pengaturan Android.") }
+            recordDiagnosticEvent("MANUAL_OVERLAY", "PERMISSION_REQUIRED", "Izin overlay belum aktif.")
+            updateState {
+                it.copy(
+                    overlayMessage = "Izin overlay belum aktif. Aktifkan melalui Pengaturan Android.",
+                    manualOverlayOutcome = "PERMISSION_REQUIRED",
+                )
+            }
             return
         }
         val outcome = runCatching {
             gateway.showManualOverlay {
-                updateState { it.copy(overlayMessage = "Overlay uji sudah ditutup.") }
+                recordDiagnosticEvent("MANUAL_OVERLAY", "DISMISSED", "Overlay ditutup melalui tombol pada panel.")
+                updateState {
+                    it.copy(
+                        overlayMessage = "Overlay uji sudah ditutup.",
+                        manualOverlayOutcome = "DISMISSED",
+                    )
+                }
             }
         }.getOrElse { ManualOverlayTestOutcome.FAILED }
+        val status = outcome.name
+        recordDiagnosticEvent("MANUAL_OVERLAY", status, "Hasil operasi overlay manual.")
         val message = when (outcome) {
             ManualOverlayTestOutcome.SHOWN ->
                 "Overlay uji aktif. Pindah ke aplikasi lain untuk memeriksa apakah panel tetap terlihat."
@@ -294,14 +386,18 @@ class FocusPrototypeCoordinator(
                 "Izin overlay belum aktif. Aktifkan melalui Pengaturan Android."
             ManualOverlayTestOutcome.FAILED -> "Gagal menampilkan overlay uji."
         }
-        updateState { it.copy(overlayMessage = message) }
+        updateState {
+            it.copy(overlayMessage = message, manualOverlayOutcome = status)
+        }
     }
 
     fun removeManualOverlayTest() {
         val removed = runCatching { gateway.removeManualOverlay() }.getOrDefault(false)
+        recordDiagnosticEvent("MANUAL_OVERLAY", if (removed) "REMOVED" else "NOT_REMOVED", "Perintah penutupan overlay manual selesai.")
         updateState {
             it.copy(
                 overlayMessage = if (removed) "Overlay uji sudah ditutup." else it.overlayMessage,
+                manualOverlayOutcome = if (removed) "REMOVED" else "NOT_REMOVED",
             )
         }
     }
@@ -322,6 +418,7 @@ class FocusPrototypeCoordinator(
             }
         }
 
+        recordDiagnosticEvent("FOCUS_SESSION_START", outcome::class.simpleName ?: "UNKNOWN", "Permintaan memulai sesi uji.")
         if (outcome == FocusSessionStartOutcome.Started) {
             sessionStateStore.updateSessionStatus(FocusSessionRuntimeStatus.STARTING)
         }
@@ -350,6 +447,7 @@ class FocusPrototypeCoordinator(
     }
 
     fun notificationPermissionDenied() {
+        recordDiagnosticEvent("POST_NOTIFICATIONS", "DENIED", "Izin notifikasi runtime ditolak.")
         updateState {
             it.copy(
                 focusSessionMessage = "Izin notifikasi diperlukan agar sesi selalu terlihat dan dapat dihentikan dari notifikasi.",
@@ -379,24 +477,57 @@ class FocusPrototypeCoordinator(
             }
     }
 
+    fun diagnosticSnapshot(): FocusDiagnosticSnapshot {
+        val current = state()
+        val eventSnapshot = synchronized(diagnosticLock) { diagnosticEvents.toList() }
+        val dropped = synchronized(diagnosticLock) { droppedDiagnosticEvents }
+        return FocusDiagnosticSnapshot(
+            selectedAppCount = current.selectedTargetPackages.size,
+            pickerOutcome = current.pickerOutcome,
+            foregroundProbeOutcome = current.foregroundProbeOutcome,
+            foregroundEventAgeBucket = current.foregroundEventAgeBucket,
+            manualOverlayOutcome = current.manualOverlayOutcome,
+            events = eventSnapshot,
+            droppedEventCount = dropped,
+        )
+    }
+
+    private fun recordDiagnosticEvent(code: String, status: String, detail: String) {
+        synchronized(diagnosticLock) {
+            if (diagnosticEvents.size >= 100) {
+                diagnosticEvents.removeFirst()
+                droppedDiagnosticEvents += 1
+            }
+            diagnosticEvents.addLast(
+                FocusDiagnosticEvent(
+                    occurredAtUtc = Instant.now().toString(),
+                    code = code.take(64),
+                    status = status.take(40),
+                    detail = detail.take(240),
+                ),
+            )
+        }
+    }
+
     fun exportDiagnostic(destination: String?) {
         if (destination.isNullOrBlank()) {
+            recordDiagnosticEvent("DIAGNOSTIC_EXPORT", "CANCELLED", "Penyimpanan file dibatalkan.")
             updateState { it.copy(exportMessage = "Ekspor dibatalkan.") }
             return
         }
-        updateState { it.copy(exportMessage = "Menyimpan laporan diagnostik di perangkat...") }
-        val current = state()
+        recordDiagnosticEvent("DIAGNOSTIC_EXPORT", "REQUESTED", "Pengguna meminta laporan Focus lokal.")
+        updateState { it.copy(exportMessage = "Menyimpan laporan pengujian Focus di perangkat...") }
+        val snapshot = diagnosticSnapshot()
         worker.execute {
-            gateway.exportDiagnostic(
-                destination = destination,
-                usageAccessGranted = current.usageAccessGranted,
-                overlayPermissionGranted = current.overlayPermissionGranted,
-            ).onSuccess {
-                updateState { it.copy(exportMessage = "Laporan diagnostik berhasil disimpan. Lampirkan file JSON ini di chat.") }
-            }.onFailure { failure ->
+            gateway.exportDiagnostic(destination, snapshot).onSuccess {
+                recordDiagnosticEvent("DIAGNOSTIC_EXPORT", "SAVED", "Laporan Focus berhasil disimpan.")
                 updateState {
-                    it.copy(exportMessage = "Gagal mengekspor laporan (" +
-                        failure.javaClass.simpleName + ").")
+                    it.copy(exportMessage = "Laporan JSON berhasil disimpan. Tinjau isinya sebelum membagikan ringkasan.")
+                }
+            }.onFailure { failure ->
+                recordDiagnosticEvent("DIAGNOSTIC_EXPORT", "FAILED", "Ekspor gagal: " + failure.javaClass.simpleName + ".")
+                updateState {
+                    it.copy(exportMessage = "Gagal mengekspor laporan (" + failure.javaClass.simpleName + ").")
                 }
             }
         }
