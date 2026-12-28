@@ -15,7 +15,6 @@
 
 ## 2. Current checkpoint
 
-<badge-placeholder/>
 
 | Area | Required evidence | Current status | Notes |
 |---|---|---|---|
