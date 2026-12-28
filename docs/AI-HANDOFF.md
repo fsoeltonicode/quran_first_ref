@@ -1,8 +1,8 @@
 # AI Handoff — Quran First
 
-> **Current state update — 28 December 2026:** The Android prototype branch is `feat/android-focus-prototype`, currently at commit `5841daa3386638e165a5ee98cdb4e228c9d6b67f` before this App Picker increment. Build 53 completed successfully in both CI jobs. The product owner separately reported successful WhatsApp overlay, Shopee overlay, Recent Apps swipe, and notification Stop checks on Samsung Galaxy A52 / Android 14. These are single-device prototype observations, not production or Google Play approval. The next Android increment introduces a finite supported-app picker under ADR-0006: WhatsApp and Shopee only, exact `<queries>`, no `QUERY_ALL_PACKAGES`, and process-memory selection only. Earlier handoff instructions that say "do not add a package picker" describe the previous stage and are superseded for this increment only. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
+> **Current state update — 28 December 2026:** The active Android branch is `feat/android-focus-prototype`; always verify the live head before continuing. App selection uses Android's system-mediated one-app-at-a-time launcher picker, and the UI displays app icon, friendly label and package underneath. The latest source increment expands the local JSON Focus report to schema version 2, with build/device metadata, permission state, picker/probe/manual overlay/session outcomes and a bounded 100-event process-memory log. The log excludes app identifiers and usage history. The project-level test matrix is `docs/FOCUS-TEST-LOG.md`. The current build has been incremented to version 0.2.6 / code 8; CI/device validation must be checked before calling the build ready. Raw per-device diagnostic exports must stay off GitHub/CI. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
 
-**Last updated:** 28 December 2026 — Android app-picker implementation increment  
+**Last updated:** 28 December 2026 — Android Focus report schema v2  
 **Purpose:** Persistent handoff for the next AI/developer session. Read this file first, then verify the live GitHub state before changing anything.
 
 ---
@@ -332,3 +332,12 @@ Implementation:
 - If the system picker is unavailable, show an explanation. Do not use a broad-query fallback.
 
 The previous WhatsApp/Shopee tests remain historical overlay evidence only; they are no longer the app-picker source of truth. Physical validation is still required on the Samsung Galaxy A52 / Android 14 and other OEMs. Test launcher aliases, label fallback, cancellation, repeated selection, uninstall/reinstall, selected vs unselected app overlay, and lifecycle behavior. Google Play policy approval is not established; DEC-003 and the distribution gate remain open. No PR merge to `main` is authorized.
+
+
+## 11. Detailed Android Focus report — schema version 2
+
+The explicit user-triggered JSON export is saved only to a user-selected local destination. No upload or remote diagnostics is implemented. It includes app/build metadata, device model and Android API information, current Usage Access/overlay/notification permissions, selected-app count only, picker/probe/manual-overlay outcomes, current focus-service and automatic-overlay runtime states, feature-readiness checks, and a bounded process-memory event log of at most 100 entries.
+
+The event log records generic event codes, statuses, timestamps and minimized descriptions only. It must not record app package IDs, labels, foreground package names, usage timelines or personal content. The export excludes audio, transcripts, hardware serials, IMEI and hardware fingerprints. Event log contents disappear when the process ends. The report is a point-in-time snapshot and must not be presented as an OS attestation or proof that the overall Focus system is complete.
+
+Do not commit raw per-device JSON exports or user-linked notes to GitHub or CI. Update `docs/FOCUS-TEST-LOG.md` only with reviewed, non-identifying project-level results and CI links. The log's current states distinguish source implementation, automated test evidence, physical-device evidence and open policy gates.
