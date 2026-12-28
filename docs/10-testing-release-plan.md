@@ -464,20 +464,40 @@ Before full implementation commitment:
 
 A prototype result is evidence only for the tested OS/device/configuration. If the overlay cannot meet the approved user expectation reliably, revise the product scope or messaging before proceeding.
 
-### Stage 1 — Developer builds and continuous integration
+### Stage 1 — GitHub-first development, CI, and APK artifact delivery
 
-The implementation workflow is GitHub-first: source code, tests, build configuration, and CI workflows are maintained in the Quran First repository. This document describes the intended pipeline; it does not claim that the workflows or build artifacts already exist.
+GitHub is the source of truth and the routine execution environment for Quran First engineering. Source changes, tests, Gradle configuration, and workflow changes are committed on remote feature branches. Routine builds and automated tests are executed by GitHub Actions; a developer workstation's local Gradle/ADB run is not an accepted substitute for CI evidence.
 
-- Use `main` as the stable branch for this repository unless the repository's release strategy is deliberately changed. Work on feature branches and submit Pull Requests; protect `main` with required checks where repository settings allow.
-- On each Pull Request, GitHub Actions should run formatting/lint, static analysis, unit tests, dependency/license checks, and a debug APK build.
-- On merge to `main`, GitHub Actions should run the required regression suite and publish an installable debug/test APK artifact with build metadata.
-- On an approved release tag, a release workflow should build a signed installable APK for direct device testing and an Android App Bundle (`.aab`) for Google Play distribution. Do not create production signing material until its storage and access controls have been configured.
-- Store signing keys and passwords only in protected GitHub Actions secrets or an appropriately controlled signing system. Never commit signing keys, passwords, access tokens, or service-account credentials to the repository.
-- Publish each artifact with the commit SHA, version name/code, build type, model/content package identifiers, and SHA-256 checksum. Record test results and link the relevant workflow run.
-- If a mandatory workflow fails, do not mark the build as test-ready or release-ready. Preserve logs and fix the underlying issue before distributing another candidate.
-- Keep test fixtures separate from production user data.
-- Prevent unreviewed model, dataset, permission, or SDK additions from entering the release branch.
-- The product owner downloads the APK, installs it on physical devices, and supplies observed results and revision requests. Those reports become tracked issues or reproducible test cases; fixes must add regression coverage before a new artifact is delivered.
+#### Standard workflow
+
+1. Verify live branch heads, compare the relevant feature branch with `main`, inspect open PRs, and review the latest relevant Actions runs.
+2. Work on the assigned feature branch. Android focus work uses `feat/android-focus-prototype`; AI evaluation uses `feat/ai-local-evaluation`. Do not mix these workstreams or commit implementation directly to `main`.
+3. Make a small, reviewable change on GitHub and commit it to the relevant branch.
+4. Push the commit or open/update a PR. GitHub Actions performs the automated checks and build. Review job status, logs, test reports, and commit SHA before calling the result successful.
+5. Download the APK from the successful Actions run's Artifacts section. Confirm its commit/build metadata and SHA-256 checksum before installation or sharing.
+6. Record CI run links, artifact name, commit, and test statuses in the project test log. Tests not executed remain NOT RUN/BLOCKED; they are never inferred to have passed.
+7. Open a focused PR for review. Protect `main` with required checks where repository settings allow. Do not merge without explicit product-owner approval.
+
+#### Current Android workflow implementation
+
+The repository currently provides GitHub-hosted CI plus debug APK artifact delivery:
+
+- Push events to `main` and `feat/android-focus-prototype`, and pull requests targeting `main`, trigger `.github/workflows/android-ci.yml`.
+- The automatic `Build, lint, unit tests, APK` job runs `gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug` on `ubuntu-latest`.
+- After a successful build, it uploads `quran-first-debug-<run_number>` for 14 days. The artifact contains `quran-first-debug.apk`, `quran-first-debug.apk.sha256`, and `build-info.txt` with repository, commit, run, version, build type, and SDK metadata.
+- Compose instrumentation currently runs in a separate **optional/manual** GitHub-hosted emulator job. It executes only on `workflow_dispatch` when `run_instrumented_ui=true`; normal push/PR runs do not execute it. Report this gap explicitly and record the optional job's actual result when it is run.
+- When the hosted emulator is unstable or unavailable, do not move instrumentation to a local workstation. Record NOT RUN/BLOCKED, explain the limitation, and preserve any failure logs/reports from GitHub Actions.
+- Physical-device and OEM validation is separate evidence. The product owner may install the exact successful-CI APK and report device observations. Such observations must identify the artifact/commit and environment class, but must exclude raw diagnostic JSON, app identifiers, user content, audio, transcripts, and hardware identifiers from GitHub.
+- The current workflow creates a debug APK only. It does not yet sign a production APK/AAB or publish to Google Play. Treat signing, release-tag builds, AAB generation, store upload, and staged rollout as future release-workflow scope requiring approved signing controls and release gates. Do not describe debug artifact upload as production deployment/CD.
+
+#### Artifact use and failure handling
+
+- Download the named artifact from the exact successful Android CI run being evaluated; never use an artifact from a different commit as proof for the current source.
+- Verify `build-info.txt` and the SHA-256 checksum. Preserve the CI run URL, artifact name, commit SHA, and date in the test record.
+- If any required automatic job fails, do not distribute that run as a validated candidate. Inspect GitHub Actions logs, fix the source on the feature branch, commit, and let GitHub Actions create new evidence and a fresh artifact.
+- Do not place signing keys, passwords, access tokens, service-account credentials, private recordings, personal datasets, user diagnostics, or other user-linked data in the repository or CI artifacts.
+- Keep test fixtures synthetic, public with documented rights, or otherwise explicitly approved for CI use. Real user recordings and diagnostic exports remain outside GitHub and CI.
+- A passing GitHub-hosted emulator run does not establish physical-device, OEM, store-policy, privacy, AI-quality, or production readiness.
 
 ### Stage 2 — Internal alpha
 
@@ -682,3 +702,16 @@ Treat these as evidence-producing experiments, not production features. Their ou
 - [GitHub Actions documentation](https://docs.github.com/actions)
 - [GitHub Actions workflow syntax](https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions)
 - [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)
+
+
+## Android supported-app picker validation
+
+The first finite picker increment must include:
+- Unit tests for empty-selection rejection, unsupported package rejection, retaining only currently available catalog entries, and passing only the selected package set to the session gateway.
+- Focus-controller test proving that an app not selected for the session does not request an overlay.
+- Instrumented UI test for picker visibility, search input, and refresh control.
+- Samsung Galaxy A52 / Android 14 physical-device tests with WhatsApp selected alone, Shopee selected alone, and both selected. In each case verify that only selected apps trigger the overlay.
+- Repeat at least one single-selection case after revoking and restoring a required permission.
+- Verify no full installed-app enumeration, no `QUERY_ALL_PACKAGES`, and no selected package IDs in diagnostic exports or uploaded CI artifacts.
+
+A passing unit/Compose CI run does not replace the physical-device selection matrix or the independent Google Play policy review.
