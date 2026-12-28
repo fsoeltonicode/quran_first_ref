@@ -202,7 +202,7 @@ The report must include tested OS/API and devices, permission steps, sample coun
 - Approved OEM/device matrix and test availability.
 - Whether any foreground service is justified and its valid service type.
 - Acceptable foreground detection and overlay latency/reliability targets.
-- Supported app-selection experience: finite catalog (WhatsApp/Shopee) approved for the limited prototype under ADR-0006; full installed-app inventory selection remains open.
+- Supported app-selection experience: Android system-mediated, one-app-at-a-time launcher picker approved for the device-feasibility prototype under ADR-0007 / DEC-026; broad app enumeration remains prohibited.
 - Access duration options.
 - Recovery behavior after force-stop, user revocation, and OEM process termination.
 - Store distribution decision and required declarations.
@@ -223,6 +223,25 @@ The report must include tested OS/API and devices, permission steps, sample coun
 
 The product owner approved the user-mediated Android system picker for the device-feasibility prototype under ADR-0007 / DEC-026. The app invokes `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent. Android displays launcher activities; after the user chooses one, Quran First receives the explicit component and uses only that selected package for the session.
 
-Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to enumerate installed apps. The manifest must not include broad `<queries>` entries or `QUERY_ALL_PACKAGES`. If Android does not expose its picker, the app fails safely and explains that limitation rather than switching to a broad scan. The chosen component is deduplicated by package identifier. A friendly app label is used when the OS allows it; otherwise the selected package identifier is shown as a fallback. App icons are outside this prototype increment.
+Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to enumerate installed apps. The manifest must not include broad `<queries>` entries or `QUERY_ALL_PACKAGES`. If Android does not expose its picker, the app fails safely and explains that limitation rather than switching to a broad scan. The chosen component is deduplicated by package identifier. Quran First resolves the application label first, then activity label as a fallback; the selected-app list shows the app icon, friendly label and package identifier underneath. These metadata lookups are scoped to the one user-selected app.
 
 Selected package IDs and labels stay in process memory only. The service receives only explicitly selected apps; no app-inventory list or usage history is retained or transmitted. This approval is for device experiments only. OEM support, overlay behavior for arbitrary apps and Google Play compliance remain unproven.
+
+
+## 13. Detailed local Focus test report — schema version 2
+
+The Android prototype's explicit JSON export is a local test report, not a telemetry upload. The user selects the destination through Android's document picker. No report is transmitted by Quran First.
+
+The report includes:
+- export timestamp, application ID, app version name/code, Git commit, build type, min/target SDK;
+- device manufacturer/model, Android release/API and security patch (no serial number, IMEI or hardware fingerprint);
+- Usage Access, Display over other apps, notification permission and global notification-enabled status;
+- selected-app count only (never package name or app label), picker result, manual foreground-probe outcome and age bucket, manual overlay outcome, current focus-service status and automatic-overlay runtime status;
+- feature readiness checks for Quran reading/verification, timer, process recovery and Google Play review; and
+- a bounded event log of at most 100 recent process-memory events, with timestamp, generic code/status and sanitized engineering detail.
+
+The event log is transient and is lost when the application process ends. It does not store selected package identifiers, app labels, foreground package identifiers, usage history, audio or transcript content. Exported report status is a snapshot, not a complete attestation that every part of an end-to-end Focus test passed. App-level overlay state is not proof of OS-enforced app suspension.
+
+The exported JSON is for local engineering review. Do not commit raw per-device report files, event logs or user-linked diagnostics to GitHub or CI. Use [docs/FOCUS-TEST-LOG.md](FOCUS-TEST-LOG.md) for non-identifying project-level test progress. Review each export before sharing it outside the device.
+
+A passing unit test or emulator run is not enough to close device/OEM, privacy or Google Play distribution gates.
