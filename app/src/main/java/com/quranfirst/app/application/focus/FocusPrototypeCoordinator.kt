@@ -231,6 +231,7 @@ class FocusPrototypeCoordinator(
         updateState {
             it.copy(
                 targetAppsLoading = false,
+                pickerOutcome = "CANCELLED",
                 targetAppsMessage = if (it.selectableTargetApps.isEmpty()) {
                     "Belum ada aplikasi dipilih. Anda dapat menambahkannya kapan saja."
                 } else {
@@ -245,15 +246,18 @@ class FocusPrototypeCoordinator(
         updateState {
             it.copy(
                 targetAppsLoading = false,
+                pickerOutcome = "UNAVAILABLE",
                 targetAppsMessage = "Layar pemilihan aplikasi Android tidak tersedia di perangkat ini. Quran First tidak akan memindai seluruh daftar aplikasi.",
             )
         }
     }
 
     fun rejectOwnAppSelection() {
+        recordDiagnosticEvent("APP_SELECTION", "OWN_APP_REJECTED", "Quran First tidak diterima sebagai aplikasi target.")
         updateState {
             it.copy(
                 targetAppsLoading = false,
+                pickerOutcome = "OWN_APP_REJECTED",
                 targetAppsMessage = "Quran First tidak dapat dipilih sebagai aplikasi target.",
             )
         }
@@ -275,11 +279,16 @@ class FocusPrototypeCoordinator(
             }
             return
         }
+        val remainingCount = state().selectedTargetPackages.size - 1
+        if (!selected) {
+            recordDiagnosticEvent("APP_SELECTION", "REMOVED", "Satu pilihan dihapus. Jumlah tersisa: " + remainingCount + ".")
+        }
         updateState { current ->
             if (selected) {
                 current
             } else {
                 current.copy(
+                    pickerOutcome = "APP_REMOVED",
                     selectableTargetApps = current.selectableTargetApps.filterNot {
                         it.packageName == packageName
                     },
@@ -460,16 +469,19 @@ class FocusPrototypeCoordinator(
         if (runtimeStatus != FocusSessionRuntimeStatus.RUNNING &&
             runtimeStatus != FocusSessionRuntimeStatus.STARTING
         ) {
+            recordDiagnosticEvent("FOCUS_SESSION_STOP", "NOT_ACTIVE", "Tidak ada sesi aktif saat perintah berhenti diminta.")
             updateState { it.copy(focusSessionMessage = "Tidak ada sesi uji yang sedang berjalan.") }
             return
         }
         gateway.stopFocusSession()
             .onSuccess {
+                recordDiagnosticEvent("FOCUS_SESSION_STOP", "REQUESTED", "Perintah berhenti dikirim ke service.")
                 updateState {
                     it.copy(focusSessionMessage = "Perintah berhenti dikirim. Periksa notifikasi untuk memastikan sesi berakhir.")
                 }
             }
             .onFailure { failure ->
+                recordDiagnosticEvent("FOCUS_SESSION_STOP", "FAILED", "Perintah berhenti gagal: " + failure.javaClass.simpleName + ".")
                 updateState {
                     it.copy(focusSessionMessage = "Gagal mengirim perintah berhenti (" +
                         failure.javaClass.simpleName + ").")
