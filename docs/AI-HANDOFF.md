@@ -1,8 +1,6 @@
 # AI Handoff — Quran First
 
-> **Current state update — 29 December 2026:** The active Android branch is `feat/android-focus-prototype`; verify the live head before continuing. Current app version is 0.2.7 / code 9. Selected-app identity resolution uses LauncherApps scoped to the exact user-selected package, with icon data kept locally; missing metadata prevents accepting the selection. The foreground probe maps a matching selected package back to its friendly label and filters unselected events. **GitHub is the source of truth for routine development:** make code/documentation changes on the remote feature branch, run automated build/tests in GitHub Actions, and distribute only the APK artifact from a successful Actions run. Do not use a local workstation build or local ADB test as a substitute. Current automatic CI covers lint, JVM unit tests and APK assembly; Compose instrumentation remains an optional/manual GitHub-hosted emulator job via `workflow_dispatch`, not a normal push/PR gate. Physical-device validation of the current picker/runtime remains a separate owner-reported check. Raw per-device diagnostic exports must stay off GitHub/CI. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
-
-**Last updated:** 28 December 2026 — Android Focus report schema v2  
+**Last updated:** 27 December 2026 — architecture governance added  
 **Purpose:** Persistent handoff for the next AI/developer session. Read this file first, then verify the live GitHub state before changing anything.
 
 ---
@@ -136,18 +134,6 @@ The overlay is a **best-effort screen-level barrier**, not OS package suspension
 
 ---
 
-### Current ADR decisions (27 December 2026)
-
-Five ADRs are recorded on the Android prototype branch. ADR-0001 has product-owner approval for prototype implementation only; production acceptance is still gated by validation. ADR-0002, ADR-0003, ADR-0004 and ADR-0005 remain proposals:
-
-- `docs/adr/0001-ui-framework-jetpack-compose.md` — APPROVED FOR PROTOTYPE; production validation pending.
-- `docs/adr/0002-local-persistence-room-datastore.md`
-- `docs/adr/0003-dependency-injection-manual-constructor.md`
-- `docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md`
-- `docs/adr/0005-android-focus-runtime-session-lifecycle.md` — PROPOSED; Activity-independent focus session and user-visible foreground-service candidate. DEC-003 remains BLOCKED pending platform and Google Play evidence.
-
-Read each ADR before choosing these frameworks. Keep status PROPOSED until the validation criteria and owner approval are recorded. Do not install or wire a library merely because an ADR recommends it.
-
 ## 4. Source-of-truth documents
 
 Read these before implementation, in this order:
@@ -244,105 +230,26 @@ AI prototype done criteria:
 
 ---
 
-## 7. GitHub-first development, CI, and delivery rules
+## 7. Git and delivery rules for the next AI
 
-1. Start every task by checking live GitHub branch heads, comparison with `main`, open PRs, and the latest relevant Actions runs. Do not rely on this handoff as a substitute for live state.
-2. GitHub is the source of truth for routine work. Make code and documentation edits on the correct remote feature branch through GitHub. Do not create or rely on a local clone/worktree for routine coding, Gradle builds, or automated test execution.
-3. If GitHub permissions, connector access, or the necessary Actions runner is unavailable, stop and explain the blocker. Do not switch to a local workstation workflow without the product owner's explicit change of process.
-4. Use `feat/android-focus-prototype` for Android focus work and `feat/ai-local-evaluation` for AI evaluation. Keep the workstreams separate; never implement directly on `main`.
-5. Keep commits small and traceable to requirements/Decision Register items. Open a focused PR for review when a coherent increment is ready. Do not merge without explicit product-owner instruction.
-6. Let GitHub Actions provide the authoritative automated build/test evidence. For the current Android workflow, the normal push/PR job runs lint, JVM unit tests and debug APK assembly. The Compose instrumentation job is optional/manual and must be started from Actions with `run_instrumented_ui=true`; report its actual state separately.
-7. When hosted instrumentation cannot run reliably, record NOT RUN/BLOCKED with the reason. Do not run ADB instrumentation locally as a substitute and do not turn missing evidence into PASS.
-8. Download the APK only from the successful Actions run's Artifacts section. Match the artifact to its commit, version/build metadata and SHA-256 checksum. Current debug artifact retention is 14 days; confirm the live run.
-9. This is CI plus debug-artifact delivery, not a signed production release or automatic Play deployment. Do not claim production CD until signed APK/AAB generation and release publication are implemented and approved.
-10. Physical-device/OEM validation is separate from CI. The owner may install a CI-produced APK and provide an observation; record only non-identifying summaries and never upload raw device reports, audio, transcripts, package names or user diagnostics.
-11. Never put secrets, API tokens, private recordings, personal data, or user diagnostics in GitHub or CI. Do not add backend, cloud inference, analytics, crash reporting, ads, or sync without an explicit product decision.
-12. Do not claim tests, expert approvals, licensing permissions, policy approvals, or device results without evidence. Keep the user informed in Indonesian and explain blockers honestly.
+1. Start by checking live GitHub branch heads, PR state, and the working tree. This handoff may become stale.
+2. Use the relevant feature branch only. Never mix Android and AI implementation in one PR.
+3. Do not modify `main` directly for implementation.
+4. Keep PRs small, buildable, testable, and traceable to a requirement or Decision Register item.
+5. Update relevant documentation and evidence when behavior or a decision changes.
+6. Never put secrets, API tokens, private recordings, personal data, or user diagnostics in GitHub.
+7. Do not add backend, cloud inference, analytics, crash reporting, ads, or sync without a new explicit product decision. The default is no user-data egress.
+8. Do not claim tests, expert approvals, licensing permissions, or policy approvals without evidence.
+9. Do not merge implementation PRs unless the user explicitly asks for the merge.
+10. Keep the user informed in Indonesian. Explain blockers honestly and make the smallest practical next step.
 
 ## 8. First actions when resuming
 
 1. Read `AGENTS.md`, `README.md`, `docs/05-technical-architecture.md`, `docs/DECISION-REGISTER.md`, and this file.
-2. Verify the live GitHub branch heads, compare the relevant feature branch with `main`, inspect open PRs, and check the most recent Android CI run.
-3. For Android work, use only `feat/android-focus-prototype`; for AI work, use only `feat/ai-local-evaluation`. Do not alter an unrelated branch as part of routine task setup.
-4. Confirm the relevant feature branch contains the intended base and preserve all existing feature commits. Never force-push or discard unreviewed work.
-5. Make the smallest coherent change on GitHub, commit it, and verify the resulting GitHub Actions run and artifact.
-6. Record tests that were not executed as NOT RUN/BLOCKED. If the owner needs physical-device validation, provide the matching successful-CI APK and ask for the non-identifying outcome.
-7. Create or update a focused PR and report the branch, commit, CI run, artifact, evidence gaps and limitations. Do not merge without explicit owner instruction.
+2. Verify the live GitHub state; do not assume branch refs are unchanged.
+3. Confirm whether `docs/audit-remediation-prototype-plan` has been deleted. If not, it is safe to remove because PR #1 is merged; use a supported branch-delete operation or give the user the GitHub UI steps.
+4. Sync both feature branches with the latest `main` without discarding work.
+5. Begin with the Android feasibility prototype, unless the user explicitly changes the priority.
+6. Create a PR and report build/test evidence, limitations, and go/no-go recommendation.
 
 **End of handoff.**
-
-**End of handoff.**
-
-
-## Product-owner decision — ADR-0001
-
-**27 December 2026:** The product owner approved Kotlin + Jetpack Compose + Material 3 for the Android feasibility prototype. Implementation is limited to the approved UI toolkit and prototype shell. Production acceptance remains conditional on Arabic/RTL, accessibility, Compose UI test, and low-tier-device validation. ADR-0002 (Room/DataStore), ADR-0003 (DI), and ADR-0004 (AI runtime) remain unapproved; do not implement those choices without separate approval.
-
-
-## 9. Current Android focus-session runtime prototype — 27 December 2026
-
-**Branch:** `feat/android-focus-prototype`  
-**Latest known implementation commit at handoff update:** `409c6b74e7ccd531817fa8f3a246298d0f3594e6` (documentation update; check the live branch head before continuing).
-
-The product owner approved the bounded device-prototype direction in ADR-0005:
-- Focus session starts only from an explicit in-app user action.
-- A user-visible ongoing notification includes a Stop action.
-- Swiping Quran First from Recent Apps is not a Stop Session command.
-- Android active-app/system stop controls and force-stop remain respected.
-- No reboot auto-start or guarantee after process death.
-- Approval is for side-loaded device feasibility only. DEC-003 remains BLOCKED for public/Play distribution.
-
-Current code added on the feature branch:
-- `FocusSessionService.kt`: user-started, notification-backed foreground-service prototype declared as `specialUse` for this feasibility build only.
-- Monitoring polls UsageEvents on a dedicated HandlerThread for only the validated in-session package selection from the finite supported catalog. The current catalog is WhatsApp (`com.whatsapp`) and Shopee (`com.shopee.id`).
-- Selected package identifiers are used transiently in memory only; no usage timeline, persistence, logs, network upload, or server telemetry.
-- Service uses `START_NOT_STICKY`; it does not silently recreate session state after process death.
-- `onTaskRemoved` does not stop the service.
-- Runtime controls request POST_NOTIFICATIONS where required and provide in-app/notification stop actions.
-- `FocusEngine` includes task-removal no-op and LIMITED handling, with unit tests.
-- Automatic Blocking Overlay is implemented as a device-feasibility probe; the product owner reported successful overlay checks for both catalog targets on Samsung Galaxy A52 / Android 14. A diagnostic snapshot records the runtime state at export time and does not prove the entire prior test sequence.
-
-Important limits:
-- The prototype now includes a finite user-selectable catalog and automatic overlay for selected targets, but only WhatsApp and Shopee are currently supported and owner-tested on one physical device.
-- It still does not present the Quran reading gate, qualify Quran activity, grant temporary access, or implement the focus timer.
-- Focus session state is in memory only. Process recreation/reboot recovery is not implemented because persistence ADR-0002 remains PROPOSED.
-- `specialUse` is not a Play approval. Google Play use-case declaration and policy acceptance remain outstanding; see DEC-003 / ADR-0005.
-- Manual Activity-owned overlay remains separate and is still removed when the Activity is destroyed. Automatic overlay remains owned by the started service.
-
-Next validation:
-1. Check the latest CI run for build, lint, unit tests and emulator UI test; report each job separately.
-2. Install the resulting debug APK on the Samsung Galaxy A52 / Android 14 only after CI build succeeds.
-3. Grant Usage Access and POST_NOTIFICATIONS, start the session, and verify the ongoing notification is present.
-4. Open WhatsApp, then Shopee; verify the notification reports a target event without displaying package identifiers.
-5. Swipe Quran First from Recent Apps; verify the notification remains and the service still detects target foreground events.
-6. Stop from the notification action; verify the notification disappears and monitoring stops.
-7. Separately test Android Settings > Apps > Active apps / Stop and force-stop. Do not expect or attempt auto-restart.
-8. Verify battery impact, foreground event latency, and behavior after Usage Access or notification revocation.
-9. Export the diagnostic JSON and verify that no selected package identifiers or usage history are included.
-10. Validate the new picker on device with WhatsApp only, Shopee only, and both selected; an unselected app must not trigger an overlay.
-11. Continue with permission-loss, process-death, force-stop, reboot, latency, battery, OEM, and Play-policy evidence. Do not add persistence, boot receiver, or timer until their decisions and invariants are approved.
-
-
-## 10. User-mediated all-launcher-app picker — 28 December 2026
-
-The product owner approved ADR-0007 / DEC-026 for a **device-feasibility prototype only**. The product requirement is that users can choose any app normally opened from the device's app drawer/home screen, not only WhatsApp and Shopee.
-
-Implementation:
-- Launch Android `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent.
-- Read the selected explicit component from the Activity result. Do not start the selected activity.
-- Exclude Quran First itself; deduplicate multiple launcher activities from the same package.
-- Resolve a display label for only the selected component. If Android package visibility prevents that lookup, show the returned package identifier as a fallback.
-- Keep the selection and selected labels in process memory only. Send only the selected package/label list to the private focus service.
-- The manifest must not declare `QUERY_ALL_PACKAGES` or broad `<queries>`. Do not call `queryIntentActivities()`, `getInstalledApplications()` or `getInstalledPackages()` from Quran First to collect a device-wide list.
-- If the system picker is unavailable, show an explanation. Do not use a broad-query fallback.
-
-The previous WhatsApp/Shopee tests remain historical overlay evidence only; they are no longer the app-picker source of truth. Physical validation is still required on the Samsung Galaxy A52 / Android 14 and other OEMs. Test launcher aliases, label fallback, cancellation, repeated selection, uninstall/reinstall, selected vs unselected app overlay, and lifecycle behavior. Google Play policy approval is not established; DEC-003 and the distribution gate remain open. No PR merge to `main` is authorized.
-
-
-## 11. Detailed Android Focus report — schema version 2
-
-The explicit user-triggered JSON export is saved only to a user-selected local destination. No upload or remote diagnostics is implemented. It includes app/build metadata, device model and Android API information, current Usage Access/overlay/notification permissions, selected-app count only, picker/probe/manual-overlay outcomes, current focus-service and automatic-overlay runtime states, feature-readiness checks, and a bounded process-memory event log of at most 100 entries.
-
-The event log records generic event codes, statuses, timestamps and minimized descriptions only. It must not record app package IDs, labels, foreground package names, usage timelines or personal content. The export excludes audio, transcripts, hardware serials, IMEI and hardware fingerprints. Event log contents disappear when the process ends. The report is a point-in-time snapshot and must not be presented as an OS attestation or proof that the overall Focus system is complete.
-
-Do not commit raw per-device JSON exports or user-linked notes to GitHub or CI. Update `docs/FOCUS-TEST-LOG.md` only with reviewed, non-identifying project-level results and CI links. The log's current states distinguish source implementation, automated test evidence, physical-device evidence and open policy gates.
