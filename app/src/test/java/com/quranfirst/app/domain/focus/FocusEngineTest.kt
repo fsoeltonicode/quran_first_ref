@@ -1,4 +1,4 @@
-package com.quranfirst.app.focus
+package com.quranfirst.app.domain.focus
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

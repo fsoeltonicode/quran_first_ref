@@ -1,8 +1,8 @@
 package com.quranfirst.app.application.focus
 
-import com.quranfirst.app.focus.FocusEngine
-import com.quranfirst.app.focus.FocusPhase
-import com.quranfirst.app.focus.FocusSnapshot
+import com.quranfirst.app.domain.focus.FocusEngine
+import com.quranfirst.app.domain.focus.FocusPhase
+import com.quranfirst.app.domain.focus.FocusSnapshot
 
 sealed interface FocusOverlayCommand {
     data class Show(val targetPackage: String) : FocusOverlayCommand

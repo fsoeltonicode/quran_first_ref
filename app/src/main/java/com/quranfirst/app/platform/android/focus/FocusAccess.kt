@@ -1,4 +1,4 @@
-package com.quranfirst.app.focus
+package com.quranfirst.app.platform.android.focus
 
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
@@ -7,11 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
-
-data class ForegroundAppObservation(
-    val packageName: String,
-    val ageSeconds: Long,
-)
+import com.quranfirst.app.application.focus.ForegroundAppObservation
 
 internal data class ForegroundEvent(
     val packageName: String,
@@ -55,7 +51,7 @@ internal fun selectPreviousExternalForeground(
  * User-triggered capability probe only. This class does not schedule polling,
  * persist package identifiers, or transmit usage events.
  */
-object FocusAccess {
+internal object FocusAccess {
     private const val LOOKBACK_MILLIS = 5 * 60 * 1000L
 
     fun hasUsageAccess(context: Context): Boolean {

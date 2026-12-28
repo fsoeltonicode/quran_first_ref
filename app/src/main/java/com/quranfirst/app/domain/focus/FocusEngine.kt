@@ -1,4 +1,4 @@
-package com.quranfirst.app.focus
+package com.quranfirst.app.domain.focus
 
 /**
  * Pure in-memory focus policy. Android services and UI are adapters around this

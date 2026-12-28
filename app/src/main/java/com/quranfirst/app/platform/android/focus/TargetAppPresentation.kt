@@ -1,4 +1,4 @@
-package com.quranfirst.app.focus
+package com.quranfirst.app.platform.android.focus
 
 /**
  * Converts the small, explicit prototype allowlist into user-facing labels.

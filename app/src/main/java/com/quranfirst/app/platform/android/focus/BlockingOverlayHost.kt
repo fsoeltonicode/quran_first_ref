@@ -1,4 +1,4 @@
-package com.quranfirst.app.focus
+package com.quranfirst.app.platform.android.focus
 
 import android.content.Context
 import android.graphics.Color

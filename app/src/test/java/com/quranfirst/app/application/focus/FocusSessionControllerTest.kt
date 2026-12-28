@@ -1,6 +1,6 @@
 package com.quranfirst.app.application.focus
 
-import com.quranfirst.app.focus.FocusPhase
+import com.quranfirst.app.domain.focus.FocusPhase
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
