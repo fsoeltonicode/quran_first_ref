@@ -116,6 +116,15 @@ internal fun TargetAppPickerCard(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            val metadataSummary = app.metadataDiagnostics
+                                .joinToString(" · ") { item -> item.stage + "=" + item.outcome }
+                            if (metadataSummary.isNotBlank()) {
+                                Text(
+                                    "Diagnostik lokal: " + metadataSummary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     TextButton(

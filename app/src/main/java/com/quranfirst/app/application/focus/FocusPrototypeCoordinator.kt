@@ -23,6 +23,13 @@ data class SelectableTargetApp(
     val iconPngBase64: String = "",
     /** False when Android could not provide a trustworthy label and icon. */
     val metadataComplete: Boolean = true,
+    /** Sanitized, package-free outcomes from the metadata lookup pipeline. */
+    val metadataDiagnostics: List<TargetAppMetadataDiagnostic> = emptyList(),
+)
+
+data class TargetAppMetadataDiagnostic(
+    val stage: String,
+    val outcome: String,
 )
 
 sealed interface FocusSessionStartOutcome {
@@ -233,7 +240,8 @@ class FocusPrototypeCoordinator(
             val resolution = runCatching {
                 gateway.resolveSelectedTargetApp(packageName, activityClassName)
             }
-            val resolvedApp = resolution.getOrNull()?.takeIf {
+            val candidateApp = resolution.getOrNull()
+            val resolvedApp = candidateApp?.takeIf {
                 // Never allow a resolver fallback to silently substitute a
                 // different launcher activity/package for the picked identity.
                 it.packageName == packageName &&
@@ -263,6 +271,28 @@ class FocusPrototypeCoordinator(
                 activityClassName = activityClassName,
                 iconPngBase64 = iconPngBase64,
                 metadataComplete = metadataComplete,
+                metadataDiagnostics = resolvedApp?.metadataDiagnostics.orEmpty(),
+            )
+
+            val pipelineOutcome = when {
+                resolution.isFailure -> "RESOLVER_FAILED"
+                candidateApp == null -> "NO_RESULT"
+                resolvedApp == null -> "IDENTITY_MISMATCH"
+                metadataComplete -> "COMPLETE"
+                else -> "PARTIAL"
+            }
+            val metadataStages = selectedApp.metadataDiagnostics
+            recordDiagnosticEvent(
+                "APP_METADATA_LOOKUP",
+                pipelineOutcome,
+                "Tahap=" + metadataDiagnosticSummary(metadataStages.take(7)) +
+                    "; identitas aplikasi tidak dicatat.",
+            )
+            recordDiagnosticEvent(
+                "APP_METADATA_PRESENTATION",
+                pipelineOutcome,
+                "Tahap=" + metadataDiagnosticSummary(metadataStages.drop(7)) +
+                    "; identitas aplikasi tidak dicatat.",
             )
 
             updateState { current ->
@@ -628,6 +658,60 @@ class FocusPrototypeCoordinator(
             events = eventSnapshot,
             droppedEventCount = dropped,
         )
+    }
+
+    /**
+     * Only fixed uppercase stage/result tokens may enter an exportable event.
+     * Package names, labels, exception messages and arbitrary resolver text
+     * are deliberately rejected at this boundary.
+     */
+    private fun metadataDiagnosticSummary(
+        diagnostics: List<TargetAppMetadataDiagnostic>,
+    ): String {
+        fun isSafeToken(value: String): Boolean =
+            value.isNotEmpty() &&
+                value.length <= 36 &&
+                value.all { it in 'A'..'Z' || it in '0'..'9' || it == '_' }
+
+        val compactStageNames = mapOf(
+            "LAUNCHER_SERVICE" to "L_SERVICE",
+            "LAUNCHER_RESOLVE" to "L_RESOLVE",
+            "LAUNCHER_LIST" to "L_LIST",
+            "PACKAGE_MANAGER_ACTIVITY" to "PM_ACTIVITY",
+            "LAUNCHER_APPLICATION_INFO" to "L_APP_INFO",
+            "LAUNCHER_GET_APP_INFO" to "L_GET_APP",
+            "PACKAGE_MANAGER_APP_INFO" to "PM_APP_INFO",
+            "APPLICATION_LABEL" to "APP_LABEL",
+            "LAUNCHER_ACTIVITY_LABEL" to "L_ACTIVITY_LABEL",
+            "PACKAGE_MANAGER_ACTIVITY_LABEL" to "PM_ACTIVITY_LABEL",
+            "LAUNCHER_BADGED_ICON" to "L_ICON",
+            "APPLICATION_ICON" to "APP_ICON",
+            "PACKAGE_MANAGER_ACTIVITY_ICON" to "PM_ICON",
+            "ICON_ENCODING" to "PNG_ENCODING",
+        )
+        val compactOutcomes = mapOf(
+            "NO_LAUNCHER_ACTIVITY" to "NO_LAUNCHER",
+            "NO_APPLICATION_INFO" to "NO_APP_INFO",
+            "NO_ACTIVITY_INFO" to "NO_ACTIVITY",
+            "NOT_NEEDED_DIRECT_MATCH" to "SKIP_MATCH",
+            "SERVICE_UNAVAILABLE" to "NO_SERVICE",
+            "SECURITY_EXCEPTION" to "SECURITY",
+            "INVALID_ARGUMENT" to "INVALID_ARG",
+            "PNG_COMPRESSION_FAILED" to "PNG_FAIL",
+            "BITMAP_ALLOCATION_FAILED" to "BITMAP_FAIL",
+            "DRAWABLE_CLONE_FAILED" to "CLONE_FAIL",
+            "BASE64_ENCODING_FAILED" to "BASE64_FAIL",
+        )
+        val summary = diagnostics.mapNotNull { item ->
+            val compactStage = compactStageNames[item.stage]
+            val compactOutcome = compactOutcomes[item.outcome] ?: item.outcome
+            if (compactStage != null && isSafeToken(item.stage) && isSafeToken(item.outcome)) {
+                compactStage + "=" + compactOutcome
+            } else {
+                null
+            }
+        }.joinToString(";")
+        return summary.ifBlank { "STAGES_NOT_REPORTED" }.take(180)
     }
 
     private fun recordDiagnosticEvent(code: String, status: String, detail: String) {

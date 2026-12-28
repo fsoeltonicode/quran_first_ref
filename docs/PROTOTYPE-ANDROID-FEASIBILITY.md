@@ -247,3 +247,14 @@ The event log is transient and is lost when the application process ends. It doe
 The exported JSON is for local engineering review. Do not commit raw per-device report files, event logs or user-linked diagnostics to GitHub or CI. Use [docs/FOCUS-TEST-LOG.md](FOCUS-TEST-LOG.md) for non-identifying project-level test progress. Review each export before sharing it outside the device.
 
 A passing unit test or emulator run is not enough to close device/OEM, privacy or Google Play distribution gates.
+
+
+## Samsung Galaxy A52 / Android 14 metadata investigation — 29 December 2026
+
+The tester reported that the friendly app name and icon were unavailable for every app they selected on a Samsung Galaxy A52 running Android 14. This report is recorded as **NOT REPRODUCED / ROOT CAUSE UNKNOWN**. It does not establish that Samsung blocks LauncherApps or that package visibility is the cause.
+
+The follow-up resolver performs these targeted checks in order: system service availability; exact LauncherApps.resolveActivity; exact match within getActivityList(selectedPackage, user); exact PackageManager.getActivityInfo(selectedComponent, 0); launcher/application info for the selected package; application/activity label reads; launcher/application/activity icon retrieval; and bounded Drawable-to-PNG encoding. PackageManager calls are limited to the selected component or selected package. No null-package call, installed-app inventory API, broad queries declaration, or QUERY_ALL_PACKAGES permission is allowed.
+
+The local pipeline diagnostic stores only fixed stage/result codes. It must never store a package name, activity class, app label, exception message, foreground package, or app-usage history. The diagnostic is a troubleshooting aid, not proof of compatibility. Retest the physical Galaxy A52 using the checklist in ADR-0007, then compare with at least one other app and one other Android/OEM profile before deciding whether the cause is OEM-specific or a general package-visibility/runtime issue.
+
+The build version for this diagnostic revision is 0.2.8 (version code 10). CI build evidence does not replace the physical-device retest. Keep all raw reports on the user's device and share only a reviewed, sanitized export.
