@@ -84,28 +84,40 @@ The complete documentation set, decision register, prototype specifications and 
 
 The product and architecture baseline was merged into `main` through PR #1. Android feasibility source code and its CI workflow now live on `feat/android-focus-prototype`; this is prototype code, not a production release. Build 53 completed successfully in CI and the owner-reported Samsung Galaxy A52 / Android 14 checks passed for the two current test targets.
 
-## Android test execution
+## GitHub-first development, CI, and APK delivery
 
-GitHub-hosted CI is the routine gate for compilation, lint, JVM unit tests, and APK assembly. It does not need a running Android device or ADB.
+GitHub is the source of truth for routine Quran First development. Code and documentation changes are made on the appropriate remote feature branch. GitHub Actions is the place where automated lint, unit tests, Android build, and APK assembly are executed. We do not use a developer workstation's local Gradle/ADB run as the normal substitute for CI evidence.
 
-Compose instrumentation tests use AndroidJUnitRunner and require an actual Android runtime connected through ADB. Run them on a developer workstation with a USB-debugging device or a locally booted emulator:
+### Standard working sequence
 
-```powershell
-# Confirm a device/emulator is visible first
-adb devices
+1. Check the live GitHub state: branch heads, comparison with `main`, open PRs, and the latest relevant Actions runs.
+2. Work only on the appropriate feature branch: `feat/android-focus-prototype` for Android focus work or `feat/ai-local-evaluation` for AI evaluation. Never make implementation commits directly on `main`.
+3. Make a small, reviewable change on GitHub and commit it to that feature branch.
+4. Let the push or pull-request event trigger GitHub Actions. Review the actual job status and logs; do not claim a test passed unless the corresponding run shows it.
+5. Download and distribute the APK only from a successful build run. Include the associated commit, build metadata, and checksum when recording or sharing the artifact.
+6. Open a focused PR for review when the increment is coherent. Do not merge it until the product owner explicitly instructs the merge.
 
-# Run instrumentation UI tests against that local Android runtime
-.\gradlew.bat connectedDebugAndroidTest
-```
+### What the current Android CI executes
 
-On macOS/Linux use:
+The current `.github/workflows/android-ci.yml` is configured as follows:
 
-```bash
-adb devices
-./gradlew connectedDebugAndroidTest
-```
+- Push to `main` or `feat/android-focus-prototype`, and pull requests targeting `main`, trigger the workflow.
+- The automatic `Build, lint, unit tests, APK` job runs `gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug` on a GitHub-hosted runner.
+- On success, the job uploads an artifact named `quran-first-debug-<run_number>`. It contains `quran-first-debug.apk`, its `.sha256` checksum, and `build-info.txt` with repository, commit, run, version, and SDK metadata. The current artifact retention is 14 days.
+- Compose instrumentation tests are **not part of the normal push/PR gate at present**. The `Optional Compose instrumentation test on GitHub emulator` job runs only when manually starting the workflow from GitHub Actions with `run_instrumented_ui=true`. Record its actual status separately.
+- A GitHub-hosted emulator result does not establish compatibility with physical devices or every OEM. The owner may install the CI-produced APK on a physical device and report a separate, non-identifying device observation. Raw device diagnostics, app identifiers, recordings, and other user data must never be uploaded to GitHub or CI.
 
-The GitHub-hosted emulator job is retained as an optional manual diagnostic, not a required push gate. Trigger it from Actions > Android CI > Run workflow and set `run_instrumented_ui=true` only when hosted-emulator diagnosis is specifically needed. A hosted emulator result is separate from local ADB and physical-device validation.
+The present workflow therefore provides GitHub-hosted CI and debug APK artifact delivery. It does **not** yet provide a signed production APK/AAB, Google Play publishing, or a complete production CD pipeline. Do not describe an optional, skipped, or unrun test as passed. If a required runner/test is unavailable, mark its evidence NOT RUN or BLOCKED rather than moving the build/test to a local workstation.
+
+### Downloading the APK
+
+Open the repository's **Actions** tab, select the successful **Android CI** run for the intended commit, then open **Artifacts** and download `quran-first-debug-<run_number>`. Extract the archive and use:
+
+- `quran-first-debug.apk` — installable debug build;
+- `quran-first-debug.apk.sha256` — SHA-256 checksum; and
+- `build-info.txt` — commit, version, run, build type, and SDK metadata.
+
+Always match the artifact to the exact commit being evaluated. A later successful run creates a different artifact; do not reuse an older APK as evidence for newer source changes.
 
 ## Delivery status
 
@@ -125,10 +137,12 @@ The GitHub-hosted emulator job is retained as an optional manual diagnostic, not
 
 ## Working rules
 
+- Follow the GitHub-first workflow above and the mandatory repository [AGENTS.md](AGENTS.md) instructions.
 - Treat the Decision Register as the single source of truth for undecided items.
 - Do not convert an API capability, public model card, emulator result or assumed license into a production approval.
-- Do not claim a test passed unless an evidence artifact exists.
-- Make implementation changes on the relevant feature branch and merge through an explicitly reviewed PR. Never bypass `AGENTS.md` or the normative architecture in Document 05.
+- Do not claim a test passed unless the matching GitHub Actions run or separately identified physical-device evidence exists.
+- Never commit implementation directly to `main`; use the relevant feature branch and a reviewed PR. Do not merge without explicit owner instruction.
+- Never bypass the normative architecture in Document 05 or upload private user/device data to GitHub or CI.
 
 
 ## Focus prototype test reporting
