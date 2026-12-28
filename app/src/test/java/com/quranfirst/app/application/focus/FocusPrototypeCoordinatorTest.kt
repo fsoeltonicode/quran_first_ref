@@ -265,6 +265,38 @@ class FocusPrototypeCoordinatorTest {
         assertFalse(gateway.exportCalled)
     }
 
+    @Test
+    fun diagnosticSnapshotIncludesEventsAndAggregateCountOnly() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+
+        val snapshot = coordinator.diagnosticSnapshot()
+
+        assertEquals(1, snapshot.selectedAppCount)
+        assertEquals("APP_ADDED", snapshot.pickerOutcome)
+        assertTrue(snapshot.events.any { it.code == "APP_SELECTION" && it.status == "ADDED" })
+        assertFalse(snapshot.events.toString().contains("com.whatsapp"))
+        assertFalse(snapshot.events.toString().contains("WhatsApp"))
+    }
+
+    @Test
+    fun diagnosticEventLogDoesNotStoreForegroundAppIdentity() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(
+                capabilities = FocusPrototypeCapabilities(true, true),
+                foregroundObservation = ForegroundAppObservation("com.whatsapp", 7),
+            ),
+            FocusSessionStateStore(),
+        )
+        coordinator.refreshSpecialAccess()
+        coordinator.probeForegroundEvent()
+
+        val snapshot = coordinator.diagnosticSnapshot()
+        assertEquals("EVENT_FOUND", snapshot.foregroundProbeOutcome)
+        assertEquals("UNDER_10_SECONDS", snapshot.foregroundEventAgeBucket)
+        assertFalse(snapshot.events.toString().contains("com.whatsapp"))
+    }
+
     private class FakeGateway(
         private val capabilities: FocusPrototypeCapabilities =
             FocusPrototypeCapabilities(false, false),
@@ -319,8 +351,7 @@ class FocusPrototypeCoordinatorTest {
 
         override fun exportDiagnostic(
             destination: String,
-            usageAccessGranted: Boolean,
-            overlayPermissionGranted: Boolean,
+            snapshot: FocusDiagnosticSnapshot,
         ): Result<Unit> {
             exportCalled = true
             return Result.success(Unit)
