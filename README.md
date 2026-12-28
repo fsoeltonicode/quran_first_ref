@@ -55,6 +55,7 @@ Exact metrics and report presentation remain open decisions.
 | [Architecture Standard](docs/05-technical-architecture.md) | Normative architecture, component boundaries, dependency rules and ADR governance | Mandatory for all implementation |
 | [Decision Register](docs/DECISION-REGISTER.md) | Source of truth for open decisions, owners, evidence and gates | Working register |
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Experimental plan for app selection, Usage Access, overlay and background limits | Prototype specification |
+| [Focus Test Log](docs/FOCUS-TEST-LOG.md) | Non-identifying Android Focus test matrix and project-level progress | Working test log |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local model comparison, dataset governance, evaluation and false-qualified risk | Prototype specification |
 | [Research References](docs/RESEARCH-REFERENCES.md) | Best-practice sources and how they inform the product | Research record |
 
@@ -105,3 +106,10 @@ The product and architecture baseline was merged into `main` through PR #1. Andr
 - Do not convert an API capability, public model card, emulator result or assumed license into a production approval.
 - Do not claim a test passed unless an evidence artifact exists.
 - Make implementation changes on the relevant feature branch and merge through an explicitly reviewed PR. Never bypass `AGENTS.md` or the normative architecture in Document 05.
+
+
+## Focus prototype test reporting
+
+The Android Focus prototype exports a detailed JSON test report locally on explicit user request. It captures build/device metadata, permission state, selected-app count, test outcomes, current session/overlay status and a bounded event log. App identifiers, foreground-app identifiers, usage history, audio, transcripts and hardware IDs are excluded.
+
+Do not commit raw device diagnostic exports or personal test notes to GitHub/CI. Use the non-identifying [Focus Test Log](docs/FOCUS-TEST-LOG.md) to record project progress. The report is evidence for debugging, not proof that all Focus features, OEMs or Google Play distribution have passed.
