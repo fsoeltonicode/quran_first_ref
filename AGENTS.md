@@ -12,8 +12,8 @@ Read these files in this order before making changes:
 3. `docs/05-technical-architecture.md` — the normative architecture baseline.
 4. `docs/DECISION-REGISTER.md` — approved, open, blocked, and deferred decisions.
 5. The relevant product specification(s), prototype plan(s), and research references.
-6. `docs/AI-HANDOFF.md` — shared project history and cross-workstream decisions.
-7. The handoff, start instructions, and test log for the assigned workstream, when those files exist on the target branch.
+6. The handoff, start instructions, and test log for the assigned workstream, when those files exist on the target branch.
+7. Historical handoff material only when its history is relevant; never use a historical snapshot as the source of current implementation or test status.
 
 At the beginning of a resumed session, verify live GitHub state (branch names and heads, open PRs, merge state). Do not treat this file as a substitute for checking the repository.
 
@@ -23,9 +23,9 @@ At the beginning of a resumed session, verify live GitHub state (branch names an
 - **Product behavior:** `docs/01`–`docs/03` and the relevant feature specification define what the product must do.
 - **Software structure and dependency rules:** `docs/05-technical-architecture.md` defines how code must be organized and how components may depend on one another.
 - **Unresolved decisions:** `docs/DECISION-REGISTER.md` is the single source of truth. OPEN, BLOCKED, RECOMMENDED, or DEFERRED does not mean approved.
-- **Session continuity:** `docs/AI-HANDOFF.md` records shared project context. Workstream-specific handoffs and logs belong only to their respective feature branches and must be checked against current GitHub state.
+- **Session continuity:** live GitHub state, current branch contents, product specifications, and the Decision Register govern current work. Read the handoff, start instructions, and test log for the assigned workstream only when those files exist on that branch, and verify their claims against GitHub. The `docs/AI-HANDOFF.md` file on `main` is a legacy historical snapshot retained for historical context only; it is not mandatory reading and must not be treated as current project, branch, implementation, or test status.
 
-If two documents conflict, do not silently choose one. Explain the conflict, propose the smallest correction, and update the affected documents together after the product owner's direction is clear.
+If two documents conflict, do not silently choose one. Check whether either document is historical or branch-specific, apply the source-of-truth hierarchy above, explain the conflict, and propose the smallest correction. Update affected shared or workstream-specific documents together after the product owner's direction is clear.
 
 ## 3. Mandatory architecture contract
 
@@ -135,6 +135,6 @@ Never claim a build, test, benchmark, expert approval, licensing clearance, or p
 
 The AI must be explicitly instructed to read this file at the start of the task. The user can paste:
 
-> Read AGENTS.md, README.md, docs/05-technical-architecture.md, docs/DECISION-REGISTER.md, and docs/AI-HANDOFF.md first. Then read the handoff, plan, and test log for the assigned workstream on that branch. Follow the architecture and repository instructions before changing anything.
+> Read AGENTS.md, README.md, docs/05-technical-architecture.md, and docs/DECISION-REGISTER.md first. Verify live GitHub state for the current branch and implementation status. Then read the handoff, start instructions, plan, and test log for the assigned workstream on that branch. Do not treat the legacy docs/AI-HANDOFF.md on main as current status. Follow the architecture and repository instructions before changing anything.
 
 **Non-negotiable rule:** no AI or contributor may implement a different architecture silently. Propose an ADR and obtain approval first. Keep Focus and AI feasibility evidence separate; neither experiment independently authorizes production integration.
