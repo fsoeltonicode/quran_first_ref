@@ -189,8 +189,9 @@ class FocusPrototypeCoordinatorTest {
 
         coordinator.probeForegroundEvent()
 
-        assertTrue(coordinator.state().focusProbeMessage.contains("com.whatsapp"))
+        assertFalse(coordinator.state().focusProbeMessage.contains("com.whatsapp"))
         assertTrue(coordinator.state().focusProbeMessage.contains("7 detik"))
+        assertEquals("EVENT_FOUND", coordinator.state().foregroundProbeOutcome)
     }
 
     @Test
