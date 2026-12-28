@@ -118,13 +118,13 @@ class FocusPrototypeCoordinator(
                 val message = if (observation == null) {
                     "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi."
                 } else {
-                    "Aplikasi terakhir sebelum Quran First dibuka: \${observation.packageName} (sekitar \${observation.ageSeconds} detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
+                    "Aplikasi terakhir sebelum Quran First dibuka: ${observation.packageName} (sekitar ${observation.ageSeconds} detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
                 }
                 updateState { it.copy(focusProbeMessage = message) }
             }
             .onFailure { failure ->
                 updateState {
-                    it.copy(focusProbeMessage = "Uji event gagal (\${failure.javaClass.simpleName}).")
+                    it.copy(focusProbeMessage = "Uji event gagal (${failure.javaClass.simpleName}).")
                 }
             }
     }
@@ -191,7 +191,7 @@ class FocusPrototypeCoordinator(
             FocusSessionStartOutcome.NotificationsDisabled ->
                 "Notifikasi Quran First dinonaktifkan. Aktifkan notifikasi di Pengaturan Android."
             is FocusSessionStartOutcome.Failed ->
-                "Gagal memulai sesi uji (\${outcome.reason})."
+                "Gagal memulai sesi uji (${outcome.reason})."
         }
         updateState { it.copy(focusSessionMessage = message) }
         return outcome
@@ -222,7 +222,7 @@ class FocusPrototypeCoordinator(
             }
             .onFailure { failure ->
                 updateState {
-                    it.copy(focusSessionMessage = "Gagal mengirim perintah berhenti (\${failure.javaClass.simpleName}).")
+                    it.copy(focusSessionMessage = "Gagal mengirim perintah berhenti (${failure.javaClass.simpleName}).")
                 }
             }
     }
@@ -241,7 +241,7 @@ class FocusPrototypeCoordinator(
             updateState { it.copy(exportMessage = "Laporan diagnostik berhasil disimpan. Lampirkan file JSON ini di chat.") }
         }.onFailure { failure ->
             updateState {
-                it.copy(exportMessage = "Gagal mengekspor laporan (\${failure.javaClass.simpleName}).")
+                it.copy(exportMessage = "Gagal mengekspor laporan (${failure.javaClass.simpleName}).")
             }
         }
     }

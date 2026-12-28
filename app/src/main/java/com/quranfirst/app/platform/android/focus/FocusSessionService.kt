@@ -169,7 +169,7 @@ class FocusSessionService : Service() {
 
                 // Keep only a bounded, transient deduplication set. No usage
                 // history or target package list is persisted or transmitted.
-                val eventKey = "\${event.timeStamp}:\${event.eventType}:$observedPackage"
+                val eventKey = "${event.timeStamp}:${event.eventType}:$observedPackage"
                 if (!seenEventKeys.add(eventKey)) continue
 
                 val transition = controller?.observeForegroundPackage(observedPackage) ?: continue
