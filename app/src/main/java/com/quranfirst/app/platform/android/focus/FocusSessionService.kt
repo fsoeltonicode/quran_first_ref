@@ -42,7 +42,7 @@ class FocusSessionService : Service() {
     private lateinit var monitorThread: HandlerThread
     private lateinit var monitorHandler: Handler
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var controller: FocusSessionController? = null
+    private lateinit var controller: FocusSessionController
     private lateinit var overlayHost: BlockingOverlayHost
     private lateinit var stateStore: FocusSessionStateStore
     private var targetPackages: Set<String> = emptySet()
@@ -60,7 +60,9 @@ class FocusSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        stateStore = (application as QuranFirstApplication).focusSessionStateStore
+        val app = application as QuranFirstApplication
+        stateStore = app.focusSessionStateStore
+        controller = app.focusSessionController
         monitorThread = HandlerThread("QuranFirstFocusMonitor").apply { start() }
         monitorHandler = Handler(monitorThread.looper)
         overlayHost = BlockingOverlayHost(applicationContext)
@@ -128,7 +130,7 @@ class FocusSessionService : Service() {
         }
 
         targetPackages = TEST_TARGET_PACKAGES.toSet()
-        controller = FocusSessionController(packageName).also { it.start(targetPackages) }
+        controller.start(targetPackages)
         sessionStartMillis = System.currentTimeMillis()
         seenEventKeys.clear()
         sessionRunning = true
@@ -172,7 +174,7 @@ class FocusSessionService : Service() {
                 val eventKey = "${event.timeStamp}:${event.eventType}:$observedPackage"
                 if (!seenEventKeys.add(eventKey)) continue
 
-                val transition = controller?.observeForegroundPackage(observedPackage) ?: continue
+                val transition = controller.observeForegroundPackage(observedPackage)
                 when (val command = transition.overlayCommand) {
                     is FocusOverlayCommand.Show -> {
                         updateNotification(TargetAppPresentation.pendingMessage(command.targetPackage))
@@ -192,7 +194,7 @@ class FocusSessionService : Service() {
     }
 
     private fun stopForCapabilityLoss(message: String) {
-        controller?.markRuntimeLimited()
+        controller.markRuntimeLimited()
         mainHandler.post {
             if (!sessionRunning) return@post
             val result = overlayHost.hide()
@@ -206,7 +208,7 @@ class FocusSessionService : Service() {
     }
 
     private fun applyOverlayShow(targetPackage: String) {
-        if (!sessionRunning || controller?.current()?.phase != FocusPhase.GATE_REQUIRED) return
+        if (!sessionRunning || controller.current().phase != FocusPhase.GATE_REQUIRED) return
         when (overlayHost.show(targetPackage)) {
             OverlayOperationResult.ATTACHED,
             OverlayOperationResult.ALREADY_ATTACHED -> {
@@ -215,18 +217,18 @@ class FocusSessionService : Service() {
             }
             OverlayOperationResult.PERMISSION_MISSING -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller?.markRuntimeLimited()
+                controller.markRuntimeLimited()
                 updateNotification("Izin overlay tidak tersedia. Sesi masuk status terbatas.")
             }
             OverlayOperationResult.FAILED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller?.markRuntimeLimited()
+                controller.markRuntimeLimited()
                 updateNotification("Gerbang fokus gagal dipasang. Sesi masuk status terbatas.")
             }
             OverlayOperationResult.REMOVED,
             OverlayOperationResult.ALREADY_REMOVED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
-                controller?.markRuntimeLimited()
+                controller.markRuntimeLimited()
                 updateNotification("Status gerbang fokus tidak dapat dipastikan. Sesi masuk status terbatas.")
             }
         }
@@ -238,20 +240,20 @@ class FocusSessionService : Service() {
             OverlayOperationResult.REMOVED,
             OverlayOperationResult.ALREADY_REMOVED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
-                if (sessionRunning && controller?.current()?.phase == FocusPhase.FOCUSING) {
+                if (sessionRunning && controller.current().phase == FocusPhase.FOCUSING) {
                     updateNotification("Gerbang fokus ditutup. Pemantauan lokal tetap aktif.")
                 }
             }
             OverlayOperationResult.PERMISSION_MISSING,
             OverlayOperationResult.FAILED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller?.markRuntimeLimited()
+                controller.markRuntimeLimited()
                 updateNotification("Gerbang fokus gagal ditutup. Sesi masuk status terbatas.")
             }
             OverlayOperationResult.ATTACHED,
             OverlayOperationResult.ALREADY_ATTACHED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
-                controller?.markRuntimeLimited()
+                controller.markRuntimeLimited()
                 updateNotification("Status penutupan gerbang tidak dapat dipastikan.")
             }
         }
@@ -274,7 +276,7 @@ class FocusSessionService : Service() {
      * not set stopWithTask and does not stop itself from this callback.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        controller?.onTaskRemoved()
+        controller.onTaskRemoved()
         if (sessionRunning) {
             updateNotification("Layar Quran First ditutup. Sesi uji tetap berjalan.")
         }
@@ -285,8 +287,7 @@ class FocusSessionService : Service() {
         monitorHandler.removeCallbacks(pollTask)
         val overlayResult = overlayHost.hide()
         stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
-        controller?.stop()
-        controller = null
+        controller.stop()
         targetPackages = emptySet()
         seenEventKeys.clear()
         sessionRunning = false
@@ -306,8 +307,7 @@ class FocusSessionService : Service() {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         }
         monitorThread.quitSafely()
-        controller?.stop()
-        controller = null
+        controller.stop()
         super.onDestroy()
     }
 
