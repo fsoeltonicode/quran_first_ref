@@ -1,18 +1,12 @@
 package com.quranfirst.app.platform.android.focus
 
 /**
- * Converts the small, explicit prototype allowlist into user-facing labels.
- *
- * Package identifiers stay local to the detector and are never interpolated
- * into notifications. Unknown identifiers use a generic label.
+ * Converts catalog package identifiers into short user-facing labels.
+ * Unknown identifiers are deliberately not interpolated into notifications.
  */
 internal object TargetAppPresentation {
-    private val displayNames = mapOf(
-        "com.whatsapp" to "WhatsApp",
-        "com.shopee.id" to "Shopee",
-    )
-
-    fun displayName(packageName: String): String? = displayNames[packageName]
+    fun displayName(packageName: String): String? =
+        SupportedTargetAppCatalog.displayName(packageName)
 
     fun pendingMessage(packageName: String): String {
         val appName = displayName(packageName) ?: "Aplikasi target"

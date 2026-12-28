@@ -794,3 +794,20 @@ The register is the single source of truth for unresolved decisions. Prototype s
 - [Android UsageStatsManager](https://developer.android.com/reference/android/app/usage/UsageStatsManager)
 - [Android application overlay behavior](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#TYPE_APPLICATION_OVERLAY)
 
+
+
+## Android prototype — supported-app picker
+
+The focus setup screen must show a clearly labelled "Aplikasi untuk sesi ini" section before the user starts a focus session. The first device prototype displays only installed apps in the finite Quran First supported-target catalog; it must not imply that it has discovered every installed app on the device.
+
+Requirements:
+- Display the app's user-facing label, not its package identifier.
+- Allow the user to select one supported app, several supported apps, or remove a selection.
+- Show loading, empty-catalog, search-no-results, and unavailable-app states.
+- Require at least one currently available selection before starting a focus session.
+- Disable selection changes while a session is active; the user must stop the current session before starting a new session with a different target set.
+- Explain that app restriction is a best-effort screen overlay, not OS suspension or a permanent lock.
+- For this prototype, show that choices are held in memory for the current app process and must be selected again after process restart. No persistence is introduced while ADR-0002 remains proposed.
+- Do not display package IDs, full installed-app inventories, app usage timelines, or app-selection data in diagnostics.
+
+The first catalog contains WhatsApp and Shopee only because those are the two target apps included in the current device-validation evidence. See ADR-0006.

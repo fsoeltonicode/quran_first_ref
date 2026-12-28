@@ -65,6 +65,7 @@ Exact metrics and report presentation remain open decisions.
 - [ADR-0003 — Manual constructor injection first](docs/adr/0003-dependency-injection-manual-constructor.md)
 - [ADR-0004 — sherpa-onnx / ONNX Runtime evaluation path](docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md)
 - [ADR-0005 — Android focus runtime and session lifecycle](docs/adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
+- [ADR-0006 — Finite supported-app picker](docs/adr/0006-limited-supported-target-app-picker.md) — APPROVED FOR LIMITED ANDROID DEVICE PROTOTYPE ONLY
 
 ADR-0001 is **APPROVED FOR PROTOTYPE** by the product owner (27 Dec 2026); production acceptance still requires its validation gates. ADR-0002, ADR-0003 and ADR-0004 remain **PROPOSED** and are not approved for implementation.
 
@@ -79,12 +80,12 @@ ADR-0001 is **APPROVED FOR PROTOTYPE** by the product owner (27 Dec 2026); produ
 
 The complete documentation set, decision register, prototype specifications and external best-practice sources are linked above. See [Research References](docs/RESEARCH-REFERENCES.md) for the official Android, Google Play, LPMQ, AI evaluation and Indonesian privacy-law sources used in this revision.
 
-The audit remediation, decision register, and prototype plans were squash-merged into `main` through PR #1. No Android or AI production source code has been added, and no prototype result is represented as passing.
+The product and architecture baseline was merged into `main` through PR #1. Android feasibility source code and its CI workflow now live on `feat/android-focus-prototype`; this is prototype code, not a production release. Build 53 completed successfully in CI and the owner-reported Samsung Galaxy A52 / Android 14 checks passed for the two current test targets.
 
 ## Delivery status
 
-- The Android source tree and first CI workflow are being established on `feat/android-focus-prototype`; no build or test result is claimed until a GitHub Actions run provides evidence. The AI model package and physical-device validation remain outstanding.
-- The next implementation gate is to approve and execute the Android and AI feasibility prototypes; production development remains conditional on their evidence and the decisions in the register.
+- The Android feasibility source tree and CI workflow are established on `feat/android-focus-prototype`. Build 53 passed build, lint, unit tests, and Compose UI tests; the owner also reported successful WhatsApp overlay, Shopee overlay, Recent Apps swipe, and notification Stop checks on Samsung Galaxy A52 / Android 14. These results do not establish production readiness.
+- The current Android increment adds a finite, user-selectable catalog containing only the two device-tested targets. The follow-on build must pass CI and a new physical-device test matrix before that picker is treated as validated.
 - The product remains local-first: no cloud audio inference, no audio/transcript/phoneme/embedding upload, no hidden recording, no app-usage timeline, and no remote analytics/crash/advertising SDK in the baseline.
 - A qualified Quran activity does not itself prove temporary app access. The timer starts only after the applicable access-release condition has been established; failed or unknown release state means no active countdown.
 - Blocking Overlay remains a best-effort screen-level barrier, not OS package suspension or an unbypassable lock. Android user controls remain available.

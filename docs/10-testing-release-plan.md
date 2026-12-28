@@ -682,3 +682,16 @@ Treat these as evidence-producing experiments, not production features. Their ou
 - [GitHub Actions documentation](https://docs.github.com/actions)
 - [GitHub Actions workflow syntax](https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions)
 - [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)
+
+
+## Android supported-app picker validation
+
+The first finite picker increment must include:
+- Unit tests for empty-selection rejection, unsupported package rejection, retaining only currently available catalog entries, and passing only the selected package set to the session gateway.
+- Focus-controller test proving that an app not selected for the session does not request an overlay.
+- Instrumented UI test for picker visibility, search input, and refresh control.
+- Samsung Galaxy A52 / Android 14 physical-device tests with WhatsApp selected alone, Shopee selected alone, and both selected. In each case verify that only selected apps trigger the overlay.
+- Repeat at least one single-selection case after revoking and restoring a required permission.
+- Verify no full installed-app enumeration, no `QUERY_ALL_PACKAGES`, and no selected package IDs in diagnostic exports or uploaded CI artifacts.
+
+A passing unit/Compose CI run does not replace the physical-device selection matrix or the independent Google Play policy review.

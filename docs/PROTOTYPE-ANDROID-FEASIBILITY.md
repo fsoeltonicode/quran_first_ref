@@ -179,7 +179,7 @@ The report must include tested OS/API and devices, permission steps, sample coun
 - Approved OEM/device matrix and test availability.
 - Whether any foreground service is justified and its valid service type.
 - Acceptable foreground detection and overlay latency/reliability targets.
-- Supported app-selection experience and scope.
+- Supported app-selection experience: finite catalog (WhatsApp/Shopee) approved for the limited prototype under ADR-0006; full installed-app inventory selection remains open.
 - Access duration options.
 - Recovery behavior after force-stop, user revocation, and OEM process termination.
 - Store distribution decision and required declarations.
@@ -194,3 +194,10 @@ The report must include tested OS/API and devices, permission steps, sample coun
 - Android 16 behavior changes: https://developer.android.com/about/versions/16/behavior-changes-16
 - Google Play sensitive permissions policy: https://support.google.com/googleplay/android-developer/answer/16558241
 - QUERY_ALL_PACKAGES policy: https://support.google.com/googleplay/android-developer/answer/10158779
+
+
+## App-selection prototype decision — 28 December 2026
+
+The first user-selectable Android prototype uses the finite supported catalog defined in ADR-0006: WhatsApp (`com.whatsapp`) and Shopee (`com.shopee.id`). Both are the targets covered by the initial Samsung Galaxy A52 / Android 14 owner-reported validation. The picker lists only entries from this catalog that are installed and queryable on the device.
+
+The implementation uses exact package declarations in the manifest's `<queries>` element. It does not request `QUERY_ALL_PACKAGES`, enumerate all installed applications, or approximate broad visibility through intent queries. The complete-device app-picker option remains outside this decision. User choices stay in process memory for this prototype because local persistence has not yet been approved; selected IDs are not exported in diagnostics.

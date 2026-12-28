@@ -17,6 +17,10 @@ class MainActivityTest {
     @Test
     fun showsFocusCapabilityProbesAndDiagnosticExport() {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
+        composeRule.onNodeWithText("Aplikasi untuk sesi ini")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Cari aplikasi")
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Deteksi aplikasi foreground", substring = true)
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Uji event aplikasi terakhir")

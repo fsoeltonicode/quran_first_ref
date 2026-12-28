@@ -5,6 +5,8 @@ import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Explicit application composition root for the single-module prototype.
@@ -21,11 +23,20 @@ class QuranFirstApplication : Application() {
     lateinit var focusPrototypeCoordinator: FocusPrototypeCoordinator
         private set
 
+    private lateinit var applicationWorker: ExecutorService
+
     override fun onCreate() {
         super.onCreate()
         focusSessionController = FocusSessionController(packageName)
         focusSessionStateStore = FocusSessionStateStore()
+        applicationWorker = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "QuranFirstApplicationWorker")
+        }
         val gateway = AndroidFocusPrototypeGateway(this, focusSessionStateStore)
-        focusPrototypeCoordinator = FocusPrototypeCoordinator(gateway, focusSessionStateStore)
+        focusPrototypeCoordinator = FocusPrototypeCoordinator(
+            gateway = gateway,
+            sessionStateStore = focusSessionStateStore,
+            worker = applicationWorker,
+        )
     }
 }

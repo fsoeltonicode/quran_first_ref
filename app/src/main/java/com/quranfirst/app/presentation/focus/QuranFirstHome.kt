@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
+import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +41,8 @@ fun QuranFirstHome(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
+    onRefreshTargetApps: () -> Unit,
+    onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onExport: (String?) -> Unit,
 ) {
     val createDocument = rememberLauncherForActivityResult(
@@ -67,6 +70,8 @@ fun QuranFirstHome(
             onStopOverlayTest = onStopOverlayTest,
             onStartFocusSession = onStartFocusSession,
             onStopFocusSession = onStopFocusSession,
+            onRefreshTargetApps = onRefreshTargetApps,
+            onTargetAppSelectionChanged = onTargetAppSelectionChanged,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
         )
     }
@@ -83,6 +88,8 @@ private fun QuranFirstContent(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
+    onRefreshTargetApps: () -> Unit,
+    onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onExport: () -> Unit,
 ) {
     Column(
@@ -100,6 +107,12 @@ private fun QuranFirstContent(
             color = MaterialTheme.colorScheme.primary,
         )
         Text("Android Focus capability prototype", style = MaterialTheme.typography.titleMedium)
+
+        TargetAppPickerCard(
+            state = state,
+            onRefresh = onRefreshTargetApps,
+            onSelectionChanged = onTargetAppSelectionChanged,
+        )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -161,7 +174,12 @@ private fun QuranFirstContent(
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onStartFocusSession,
-                    enabled = state.usageAccessGranted,
+                    enabled = state.usageAccessGranted &&
+                        state.overlayPermissionGranted &&
+                        state.selectedTargetPackages.isNotEmpty() &&
+                        !state.targetAppsLoading &&
+                        state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
+                        state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Mulai sesi fokus uji")

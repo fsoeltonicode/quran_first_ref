@@ -1,6 +1,8 @@
 # AI Handoff — Quran First
 
-**Last updated:** 27 December 2026 — architecture governance added  
+> **Current state update — 28 December 2026:** The Android prototype branch is `feat/android-focus-prototype`, currently at commit `5841daa3386638e165a5ee98cdb4e228c9d6b67f` before this App Picker increment. Build 53 completed successfully in both CI jobs. The product owner separately reported successful WhatsApp overlay, Shopee overlay, Recent Apps swipe, and notification Stop checks on Samsung Galaxy A52 / Android 14. These are single-device prototype observations, not production or Google Play approval. The next Android increment introduces a finite supported-app picker under ADR-0006: WhatsApp and Shopee only, exact `<queries>`, no `QUERY_ALL_PACKAGES`, and process-memory selection only. Earlier handoff instructions that say "do not add a package picker" describe the previous stage and are superseded for this increment only. Keep AI work isolated on `feat/ai-local-evaluation`; do not merge to `main` without explicit owner instruction.
+
+**Last updated:** 28 December 2026 — Android app-picker implementation increment  
 **Purpose:** Persistent handoff for the next AI/developer session. Read this file first, then verify the live GitHub state before changing anything.
 
 ---
@@ -287,20 +289,20 @@ The product owner approved the bounded device-prototype direction in ADR-0005:
 
 Current code added on the feature branch:
 - `FocusSessionService.kt`: user-started, notification-backed foreground-service prototype declared as `specialUse` for this feasibility build only.
-- Monitoring polls UsageEvents on a dedicated HandlerThread, for only the developer test package allowlist `com.whatsapp` and `com.shopee.id`.
+- Monitoring polls UsageEvents on a dedicated HandlerThread for only the validated in-session package selection from the finite supported catalog. The current catalog is WhatsApp (`com.whatsapp`) and Shopee (`com.shopee.id`).
 - Selected package identifiers are used transiently in memory only; no usage timeline, persistence, logs, network upload, or server telemetry.
 - Service uses `START_NOT_STICKY`; it does not silently recreate session state after process death.
 - `onTaskRemoved` does not stop the service.
 - Runtime controls request POST_NOTIFICATIONS where required and provide in-app/notification stop actions.
 - `FocusEngine` includes task-removal no-op and LIMITED handling, with unit tests.
-- Diagnostics identify the new runtime prototype stage and still mark automatic blocking overlay and focus timer as not implemented.
+- Automatic Blocking Overlay is implemented as a device-feasibility probe; the product owner reported successful overlay checks for both catalog targets on Samsung Galaxy A52 / Android 14. A diagnostic snapshot records the runtime state at export time and does not prove the entire prior test sequence.
 
 Important limits:
-- This prototype currently tests foreground-service lifecycle and local foreground-event observation only.
-- It does not attach an automatic Blocking Overlay, does not yet present the Quran reading gate, does not grant app access, and has no timer.
+- The prototype now includes a finite user-selectable catalog and automatic overlay for selected targets, but only WhatsApp and Shopee are currently supported and owner-tested on one physical device.
+- It still does not present the Quran reading gate, qualify Quran activity, grant temporary access, or implement the focus timer.
 - Focus session state is in memory only. Process recreation/reboot recovery is not implemented because persistence ADR-0002 remains PROPOSED.
 - `specialUse` is not a Play approval. Google Play use-case declaration and policy acceptance remain outstanding; see DEC-003 / ADR-0005.
-- Manual Activity-owned overlay remains separate and is still removed when the Activity is destroyed.
+- Manual Activity-owned overlay remains separate and is still removed when the Activity is destroyed. Automatic overlay remains owned by the started service.
 
 Next validation:
 1. Check the latest CI run for build, lint, unit tests and emulator UI test; report each job separately.
@@ -311,6 +313,6 @@ Next validation:
 6. Stop from the notification action; verify the notification disappears and monitoring stops.
 7. Separately test Android Settings > Apps > Active apps / Stop and force-stop. Do not expect or attempt auto-restart.
 8. Verify battery impact, foreground event latency, and behavior after Usage Access or notification revocation.
-9. Export the new diagnostic JSON. Never include package names or usage history.
-
-Do not add automatic overlay, persistence, boot receiver, timer, or package picker in the same increment. First prove the service lifecycle behavior on the Samsung device and close the relevant evidence gates.
+9. Export the diagnostic JSON and verify that no selected package identifiers or usage history are included.
+10. Validate the new picker on device with WhatsApp only, Shopee only, and both selected; an unselected app must not trigger an overlay.
+11. Continue with permission-loss, process-death, force-stop, reboot, latency, battery, OEM, and Play-policy evidence. Do not add persistence, boot receiver, or timer until their decisions and invariants are approved.

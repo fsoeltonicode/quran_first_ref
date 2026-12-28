@@ -54,12 +54,29 @@ The single Compose smoke test remains in the Android instrumented-test source se
 
 ## 5. Known follow-up items not closed by Stage 1
 
-- Foreground probe and diagnostic document export still use synchronous gateway calls. Move potentially blocking UsageStats and document I/O off the main thread with explicit lifecycle/cancellation handling in the reliability stage.
+- Foreground probe and diagnostic document export have been moved to an application-scope worker executor (28 Dec 2026). No Activity or View reference is retained; queued work is bounded to the app process. In-flight tasks are not cancelled when the Activity stops, because the result updates application-owned state and is shown when a screen subscribes again.
 - Overlay `ATTACHED` is not visible-state evidence. Add a separately validated visibility signal and retain UNKNOWN where evidence is insufficient.
-- Add service/overlay lifecycle instrumentation tests and repair the emulator UI-test runner before counting UI tests as passing.
+- Add dedicated service/overlay lifecycle instrumentation tests. The Compose UI-test runner itself has now executed successfully in CI run 53; that smoke test does not replace lifecycle instrumentation.
 - Process-local state remains intentionally non-persistent while ADR-0002 is still proposed.
 - No claim is made here about Google Play policy acceptance, broad OEM compatibility, zero network traffic, or release readiness.
 
 ## 6. Validation record
 
 Update this section with the exact commit SHA and GitHub Actions run after the implementation commit has been built. Do not mark an instrumented/UI test as passed unless the runner actually executed it and produced a test result.
+
+
+## 7. Follow-up validation update — 28 December 2026
+
+The following Stage 1 follow-ups have since been addressed or re-scoped:
+
+- Foreground UsageStats probe and diagnostic document export are now submitted to an application-scope worker executor rather than performing their gateway I/O on the Activity/UI thread. The executor is injected from the application composition root; it retains no Activity or View reference. Work naturally terminates with the app process.
+- The Compose UI-test runner has now executed successfully in GitHub Actions run 53 (Build 53, commit `5841daa3386638e165a5ee98cdb4e228c9d6b67f`). This closes the earlier uncertainty about whether the emulator runner actually executes the Compose smoke test. It does not close service/overlay lifecycle instrumentation coverage.
+- The fixed developer allowlist has been replaced by the finite supported-target picker defined in ADR-0006. This is a limited-prototype decision, not a full installed-app inventory feature.
+
+Still open:
+- `ATTACHED` remains an app-level WindowManager result, not proof that the overlay was visibly rendered or fully consumed all input. Keep visibility evidence separate and do not overstate it.
+- Dedicated instrumentation tests for service/overlay lifecycle, process loss, permission revocation, and stale/missing UsageEvents remain required.
+- Focus runtime state and target selection remain process-local by design while ADR-0002 is proposed. No Room, DataStore, or other persistence technology was introduced.
+- Build 53 and one owner-reported physical device do not close the OEM/API matrix, Google Play FGS/Usage Access/overlay review, or zero-egress release audit.
+
+Do not label Stage 1 as fully production-complete. This update records prototype cleanup and remaining feasibility gates.

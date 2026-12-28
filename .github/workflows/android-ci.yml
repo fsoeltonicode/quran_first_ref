@@ -52,8 +52,8 @@ jobs:
             echo "commit=${GITHUB_SHA}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_number=${GITHUB_RUN_NUMBER}"
-            echo "version_name=0.2.2"
-            echo "version_code=4"
+            echo "version_name=0.2.3"
+            echo "version_code=5"
             echo "build_type=debug"
             echo "target_sdk=36"
             echo "compile_sdk=36"
@@ -103,28 +103,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -cores 2 -memory 2048
           script: gradle --no-daemon connectedDebugAndroidTest --stacktrace
-      - name: Capture emulator diagnostics
-        if: always()
-        timeout-minutes: 2
-        run: |
-          mkdir -p app/build/ci-emulator-diagnostics
-
-          capture_diagnostic() {
-            output_file="$1"
-            shift
-            if timeout --signal=TERM --kill-after=5s 15s "$@" > "$output_file" 2>&1; then
-              echo "Captured diagnostic: $*"
-            else
-              exit_code=$?
-              printf '\nDiagnostic command exited with status %s (124 indicates timeout).\n' "$exit_code" >> "$output_file"
-              echo "::warning::Diagnostic command failed or timed out: $* (exit $exit_code)"
-            fi
-          }
-
-          capture_diagnostic app/build/ci-emulator-diagnostics/adb-devices.txt adb devices -l
-          capture_diagnostic app/build/ci-emulator-diagnostics/logcat.txt adb logcat -d -t 3000
-          capture_diagnostic app/build/ci-emulator-diagnostics/activities.txt adb shell dumpsys activity activities
-      - name: Upload instrumented test reports and emulator diagnostics
+      - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -132,6 +111,5 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
-            app/build/ci-emulator-diagnostics/
           if-no-files-found: warn
           retention-days: 14

@@ -21,7 +21,7 @@ import com.quranfirst.app.ui.theme.QuranFirstTheme
 /**
  * Android Activity adapter: launches system Settings/permission UI, observes
  * immutable application state and forwards user actions. Platform operations
- * and diagnostic I/O are delegated to the application coordinator/gateway.
+ * and diagnostic I/O are delegated to the application coordinator.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: FocusPrototypeCoordinator
@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
                     onProbeForegroundEvent = coordinator::probeForegroundEvent,
                     onStartOverlayTest = coordinator::showManualOverlayTest,
                     onStopOverlayTest = coordinator::removeManualOverlayTest,
+                    onRefreshTargetApps = coordinator::refreshSupportedTargetApps,
+                    onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
                     onStartFocusSession = ::requestStartFocusSession,
                     onStopFocusSession = coordinator::stopFocusSession,
                     onExport = coordinator::exportDiagnostic,
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         coordinator.refreshSpecialAccess()
+        coordinator.refreshSupportedTargetApps()
     }
 
     override fun onStop() {

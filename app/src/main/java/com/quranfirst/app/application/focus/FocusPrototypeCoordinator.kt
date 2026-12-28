@@ -1,6 +1,7 @@
 package com.quranfirst.app.application.focus
 
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executor
 
 data class FocusPrototypeCapabilities(
     val usageAccessGranted: Boolean,
@@ -12,8 +13,16 @@ data class ForegroundAppObservation(
     val ageSeconds: Long,
 )
 
+data class SelectableTargetApp(
+    val packageName: String,
+    val displayName: String,
+)
+
 sealed interface FocusSessionStartOutcome {
     data object Started : FocusSessionStartOutcome
+    data object TargetAppSelectionRequired : FocusSessionStartOutcome
+    data object SelectedTargetAppsUnavailable : FocusSessionStartOutcome
+    data object SessionAlreadyActive : FocusSessionStartOutcome
     data object UsageAccessRequired : FocusSessionStartOutcome
     data object OverlayPermissionRequired : FocusSessionStartOutcome
     data object NotificationPermissionRequired : FocusSessionStartOutcome
@@ -28,15 +37,11 @@ enum class ManualOverlayTestOutcome {
     FAILED,
 }
 
-/**
- * Application-owned port for the Android feasibility prototype. The Android
- * adapter implements this contract; Activity and Compose do not call platform
- * services directly.
- */
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
+    fun selectableTargetApps(): List<SelectableTargetApp>
     fun latestForegroundApp(): ForegroundAppObservation?
-    fun startFocusSession(): FocusSessionStartOutcome
+    fun startFocusSession(selectedTargetPackages: Set<String>): FocusSessionStartOutcome
     fun stopFocusSession(): Result<Unit>
     fun showManualOverlay(onDismiss: () -> Unit): ManualOverlayTestOutcome
     fun removeManualOverlay(): Boolean
@@ -47,12 +52,14 @@ interface FocusPrototypeGateway {
     ): Result<Unit>
 }
 
-/**
- * Immutable presentation state produced by the application coordinator.
- */
 data class FocusPrototypeUiState(
     val usageAccessGranted: Boolean = false,
     val overlayPermissionGranted: Boolean = false,
+    val selectableTargetApps: List<SelectableTargetApp> = emptyList(),
+    val selectedTargetPackages: Set<String> = emptySet(),
+    val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
+    val targetAppsLoading: Boolean = false,
+    val targetAppsMessage: String = "Daftar aplikasi belum dimuat.",
     val focusProbeMessage: String = "Belum ada pengujian deteksi aplikasi.",
     val overlayMessage: String = "Overlay belum dijalankan.",
     val focusSessionMessage: String = "Sesi uji belum dijalankan.",
@@ -60,12 +67,14 @@ data class FocusPrototypeUiState(
 )
 
 /**
- * Coordinates prototype use cases and exposes immutable snapshots to the
- * presentation layer. Android-specific work is delegated through the gateway.
+ * Coordinates prototype use cases and exposes immutable snapshots to the UI.
+ * Potentially blocking gateway calls run on an injected application-scope
+ * executor; no Activity or View reference is retained.
  */
 class FocusPrototypeCoordinator(
     private val gateway: FocusPrototypeGateway,
     private val sessionStateStore: FocusSessionStateStore,
+    private val worker: Executor = Executor { command -> command.run() },
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
@@ -73,10 +82,17 @@ class FocusPrototypeCoordinator(
     @Volatile
     private var currentState = FocusPrototypeUiState(
         focusSessionMessage = sessionMessage(sessionStateStore.snapshot()),
+        focusSessionRuntimeStatus = sessionStateStore.snapshot().sessionStatus,
     )
 
+    @Suppress("unused")
     private val runtimeSubscription = sessionStateStore.observe { runtime ->
-        updateState { it.copy(focusSessionMessage = sessionMessage(runtime)) }
+        updateState {
+            it.copy(
+                focusSessionMessage = sessionMessage(runtime),
+                focusSessionRuntimeStatus = runtime.sessionStatus,
+            )
+        }
     }
 
     fun state(): FocusPrototypeUiState = currentState
@@ -107,26 +123,92 @@ class FocusPrototypeCoordinator(
             }
     }
 
+    fun refreshSupportedTargetApps() {
+        updateState {
+            it.copy(
+                targetAppsLoading = true,
+                targetAppsMessage = "Memuat aplikasi yang didukung...",
+            )
+        }
+        worker.execute {
+            runCatching { gateway.selectableTargetApps() }
+                .onSuccess { apps ->
+                    val installedPackages = apps.mapTo(mutableSetOf()) { it.packageName }
+                    updateState { previous ->
+                        previous.copy(
+                            selectableTargetApps = apps.sortedBy { it.displayName.lowercase() },
+                            selectedTargetPackages = previous.selectedTargetPackages.intersect(installedPackages),
+                            targetAppsLoading = false,
+                            targetAppsMessage = if (apps.isEmpty()) {
+                                "Tidak ada aplikasi dalam katalog dukungan yang terpasang pada perangkat ini."
+                            } else {
+                                "Hanya menampilkan aplikasi yang didukung Quran First dan terpasang di perangkat."
+                            },
+                        )
+                    }
+                }
+                .onFailure { failure ->
+                    updateState {
+                        it.copy(
+                            selectableTargetApps = emptyList(),
+                            selectedTargetPackages = emptySet(),
+                            targetAppsLoading = false,
+                            targetAppsMessage = "Daftar aplikasi gagal dibaca (" +
+                                failure.javaClass.simpleName + ").",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun setTargetAppSelected(packageName: String, selected: Boolean) {
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        if (runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            runtimeStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            updateState {
+                it.copy(targetAppsMessage = "Hentikan sesi aktif sebelum mengubah pilihan aplikasi.")
+            }
+            return
+        }
+        if (state().selectableTargetApps.none { it.packageName == packageName }) {
+            updateState {
+                it.copy(targetAppsMessage = "Aplikasi tersebut tidak tersedia dalam katalog dukungan.")
+            }
+            return
+        }
+        updateState { current ->
+            val nextSelection = current.selectedTargetPackages.toMutableSet().apply {
+                if (selected) add(packageName) else remove(packageName)
+            }.toSet()
+            current.copy(selectedTargetPackages = nextSelection)
+        }
+    }
+
     fun probeForegroundEvent() {
         if (!state().usageAccessGranted) {
             updateState { it.copy(focusProbeMessage = "Aktifkan Usage Access terlebih dahulu.") }
             return
         }
-
-        runCatching { gateway.latestForegroundApp() }
-            .onSuccess { observation ->
-                val message = if (observation == null) {
-                    "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi."
-                } else {
-                    "Aplikasi terakhir sebelum Quran First dibuka: ${observation.packageName} (sekitar ${observation.ageSeconds} detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
+        updateState { it.copy(focusProbeMessage = "Memeriksa event aplikasi secara lokal...") }
+        worker.execute {
+            runCatching { gateway.latestForegroundApp() }
+                .onSuccess { observation ->
+                    val message = if (observation == null) {
+                        "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi."
+                    } else {
+                        "Aplikasi terakhir sebelum Quran First dibuka: " + observation.packageName +
+                            " (sekitar " + observation.ageSeconds + " detik lalu). Launcher diabaikan. Hanya ditampilkan sementara di perangkat ini."
+                    }
+                    updateState { it.copy(focusProbeMessage = message) }
                 }
-                updateState { it.copy(focusProbeMessage = message) }
-            }
-            .onFailure { failure ->
-                updateState {
-                    it.copy(focusProbeMessage = "Uji event gagal (${failure.javaClass.simpleName}).")
+                .onFailure { failure ->
+                    updateState {
+                        it.copy(focusProbeMessage = "Uji event gagal (" +
+                            failure.javaClass.simpleName + ").")
+                    }
                 }
-            }
+        }
     }
 
     fun showManualOverlayTest() {
@@ -134,15 +216,11 @@ class FocusPrototypeCoordinator(
             updateState { it.copy(overlayMessage = "Izin overlay belum aktif. Aktifkan melalui Pengaturan Android.") }
             return
         }
-
         val outcome = runCatching {
             gateway.showManualOverlay {
                 updateState { it.copy(overlayMessage = "Overlay uji sudah ditutup.") }
             }
-        }.getOrElse {
-            ManualOverlayTestOutcome.FAILED
-        }
-
+        }.getOrElse { ManualOverlayTestOutcome.FAILED }
         val message = when (outcome) {
             ManualOverlayTestOutcome.SHOWN ->
                 "Overlay uji aktif. Pindah ke aplikasi lain untuk memeriksa apakah panel tetap terlihat."
@@ -150,8 +228,7 @@ class FocusPrototypeCoordinator(
                 "Overlay uji sudah aktif. Pindah ke aplikasi lain untuk memeriksanya."
             ManualOverlayTestOutcome.PERMISSION_REQUIRED ->
                 "Izin overlay belum aktif. Aktifkan melalui Pengaturan Android."
-            ManualOverlayTestOutcome.FAILED ->
-                "Gagal menampilkan overlay uji."
+            ManualOverlayTestOutcome.FAILED -> "Gagal menampilkan overlay uji."
         }
         updateState { it.copy(overlayMessage = message) }
     }
@@ -160,28 +237,39 @@ class FocusPrototypeCoordinator(
         val removed = runCatching { gateway.removeManualOverlay() }.getOrDefault(false)
         updateState {
             it.copy(
-                overlayMessage = if (removed) {
-                    "Overlay uji sudah ditutup."
-                } else {
-                    it.overlayMessage
-                },
+                overlayMessage = if (removed) "Overlay uji sudah ditutup." else it.overlayMessage,
             )
         }
     }
 
     fun startFocusSession(): FocusSessionStartOutcome {
-        val outcome = runCatching { gateway.startFocusSession() }
-            .getOrElse { FocusSessionStartOutcome.Failed(it.javaClass.simpleName) }
-
-        if (outcome == FocusSessionStartOutcome.Started) {
-            // The service is started asynchronously. Publish STARTING now so a
-            // second user action (Stop) cannot race ahead of onStartCommand.
-            sessionStateStore.updateSessionStatus(FocusSessionRuntimeStatus.STARTING)
+        val current = state()
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        val outcome = when {
+            current.selectedTargetPackages.isEmpty() ->
+                FocusSessionStartOutcome.TargetAppSelectionRequired
+            runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+                runtimeStatus == FocusSessionRuntimeStatus.STARTING ->
+                FocusSessionStartOutcome.SessionAlreadyActive
+            else -> runCatching {
+                gateway.startFocusSession(current.selectedTargetPackages)
+            }.getOrElse {
+                FocusSessionStartOutcome.Failed(it.javaClass.simpleName)
+            }
         }
 
+        if (outcome == FocusSessionStartOutcome.Started) {
+            sessionStateStore.updateSessionStatus(FocusSessionRuntimeStatus.STARTING)
+        }
         val message = when (outcome) {
             FocusSessionStartOutcome.Started ->
                 "Permintaan memulai sesi dikirim. Pastikan notifikasi Quran First muncul."
+            FocusSessionStartOutcome.TargetAppSelectionRequired ->
+                "Pilih minimal satu aplikasi yang ingin dibatasi sebelum memulai sesi."
+            FocusSessionStartOutcome.SelectedTargetAppsUnavailable ->
+                "Salah satu aplikasi pilihan tidak lagi tersedia. Muat ulang daftar aplikasi."
+            FocusSessionStartOutcome.SessionAlreadyActive ->
+                "Sesi sudah aktif atau sedang dimulai. Hentikan sesi tersebut sebelum mengubah pilihan."
             FocusSessionStartOutcome.UsageAccessRequired ->
                 "Aktifkan Usage Access sebelum memulai sesi uji."
             FocusSessionStartOutcome.OverlayPermissionRequired ->
@@ -191,7 +279,7 @@ class FocusPrototypeCoordinator(
             FocusSessionStartOutcome.NotificationsDisabled ->
                 "Notifikasi Quran First dinonaktifkan. Aktifkan notifikasi di Pengaturan Android."
             is FocusSessionStartOutcome.Failed ->
-                "Gagal memulai sesi uji (${outcome.reason})."
+                "Gagal memulai sesi uji (" + outcome.reason + ")."
         }
         updateState { it.copy(focusSessionMessage = message) }
         return outcome
@@ -213,7 +301,6 @@ class FocusPrototypeCoordinator(
             updateState { it.copy(focusSessionMessage = "Tidak ada sesi uji yang sedang berjalan.") }
             return
         }
-
         gateway.stopFocusSession()
             .onSuccess {
                 updateState {
@@ -222,7 +309,8 @@ class FocusPrototypeCoordinator(
             }
             .onFailure { failure ->
                 updateState {
-                    it.copy(focusSessionMessage = "Gagal mengirim perintah berhenti (${failure.javaClass.simpleName}).")
+                    it.copy(focusSessionMessage = "Gagal mengirim perintah berhenti (" +
+                        failure.javaClass.simpleName + ").")
                 }
             }
     }
@@ -232,16 +320,20 @@ class FocusPrototypeCoordinator(
             updateState { it.copy(exportMessage = "Ekspor dibatalkan.") }
             return
         }
-
-        gateway.exportDiagnostic(
-            destination = destination,
-            usageAccessGranted = state().usageAccessGranted,
-            overlayPermissionGranted = state().overlayPermissionGranted,
-        ).onSuccess {
-            updateState { it.copy(exportMessage = "Laporan diagnostik berhasil disimpan. Lampirkan file JSON ini di chat.") }
-        }.onFailure { failure ->
-            updateState {
-                it.copy(exportMessage = "Gagal mengekspor laporan (${failure.javaClass.simpleName}).")
+        updateState { it.copy(exportMessage = "Menyimpan laporan diagnostik di perangkat...") }
+        val current = state()
+        worker.execute {
+            gateway.exportDiagnostic(
+                destination = destination,
+                usageAccessGranted = current.usageAccessGranted,
+                overlayPermissionGranted = current.overlayPermissionGranted,
+            ).onSuccess {
+                updateState { it.copy(exportMessage = "Laporan diagnostik berhasil disimpan. Lampirkan file JSON ini di chat.") }
+            }.onFailure { failure ->
+                updateState {
+                    it.copy(exportMessage = "Gagal mengekspor laporan (" +
+                        failure.javaClass.simpleName + ").")
+                }
             }
         }
     }

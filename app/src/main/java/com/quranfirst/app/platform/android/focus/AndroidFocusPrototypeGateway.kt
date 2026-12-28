@@ -13,10 +13,11 @@ import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.application.focus.ForegroundAppObservation
 import com.quranfirst.app.application.focus.ManualOverlayTestOutcome
+import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.platform.android.diagnostics.AndroidDiagnosticExporter
 
 /**
- * Android adapter for the prototype's permissions, system settings, service,
+ * Android adapter for permissions, package metadata, system Settings, service,
  * overlay test and document export. Product/UI decisions remain in the
  * application coordinator.
  */
@@ -34,10 +35,25 @@ internal class AndroidFocusPrototypeGateway(
             overlayPermissionGranted = Settings.canDrawOverlays(appContext),
         )
 
+    override fun selectableTargetApps(): List<SelectableTargetApp> =
+        SupportedTargetAppCatalog.installedApps(appContext)
+
     override fun latestForegroundApp(): ForegroundAppObservation? =
         FocusAccess.latestForegroundApp(appContext)
 
-    override fun startFocusSession(): FocusSessionStartOutcome {
+    override fun startFocusSession(
+        selectedTargetPackages: Set<String>,
+    ): FocusSessionStartOutcome {
+        if (!SupportedTargetAppCatalog.isSupportedSelection(selectedTargetPackages)) {
+            return FocusSessionStartOutcome.TargetAppSelectionRequired
+        }
+
+        val currentlyInstalledPackages = SupportedTargetAppCatalog.installedApps(appContext)
+            .mapTo(mutableSetOf()) { it.packageName }
+        if (!currentlyInstalledPackages.containsAll(selectedTargetPackages)) {
+            return FocusSessionStartOutcome.SelectedTargetAppsUnavailable
+        }
+
         if (!FocusAccess.hasUsageAccess(appContext)) {
             return FocusSessionStartOutcome.UsageAccessRequired
         }
@@ -57,7 +73,7 @@ internal class AndroidFocusPrototypeGateway(
         }
 
         return runCatching {
-            FocusSessionService.start(appContext)
+            FocusSessionService.start(appContext, selectedTargetPackages)
             FocusSessionStartOutcome.Started
         }.getOrElse { failure ->
             FocusSessionStartOutcome.Failed(failure.javaClass.simpleName)

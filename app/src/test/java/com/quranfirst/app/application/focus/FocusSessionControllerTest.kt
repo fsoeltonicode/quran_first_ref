@@ -61,4 +61,15 @@ class FocusSessionControllerTest {
 
         assertEquals(FocusOverlayCommand.None, result.overlayCommand)
     }
+    @Test
+    fun unselectedAppDoesNotRequestOverlay() {
+        val controller = FocusSessionController("com.quranfirst.app")
+        controller.start(setOf("com.whatsapp"))
+
+        val result = controller.observeForegroundPackage("com.shopee.id")
+
+        assertEquals(FocusPhase.FOCUSING, result.snapshot.phase)
+        assertEquals(FocusOverlayCommand.None, result.overlayCommand)
+    }
+
 }

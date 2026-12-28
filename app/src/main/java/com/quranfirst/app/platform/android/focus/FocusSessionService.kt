@@ -74,13 +74,19 @@ class FocusSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSession()
-            ACTION_START -> startSession()
+            ACTION_START -> startSession(intent?.getStringArrayListExtra(EXTRA_TARGET_PACKAGES)?.toSet().orEmpty())
             else -> stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    private fun startSession() {
+    private fun startSession(selectedPackages: Set<String>) {
+        if (!SupportedTargetAppCatalog.isSupportedSelection(selectedPackages)) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            stopSelf()
+            return
+        }
+
         if (sessionRunning) {
             updateNotification("Sesi uji aktif. Pemantauan lokal tetap berjalan.")
             return
@@ -96,7 +102,7 @@ class FocusSessionService : Service() {
 
         try {
             val notification = buildNotification(
-                "Sesi uji aktif. Memantau dua aplikasi uji secara lokal.",
+                "Sesi uji aktif. Memantau aplikasi pilihan secara lokal.",
                 ongoing = true,
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -129,13 +135,13 @@ class FocusSessionService : Service() {
             return
         }
 
-        targetPackages = TEST_TARGET_PACKAGES.toSet()
+        targetPackages = selectedPackages.toSet()
         controller.start(targetPackages)
         sessionStartMillis = System.currentTimeMillis()
         seenEventKeys.clear()
         sessionRunning = true
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
-        updateNotification("Sesi uji aktif. Memantau WhatsApp dan Shopee secara lokal.")
+        updateNotification("Sesi uji aktif. Memantau aplikasi pilihan secara lokal.")
         monitorHandler.removeCallbacks(pollTask)
         monitorHandler.post(pollTask)
     }
@@ -397,16 +403,15 @@ class FocusSessionService : Service() {
         private const val POLL_INTERVAL_MILLIS = 1_000L
         private const val EVENT_LOOKBACK_MILLIS = 5_000L
         private const val MAX_SEEN_EVENTS = 128
+        private const val EXTRA_TARGET_PACKAGES = "com.quranfirst.app.focus.extra.TARGET_PACKAGES"
 
-        // Developer-only allowlist for the Samsung device test. Not a user app picker.
-        private val TEST_TARGET_PACKAGES = listOf(
-            "com.whatsapp",
-            "com.shopee.id",
-        )
-
-        fun start(context: Context) {
+        fun start(context: Context, selectedTargetPackages: Set<String>) {
+            require(SupportedTargetAppCatalog.isSupportedSelection(selectedTargetPackages)) {
+                "The focus session requires one or more supported target apps."
+            }
             val intent = Intent(context, FocusSessionService::class.java).apply {
                 action = ACTION_START
+                putStringArrayListExtra(EXTRA_TARGET_PACKAGES, ArrayList(selectedTargetPackages.sorted()))
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

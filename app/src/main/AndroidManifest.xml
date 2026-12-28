@@ -2,6 +2,13 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Only the two apps in the bounded prototype catalog are queryable. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.shopee.id" />
+    </queries>
+
     <!-- Usage stats is an AppOp-controlled special access. The user grants it
          explicitly in Settings; this declaration does not grant it silently. -->
     <uses-permission

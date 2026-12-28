@@ -474,3 +474,12 @@ ADR-0005 is approved only for a side-loaded Android device-feasibility prototype
 - [Android foreground services overview](https://developer.android.com/develop/background-work/services/fgs)
 - [Android background task overview](https://developer.android.com/develop/background-work/background-tasks)
 - [Google Play AccessibilityService policy](https://support.google.com/googleplay/android-developer/answer/10964491)
+
+
+## 13. Supported-app selection boundary (Android prototype)
+
+The Android prototype uses a finite supported-target catalog behind the Android platform adapter. Presentation must render only the application-layer catalog result and forward checkbox/search actions; it must not call PackageManager or inspect installed packages. Application orchestration validates the selection and supplies only the selected package IDs to the Focus Session Controller / Android gateway. Domain code receives package identifiers as plain values and must not import Android framework types.
+
+The platform adapter may query only the exact catalog entries declared in the manifest's scoped `<queries>` element. Do not add `QUERY_ALL_PACKAGES`, broad installed-app enumeration, or intent-query techniques intended to approximate the full inventory. The current limited prototype catalog is WhatsApp and Shopee only; additional targets require an explicit catalog/manifest change, unit and integration tests, device validation, and policy review.
+
+Selected app identifiers are user-linked configuration. They must remain local, transient in the current prototype, and absent from diagnostic exports, logs, CI artifacts, telemetry, and network requests. Selection is not persisted until a separate local-persistence decision is accepted. See ADR-0006 and DEC-002.
