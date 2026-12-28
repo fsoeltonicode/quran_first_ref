@@ -1,19 +1,25 @@
 package com.quranfirst.app.platform.android.diagnostics
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import com.quranfirst.app.BuildConfig
-import com.quranfirst.app.application.focus.FocusSessionRuntimeSnapshot
+import com.quranfirst.app.application.focus.FocusDiagnosticSnapshot
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.diagnostics.DiagnosticCheck
+import com.quranfirst.app.diagnostics.DiagnosticEvent
 import com.quranfirst.app.diagnostics.DiagnosticReport
 import com.quranfirst.app.diagnostics.DiagnosticReportJson
+import com.quranfirst.app.platform.android.focus.FocusAccess
 import java.time.Instant
 
 /**
- * Android document-provider and device-metadata adapter for diagnostic export.
- * JSON composition remains separate from the Activity and Compose screen.
+ * Creates a local-only Focus test report with aggregate selection data and
+ * generic event outcomes; selected package names are not accepted here.
  */
 internal class AndroidDiagnosticExporter(
     context: Context,
@@ -21,39 +27,76 @@ internal class AndroidDiagnosticExporter(
 ) {
     private val appContext = context.applicationContext
 
-    fun export(
-        destination: Uri,
-        usageAccessGranted: Boolean,
-        overlayPermissionGranted: Boolean,
-    ): Result<Unit> = runCatching {
+    fun export(destination: Uri, focusSnapshot: FocusDiagnosticSnapshot): Result<Unit> = runCatching {
         val runtime = sessionStateStore.snapshot()
-        val running = runtime.sessionStatus.name == "RUNNING"
+        val manager = appContext.getSystemService(NotificationManager::class.java)
+        val notificationsEnabled = manager?.areNotificationsEnabled() == true
+        val notificationPermissionStatus = when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> "NOT_REQUIRED"
+            appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED -> "GRANTED"
+            else -> "NOT_GRANTED"
+        }
+        val usageAccessStatus = if (FocusAccess.hasUsageAccess(appContext)) "GRANTED" else "NOT_GRANTED"
+        val overlayPermissionStatus = if (Settings.canDrawOverlays(appContext)) "GRANTED" else "NOT_GRANTED"
+
+        val checks = listOf(
+            DiagnosticCheck("APP_LAUNCH", "AVAILABLE", "Quran First dapat dibuka dan membuat laporan."),
+            DiagnosticCheck("SYSTEM_APP_PICKER", focusSnapshot.pickerOutcome, "Hasil picker Android; identitas pilihan tidak dicatat."),
+            DiagnosticCheck(
+                "SELECTED_APP_COUNT",
+                if (focusSnapshot.selectedAppCount > 0) "HAS_SELECTION" else "NO_SELECTION",
+                "Jumlah pilihan: " + focusSnapshot.selectedAppCount + "; nama dan package tidak disertakan.",
+            ),
+            DiagnosticCheck("USAGE_ACCESS", usageAccessStatus, "Izin membaca event aplikasi foreground."),
+            DiagnosticCheck("OVERLAY_PERMISSION", overlayPermissionStatus, "Izin menampilkan overlay di atas aplikasi lain."),
+            DiagnosticCheck("POST_NOTIFICATIONS", notificationPermissionStatus, "Status izin notifikasi Android."),
+            DiagnosticCheck("NOTIFICATIONS_ENABLED", if (notificationsEnabled) "ENABLED" else "DISABLED", "Status notifikasi aplikasi."),
+            DiagnosticCheck("FOREGROUND_EVENT_PROBE", focusSnapshot.foregroundProbeOutcome, "Hasil uji foreground manual; identitas aplikasi tidak disertakan."),
+            DiagnosticCheck("MANUAL_OVERLAY", focusSnapshot.manualOverlayOutcome, "Hasil operasi overlay manual pada Activity."),
+            DiagnosticCheck("FOCUS_SESSION_SERVICE", runtime.sessionStatus.name, "Status runtime service pada saat laporan dibuat."),
+            DiagnosticCheck("AUTOMATIC_OVERLAY_RUNTIME", runtime.overlayStatus.name, "Status overlay yang diamati aplikasi; bukan bukti penguncian Android."),
+            DiagnosticCheck("QURAN_READING_FLOW", "NOT_IMPLEMENTED", "Konten tilawah dan verifikasi bacaan belum tersedia."),
+            DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses belum tersedia."),
+            DiagnosticCheck("SESSION_PERSISTENCE_RECOVERY", "NOT_IMPLEMENTED", "Pemulihan sesi setelah proses berhenti belum tersedia."),
+            DiagnosticCheck("GOOGLE_PLAY_DISTRIBUTION", "REVIEW_REQUIRED", "Laporan ini bukan persetujuan Google Play."),
+        )
+
         val report = DiagnosticReport(
             generatedAtUtc = Instant.now().toString(),
-            appVersion = BuildConfig.VERSION_NAME,
+            applicationId = BuildConfig.APPLICATION_ID,
+            appVersionName = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE,
             gitCommit = BuildConfig.GIT_COMMIT,
+            buildType = BuildConfig.BUILD_TYPE,
+            targetSdk = appContext.applicationInfo.targetSdkVersion,
+            minSdk = appContext.applicationInfo.minSdkVersion,
             deviceManufacturer = Build.MANUFACTURER.orEmpty(),
             deviceModel = Build.MODEL.orEmpty(),
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             sdkInt = Build.VERSION.SDK_INT,
-            prototypeStage = "ANDROID_AUTOMATIC_OVERLAY_PROBE",
-            checks = listOf(
-                DiagnosticCheck("APP_LAUNCH", "PASS", "Aplikasi berhasil dibuka untuk membuat laporan."),
-                DiagnosticCheck("USAGE_ACCESS", if (usageAccessGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus Usage Access."),
-                DiagnosticCheck("OVERLAY_PERMISSION", if (overlayPermissionGranted) "GRANTED" else "NOT_GRANTED", "Status izin khusus tampil di atas aplikasi lain."),
-                DiagnosticCheck("FOREGROUND_EVENT_PROBE", "MANUAL_PROBE_ONLY", "Uji tombol tetap manual; pemantauan foreground lokal hanya berjalan selama service uji aktif."),
-                DiagnosticCheck("FOREGROUND_MONITOR", if (running) "RUNNING" else runtime.sessionStatus.name, "Service uji memeriksa event foreground untuk dua target uji secara lokal selama sesi aktif."),
-                DiagnosticCheck("FOCUS_SESSION_RUNTIME", runtime.sessionStatus.name, "Status runtime service uji; bukan bukti pemulihan setelah proses dihentikan."),
-                DiagnosticCheck("BLOCKING_OVERLAY", runtime.overlayStatus.name, "Status lampiran overlay yang diamati aplikasi; bukan attestation penguncian oleh Android."),
-                DiagnosticCheck("QURAN_READING_FLOW", "NOT_IMPLEMENTED", "Konten tilawah, verifikasi bacaan, dan keputusan kelayakan belum tersedia."),
-                DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses dan penyimpanan/pemulihan sesi belum dibuat."),
-            ),
+            securityPatch = Build.VERSION.SECURITY_PATCH.orEmpty(),
+            prototypeStage = "ANDROID_FOCUS_FEASIBILITY",
+            usageAccessStatus = usageAccessStatus,
+            overlayPermissionStatus = overlayPermissionStatus,
+            notificationPermissionStatus = notificationPermissionStatus,
+            notificationsEnabled = notificationsEnabled,
+            selectedAppCount = focusSnapshot.selectedAppCount,
+            pickerOutcome = focusSnapshot.pickerOutcome,
+            foregroundProbeOutcome = focusSnapshot.foregroundProbeOutcome,
+            foregroundEventAgeBucket = focusSnapshot.foregroundEventAgeBucket,
+            manualOverlayOutcome = focusSnapshot.manualOverlayOutcome,
+            sessionStatus = runtime.sessionStatus.name,
+            overlayStatus = runtime.overlayStatus.name,
+            events = focusSnapshot.events.map {
+                DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail)
+            },
+            droppedEventCount = focusSnapshot.droppedEventCount,
+            checks = checks,
         )
 
         val output = appContext.contentResolver.openOutputStream(destination)
             ?: error("Penyimpanan dokumen tidak tersedia.")
-        output.bufferedWriter(Charsets.UTF_8).use {
-            it.write(DiagnosticReportJson.encode(report))
-        }
+        output.bufferedWriter(Charsets.UTF_8).use { it.write(DiagnosticReportJson.encode(report)) }
     }
 }
