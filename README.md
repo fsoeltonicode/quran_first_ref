@@ -84,6 +84,29 @@ The complete documentation set, decision register, prototype specifications and 
 
 The product and architecture baseline was merged into `main` through PR #1. Android feasibility source code and its CI workflow now live on `feat/android-focus-prototype`; this is prototype code, not a production release. Build 53 completed successfully in CI and the owner-reported Samsung Galaxy A52 / Android 14 checks passed for the two current test targets.
 
+## Android test execution
+
+GitHub-hosted CI is the routine gate for compilation, lint, JVM unit tests, and APK assembly. It does not need a running Android device or ADB.
+
+Compose instrumentation tests use AndroidJUnitRunner and require an actual Android runtime connected through ADB. Run them on a developer workstation with a USB-debugging device or a locally booted emulator:
+
+```powershell
+# Confirm a device/emulator is visible first
+adb devices
+
+# Run instrumentation UI tests against that local Android runtime
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+On macOS/Linux use:
+
+```bash
+adb devices
+./gradlew connectedDebugAndroidTest
+```
+
+The GitHub-hosted emulator job is retained as an optional manual diagnostic, not a required push gate. Trigger it from Actions > Android CI > Run workflow and set `run_instrumented_ui=true` only when hosted-emulator diagnosis is specifically needed. A hosted emulator result is separate from local ADB and physical-device validation.
+
 ## Delivery status
 
 - The Android feasibility source tree and CI workflow are established on `feat/android-focus-prototype`. Build 53 passed build, lint, unit tests, and Compose UI tests; the owner also reported successful WhatsApp overlay, Shopee overlay, Recent Apps swipe, and notification Stop checks on Samsung Galaxy A52 / Android 14. These results do not establish production readiness.

@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_instrumented_ui:
+        description: "Run Android instrumentation UI tests on a GitHub-hosted emulator"
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -66,7 +72,8 @@ jobs:
           retention-days: 14
 
   instrumented-ui-test:
-    name: Compose UI test on Android emulator
+    name: Optional Compose instrumentation test on GitHub emulator
+    if: github.event_name == 'workflow_dispatch' && inputs.run_instrumented_ui
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
