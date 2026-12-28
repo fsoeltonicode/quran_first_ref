@@ -71,4 +71,4 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 
 ## Current delivery status
 
-The repository is in the feasibility and product-definition stage. The Android Focus and local AI questions are assigned to separate feature branches. No production model or integrated production implementation is approved by this README. The live branch contents, Decision Register, handoff documents, and evidence reports must be checked before any current-status claim is made.
+The repository is in the feasibility and product-definition stage. The Android Focus and local AI questions are assigned to separate feature branches. No production model or integrated production implementation is approved by this README. The live branch contents and Decision Register, plus the branch-specific handoff and evidence reports for the assigned workstream, must be checked before any current-status claim is made.
