@@ -12,7 +12,8 @@ Read these files in this order before making changes:
 3. `docs/05-technical-architecture.md` — the normative architecture baseline.
 4. `docs/DECISION-REGISTER.md` — approved, open, blocked, and deferred decisions.
 5. The relevant product specification(s), prototype plan(s), and research references.
-6. `docs/AI-HANDOFF.md` — current project history and next actions.
+6. The handoff, start instructions, and test log for the assigned workstream, when those files exist on the target branch.
+7. Historical handoff material only when its history is relevant; never use a historical snapshot as the source of current implementation or test status.
 
 At the beginning of a resumed session, verify live GitHub state (branch names and heads, open PRs, merge state). Do not treat this file as a substitute for checking the repository.
 
@@ -22,9 +23,9 @@ At the beginning of a resumed session, verify live GitHub state (branch names an
 - **Product behavior:** `docs/01`–`docs/03` and the relevant feature specification define what the product must do.
 - **Software structure and dependency rules:** `docs/05-technical-architecture.md` defines how code must be organized and how components may depend on one another.
 - **Unresolved decisions:** `docs/DECISION-REGISTER.md` is the single source of truth. OPEN, BLOCKED, RECOMMENDED, or DEFERRED does not mean approved.
-- **Session continuity:** `docs/AI-HANDOFF.md` records progress, but it must be checked against current GitHub state.
+- **Session continuity:** live GitHub state, current branch contents, product specifications, and the Decision Register govern current work. Read the handoff, start instructions, and test log for the assigned workstream only when those files exist on that branch, and verify their claims against GitHub. The `docs/AI-HANDOFF.md` file on `main` is a legacy historical snapshot retained for historical context only; it is not mandatory reading and must not be treated as current project, branch, implementation, or test status.
 
-If two documents conflict, do not silently choose one. Explain the conflict, propose the smallest correction, and update the affected documents together after the product owner's direction is clear.
+If two documents conflict, do not silently choose one. Check whether either document is historical or branch-specific, apply the source-of-truth hierarchy above, explain the conflict, and propose the smallest correction. Update affected shared or workstream-specific documents together after the product owner's direction is clear.
 
 ## 3. Mandatory architecture contract
 
@@ -81,16 +82,25 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 - Never implement directly on `main`. Use the assigned feature branch. Before editing, confirm it is based on the latest intended `main`; sync only by a safe fast-forward where possible. Never force-push, reset away, or overwrite unreviewed work.
 - Keep commits small, focused, and traceable to a requirement, defect, or Decision Register item.
 
-### GitHub Actions, tests, and APK delivery
+### Validation, CI, and experiment evidence
 
-- Pushes to the Android feature branch and pull requests targeting `main` are validated by GitHub Actions. Automated build and test evidence must come from the relevant Actions run, not from an unrecorded local command.
-- The Android workflow currently lives on `feat/android-focus-prototype`. Before relying on a workflow from another branch (including `main` or `feat/ai-local-evaluation`), confirm that `.github/workflows/android-ci.yml` exists on that branch and inspect its live triggers/jobs. On the Android branch, the automatic job runs `clean lintDebug testDebugUnitTest assembleDebug` and uploads a debug APK with SHA-256 and build metadata. Confirm the relevant branch's run succeeded before describing an APK as build-ready or sharing it.
-- The current Compose instrumentation job is **optional/manual**: it runs only when the Android CI workflow is started with `run_instrumented_ui=true`. It is not currently a required push/PR check. Report it as NOT RUN, SKIPPED, FAILED, or PASSED according to the actual run; never imply that the normal push workflow executed it.
-- Do not use local ADB instrumentation as a replacement for GitHub Actions. When hosted instrumentation is unavailable or unstable, record the test as NOT RUN/BLOCKED and explain the gap. Do not convert missing evidence into PASS.
-- Physical-device/OEM checks cannot be established by a generic GitHub-hosted emulator run. The product owner may download a CI-built APK and perform an explicitly identified physical-device validation. Record only reviewed, non-identifying results and the exact artifact/commit; never upload raw diagnostic exports or user data to GitHub/CI.
-- Download the APK from the successful GitHub Actions run's Artifacts section. Confirm the artifact name, commit SHA, version/build metadata, and SHA-256 file. The current debug artifact is retained for 14 days; check the live run rather than assuming an older artifact is still available.
-- The current pipeline is **CI plus debug-artifact delivery**, not a signed production release or automatic Google Play deployment. Do not call it a complete production CD pipeline. Release signing, AAB generation, and store publication require their own approved workflow and release gates.
-- If a required job fails, do not distribute that run's APK as a validated candidate. Inspect the Actions logs, fix the source on the same feature branch, commit, and let GitHub Actions produce fresh evidence and a new artifact.
+- GitHub is the source of truth for repository code, documentation, decisions, branches, pull requests, and configured automation. Make routine repository changes on the assigned remote branch.
+- Before relying on CI, inspect the exact branch/ref for workflow files, triggers, jobs, permissions, and recent runs. A workflow that exists on one feature branch is not proof that it exists or runs on another branch.
+- Use the validation mechanism appropriate to the workstream. Android Focus validation includes Android build, unit/UI tests, emulator evidence, and separate physical-device/OEM observations. AI evaluation includes pinned model/runtime inputs, controlled offline evaluation, dataset and label governance, quality metrics, device-resource measurements, and network/privacy evidence.
+- Do not assume either workstream has a complete CI pipeline. When a required workflow, runner, model, device, dataset, reviewer, or test is unavailable, mark the corresponding evidence NOT RUN or BLOCKED and explain the gap. Do not replace missing evidence with an unsupported PASS.
+- Developer-workstation Gradle/ADB runs must not be represented as a substitute for an available GitHub Actions gate. Conversely, do not force private recordings or restricted datasets into GitHub Actions merely to make an evaluation appear automated. Use the approved controlled evaluation environment and preserve only non-sensitive, reproducible metadata in the repository.
+- Separate source-level tests, hosted-emulator results, physical-device results, offline model-evaluation results, qualified-review outcomes, license reviews, and policy approvals. State exactly which type of evidence supports each claim.
+- Do not distribute an APK as a validated candidate unless its exact source commit and successful build evidence are established. Record build metadata and checksums where relevant; do not call a debug artifact a signed production release.
+- User data and private evaluation material remain outside GitHub and CI. Do not upload audio, transcripts, phonemes, embeddings, voice-derived diagnostics, selected-app identifiers, app-usage records, credentials, or personal/device identifiers.
+
+### Branch and workstream boundaries
+
+- `feat/android-focus-prototype` exists to determine whether Android Focus mechanisms are technically and operationally feasible. Its test logs, Android CI details, APK instructions, and session handoff are branch-specific.
+- `feat/ai-local-evaluation` exists to determine whether local Quran recitation evaluation is feasible. Its model/runtime evaluation instructions, dataset governance, metrics, and reports are branch-specific.
+- `main` is the shared product and architecture baseline while both feasibility questions are evaluated. Begin integrated production implementation on `main` only after the relevant Focus and AI evidence has been reviewed and explicitly approved by the product owner.
+- Do not merge prototype source trees wholesale into `main`. Promote only approved findings, interfaces, requirements, architecture decisions, and deliberately selected implementation work through focused PRs.
+- Keep shared governance/product documents consistent across branches, but do not copy branch-specific handoffs, start prompts, CI procedures, or test logs into unrelated branches.
+- Never implement directly on `main`. Use the assigned feature branch, preserve unreviewed commits, and do not force-push or reset away work.
 
 ### Pull-request discipline
 
@@ -107,14 +117,17 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 
 ## 7. Definition of done
 
-A change is not complete merely because code was generated. Report:
+A change is not complete merely because code or documentation was generated. Report:
 
-- files and components changed;
-- architecture compliance or approved ADR exceptions;
-- build/test commands actually run and their outputs;
-- offline/network-boundary evidence when relevant;
-- remaining risks and untested conditions;
-- links to the branch/PR/commit.
+- files changed and the branch/workstream they belong to;
+- requirement/Decision Register mapping and architecture compliance or approved ADR exceptions;
+- exact tests and evaluations actually run, execution environment, commit/model/dataset versions, and results;
+- which checks were NOT RUN, BLOCKED, or out of scope;
+- offline/network-boundary and private-data handling evidence when relevant;
+- remaining risks, untested conditions, and limitations;
+- links to the branch, PR, commit, workflow run, and non-sensitive evidence.
+
+For documentation-only changes, validate relative links, branch ownership, document status claims, and cross-document consistency. A documentation change does not require an Android build unless it changes build inputs or workflow configuration.
 
 Never claim a build, test, benchmark, expert approval, licensing clearance, or platform approval succeeded without reproducible evidence.
 
@@ -122,6 +135,6 @@ Never claim a build, test, benchmark, expert approval, licensing clearance, or p
 
 The AI must be explicitly instructed to read this file at the start of the task. The user can paste:
 
-> Read AGENTS.md, README.md, docs/05-technical-architecture.md, docs/DECISION-REGISTER.md, and docs/AI-HANDOFF.md first. Follow the architecture and repository instructions before changing anything.
+> Read AGENTS.md, README.md, docs/05-technical-architecture.md, and docs/DECISION-REGISTER.md first. Verify live GitHub state for the current branch and implementation status. Then read the handoff, start instructions, plan, and test log for the assigned workstream on that branch. Do not treat the legacy docs/AI-HANDOFF.md on main as current status. Follow the architecture and repository instructions before changing anything.
 
-**Non-negotiable rule:** no AI or contributor may implement a different architecture silently. Propose an ADR and obtain approval first.
+**Non-negotiable rule:** no AI or contributor may implement a different architecture silently. Propose an ADR and obtain approval first. Keep Focus and AI feasibility evidence separate; neither experiment independently authorizes production integration.

@@ -88,3 +88,16 @@ The Focus feasibility stage is complete only when the agreed technical, privacy 
 - **STOP:** the approach cannot meet reliability, privacy, user-control or distribution constraints.
 
 No single emulator or physical-device result establishes production readiness.
+
+## Supported-app picker validation checklist
+
+This checklist preserves the Android-specific validation scope for the first finite, user-mediated picker increment. It is a test plan, not evidence that any case has passed.
+
+- **Unit tests:** cover empty-selection rejection, unsupported-package rejection, retention of only currently available catalog entries, and passing only the selected package set to the session gateway.
+- **Focus-controller test:** prove that an app not selected for the session does not request an overlay.
+- **Compose instrumentation:** verify picker visibility, search input, and refresh control. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
+- **Physical-device matrix:** on Samsung Galaxy A52 / Android 14, test WhatsApp selected alone, Shopee selected alone, and both selected. In each case verify that only selected apps trigger the overlay. Treat these as pending scenarios until a result is recorded.
+- **Permission lifecycle:** repeat at least one single-selection case after revoking and restoring a required permission.
+- **Privacy checks:** verify there is no full installed-app enumeration, no `QUERY_ALL_PACKAGES`, and no selected package IDs in diagnostic exports or uploaded CI artifacts.
+
+A passing unit or Compose CI run does not replace the physical-device selection matrix or the independent Google Play policy review. Record results in the test matrix/per-cycle record above, and keep package identifiers and raw diagnostics off GitHub.
