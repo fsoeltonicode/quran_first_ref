@@ -3,11 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only the two apps in the bounded prototype catalog are queryable. -->
-    <queries>
-        <package android:name="com.whatsapp" />
-        <package android:name="com.shopee.id" />
-    </queries>
+    <!-- No package inventory permission or query. Users select apps in Android's system picker. -->
 
     <!-- Usage stats is an AppOp-controlled special access. The user grants it
          explicitly in Settings; this declaration does not grant it silently. -->
@@ -33,7 +29,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started local focus session that observes only explicitly configured test apps so the user can maintain a visible Quran-first session." />
+                android:value="User-started local focus session that observes only apps explicitly chosen by the user in Android's system picker, to support a visible Quran-first session." />
         </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

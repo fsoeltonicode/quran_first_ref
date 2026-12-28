@@ -41,7 +41,7 @@ fun QuranFirstHome(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
-    onRefreshTargetApps: () -> Unit,
+    onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onExport: (String?) -> Unit,
 ) {
@@ -70,7 +70,7 @@ fun QuranFirstHome(
             onStopOverlayTest = onStopOverlayTest,
             onStartFocusSession = onStartFocusSession,
             onStopFocusSession = onStopFocusSession,
-            onRefreshTargetApps = onRefreshTargetApps,
+            onAddTargetApp = onAddTargetApp,
             onTargetAppSelectionChanged = onTargetAppSelectionChanged,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
         )
@@ -88,7 +88,7 @@ private fun QuranFirstContent(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
-    onRefreshTargetApps: () -> Unit,
+    onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onExport: () -> Unit,
 ) {
@@ -110,7 +110,7 @@ private fun QuranFirstContent(
 
         TargetAppPickerCard(
             state = state,
-            onRefresh = onRefreshTargetApps,
+            onAddApp = onAddTargetApp,
             onSelectionChanged = onTargetAppSelectionChanged,
         )
 
@@ -168,7 +168,7 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("3. Uji sesi fokus latar belakang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Service berjalan terpisah dari layar Quran First. Ketika WhatsApp atau Shopee terdeteksi di depan, service mencoba memasang overlay layar penuh yang menyerap sentuhan pada area aplikasi target.")
+                Text("Service berjalan terpisah dari layar Quran First. Ketika salah satu aplikasi yang Anda pilih dari layar Android terdeteksi di depan, service mencoba memasang overlay pada area aplikasi target.")
                 Spacer(Modifier.height(8.dp))
                 Text("Ini masih uji overlay otomatis: belum ada konten tilawah, verifikasi bacaan, pemberian waktu akses, atau penguncian oleh sistem Android. Navigasi Android dan tombol Hentikan sesi tetap tersedia.")
                 Spacer(Modifier.height(8.dp))
@@ -220,7 +220,7 @@ private fun QuranFirstContent(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
-                text = "Privasi: selama sesi uji aktif, Quran First memeriksa event foreground untuk dua aplikasi uji yang ditentukan di build ini. Identifier paket hanya digunakan sementara di perangkat; tidak disimpan atau dikirim ke server. Nama tampilan WhatsApp/Shopee dapat muncul pada notifikasi dan overlay. Tidak ada inventaris aplikasi atau riwayat penggunaan yang dikirim.",
+                text = "Privasi: pengguna memilih aplikasi satu per satu melalui layar Android. Quran First tidak memindai seluruh daftar aplikasi. Identitas aplikasi pilihan hanya digunakan sementara di perangkat selama sesi uji dan tidak dikirim ke server atau laporan diagnostik.",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,

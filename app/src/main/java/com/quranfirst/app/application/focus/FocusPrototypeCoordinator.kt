@@ -39,9 +39,9 @@ enum class ManualOverlayTestOutcome {
 
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
-    fun selectableTargetApps(): List<SelectableTargetApp>
+    fun resolveSelectedTargetApp(packageName: String, activityClassName: String): SelectableTargetApp?
     fun latestForegroundApp(): ForegroundAppObservation?
-    fun startFocusSession(selectedTargetPackages: Set<String>): FocusSessionStartOutcome
+    fun startFocusSession(selectedTargetApps: List<SelectableTargetApp>): FocusSessionStartOutcome
     fun stopFocusSession(): Result<Unit>
     fun showManualOverlay(onDismiss: () -> Unit): ManualOverlayTestOutcome
     fun removeManualOverlay(): Boolean
@@ -59,7 +59,7 @@ data class FocusPrototypeUiState(
     val selectedTargetPackages: Set<String> = emptySet(),
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val targetAppsLoading: Boolean = false,
-    val targetAppsMessage: String = "Daftar aplikasi belum dimuat.",
+    val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
     val focusProbeMessage: String = "Belum ada pengujian deteksi aplikasi.",
     val overlayMessage: String = "Overlay belum dijalankan.",
     val focusSessionMessage: String = "Sesi uji belum dijalankan.",
@@ -123,41 +123,98 @@ class FocusPrototypeCoordinator(
             }
     }
 
-    fun refreshSupportedTargetApps() {
+    /**
+     * Adds only the activity explicitly returned by Android's system picker.
+     * The package manager lookup is scoped to this one selected component.
+     */
+    fun addSelectedTargetApp(packageName: String, activityClassName: String) {
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        if (runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            runtimeStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            updateState {
+                it.copy(targetAppsMessage = "Hentikan sesi aktif sebelum menambah aplikasi.")
+            }
+            return
+        }
+        if (packageName.isBlank() || activityClassName.isBlank()) {
+            targetAppPickerUnavailable()
+            return
+        }
+        if (state().selectableTargetApps.any { it.packageName == packageName }) {
+            updateState {
+                it.copy(targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.")
+            }
+            return
+        }
+        if (state().targetAppsLoading) return
+
         updateState {
             it.copy(
                 targetAppsLoading = true,
-                targetAppsMessage = "Memuat aplikasi yang didukung...",
+                targetAppsMessage = "Menambahkan aplikasi yang Anda pilih...",
             )
         }
         worker.execute {
-            runCatching { gateway.selectableTargetApps() }
-                .onSuccess { apps ->
-                    val installedPackages = apps.mapTo(mutableSetOf()) { it.packageName }
-                    updateState { previous ->
-                        previous.copy(
-                            selectableTargetApps = apps.sortedBy { it.displayName.lowercase() },
-                            selectedTargetPackages = previous.selectedTargetPackages.intersect(installedPackages),
+            val resolution = runCatching {
+                gateway.resolveSelectedTargetApp(packageName, activityClassName)
+            }
+            updateState { current ->
+                val selectedApp = resolution.getOrNull()
+                when {
+                    resolution.isFailure -> current.copy(
+                        targetAppsLoading = false,
+                        targetAppsMessage = "Detail aplikasi tidak dapat dibaca. Anda dapat mencoba memilihnya lagi.",
+                    )
+                    selectedApp == null -> current.copy(
+                        targetAppsLoading = false,
+                        targetAppsMessage = "Aplikasi yang dipilih tidak dapat digunakan.",
+                    )
+                    current.selectableTargetApps.any { it.packageName == selectedApp.packageName } ->
+                        current.copy(
                             targetAppsLoading = false,
-                            targetAppsMessage = if (apps.isEmpty()) {
-                                "Tidak ada aplikasi dalam katalog dukungan yang terpasang pada perangkat ini."
-                            } else {
-                                "Hanya menampilkan aplikasi yang didukung Quran First dan terpasang di perangkat."
-                            },
+                            targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.",
                         )
-                    }
+                    else -> current.copy(
+                        selectableTargetApps = (current.selectableTargetApps + selectedApp)
+                            .sortedBy { it.displayName.lowercase() },
+                        selectedTargetPackages = current.selectedTargetPackages + selectedApp.packageName,
+                        targetAppsLoading = false,
+                        targetAppsMessage = selectedApp.displayName + " ditambahkan ke pilihan.",
+                    )
                 }
-                .onFailure { failure ->
-                    updateState {
-                        it.copy(
-                            selectableTargetApps = emptyList(),
-                            selectedTargetPackages = emptySet(),
-                            targetAppsLoading = false,
-                            targetAppsMessage = "Daftar aplikasi gagal dibaca (" +
-                                failure.javaClass.simpleName + ").",
-                        )
-                    }
-                }
+            }
+        }
+    }
+
+    fun targetAppPickerCancelled() {
+        updateState {
+            it.copy(
+                targetAppsLoading = false,
+                targetAppsMessage = if (it.selectableTargetApps.isEmpty()) {
+                    "Belum ada aplikasi dipilih. Anda dapat menambahkannya kapan saja."
+                } else {
+                    "Pemilihan dibatalkan. Daftar pilihan sebelumnya tetap tersimpan di perangkat."
+                },
+            )
+        }
+    }
+
+    fun targetAppPickerUnavailable() {
+        updateState {
+            it.copy(
+                targetAppsLoading = false,
+                targetAppsMessage = "Layar pemilihan aplikasi Android tidak tersedia di perangkat ini. Quran First tidak akan memindai seluruh daftar aplikasi.",
+            )
+        }
+    }
+
+    fun rejectOwnAppSelection() {
+        updateState {
+            it.copy(
+                targetAppsLoading = false,
+                targetAppsMessage = "Quran First tidak dapat dipilih sebagai aplikasi target.",
+            )
         }
     }
 
@@ -173,15 +230,22 @@ class FocusPrototypeCoordinator(
         }
         if (state().selectableTargetApps.none { it.packageName == packageName }) {
             updateState {
-                it.copy(targetAppsMessage = "Aplikasi tersebut tidak tersedia dalam katalog dukungan.")
+                it.copy(targetAppsMessage = "Aplikasi tersebut tidak ada dalam daftar pilihan.")
             }
             return
         }
         updateState { current ->
-            val nextSelection = current.selectedTargetPackages.toMutableSet().apply {
-                if (selected) add(packageName) else remove(packageName)
-            }.toSet()
-            current.copy(selectedTargetPackages = nextSelection)
+            if (selected) {
+                current
+            } else {
+                current.copy(
+                    selectableTargetApps = current.selectableTargetApps.filterNot {
+                        it.packageName == packageName
+                    },
+                    selectedTargetPackages = current.selectedTargetPackages - packageName,
+                    targetAppsMessage = "Aplikasi dihapus dari pilihan.",
+                )
+            }
         }
     }
 
@@ -252,7 +316,7 @@ class FocusPrototypeCoordinator(
             current.selectedTargetPackages.isEmpty() ->
                 FocusSessionStartOutcome.TargetAppSelectionRequired
             else -> runCatching {
-                gateway.startFocusSession(current.selectedTargetPackages)
+                gateway.startFocusSession(current.selectableTargetApps)
             }.getOrElse {
                 FocusSessionStartOutcome.Failed(it.javaClass.simpleName)
             }
@@ -267,7 +331,7 @@ class FocusPrototypeCoordinator(
             FocusSessionStartOutcome.TargetAppSelectionRequired ->
                 "Pilih minimal satu aplikasi yang ingin dibatasi sebelum memulai sesi."
             FocusSessionStartOutcome.SelectedTargetAppsUnavailable ->
-                "Salah satu aplikasi pilihan tidak lagi tersedia. Muat ulang daftar aplikasi."
+                "Salah satu aplikasi pilihan tidak lagi tersedia. Hapus pilihan itu, lalu pilih kembali dari Android."
             FocusSessionStartOutcome.SessionAlreadyActive ->
                 "Sesi sudah aktif atau sedang dimulai. Hentikan sesi tersebut sebelum mengubah pilihan."
             FocusSessionStartOutcome.UsageAccessRequired ->

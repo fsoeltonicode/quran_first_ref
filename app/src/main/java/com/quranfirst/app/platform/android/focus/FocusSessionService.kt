@@ -22,6 +22,7 @@ import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 import com.quranfirst.app.application.focus.FocusSessionStateStore
+import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.domain.focus.FocusPhase
 import com.quranfirst.app.platform.android.QuranFirstApplication
 
@@ -29,7 +30,8 @@ import com.quranfirst.app.platform.android.QuranFirstApplication
  * Device-feasibility runtime only.
  *
  * A user explicitly starts this service while the Activity is visible. It
- * observes only the two developer test packages and executes overlay commands
+ * observes only packages explicitly selected by the user in Android's system
+ * picker and executes overlay commands
  * returned by the application-layer focus controller. This is an overlay
  * feasibility probe only; it does not grant temporary app access or verify
  * Quran reading.
@@ -46,6 +48,7 @@ class FocusSessionService : Service() {
     private lateinit var overlayHost: BlockingOverlayHost
     private lateinit var stateStore: FocusSessionStateStore
     private var targetPackages: Set<String> = emptySet()
+    private var targetDisplayNames: Map<String, String> = emptyMap()
     private val seenEventKeys = LinkedHashSet<String>()
     private var sessionStartMillis: Long = 0L
 
@@ -74,14 +77,28 @@ class FocusSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSession()
-            ACTION_START -> startSession(intent?.getStringArrayListExtra(EXTRA_TARGET_PACKAGES)?.toSet().orEmpty())
+            ACTION_START -> {
+                val packages = intent?.getStringArrayListExtra(EXTRA_TARGET_PACKAGES).orEmpty()
+                val labels = intent?.getStringArrayListExtra(EXTRA_TARGET_LABELS).orEmpty()
+                val selectedApps = packages.mapIndexed { index, packageName ->
+                    SelectableTargetApp(
+                        packageName = packageName,
+                        displayName = labels.getOrNull(index).orEmpty(),
+                    )
+                }
+                startSession(selectedApps)
+            }
             else -> stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    private fun startSession(selectedPackages: Set<String>) {
-        if (!SupportedTargetAppCatalog.isSupportedSelection(selectedPackages)) {
+    private fun startSession(selectedApps: List<SelectableTargetApp>) {
+        val selectedPackages = selectedApps.mapTo(linkedSetOf()) { it.packageName }
+        if (selectedApps.isEmpty() ||
+            selectedPackages.size != selectedApps.size ||
+            selectedApps.any { it.packageName.isBlank() || it.packageName == packageName }
+        ) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             stopSelf()
             return
@@ -135,7 +152,10 @@ class FocusSessionService : Service() {
             return
         }
 
-        targetPackages = selectedPackages.toSet()
+        targetPackages = selectedPackages
+        targetDisplayNames = selectedApps.associate { app ->
+            app.packageName to app.displayName.ifBlank { app.packageName }
+        }
         controller.start(targetPackages)
         sessionStartMillis = System.currentTimeMillis()
         seenEventKeys.clear()
@@ -183,7 +203,8 @@ class FocusSessionService : Service() {
                 val transition = controller.observeForegroundPackage(observedPackage)
                 when (val command = transition.overlayCommand) {
                     is FocusOverlayCommand.Show -> {
-                        updateNotification(TargetAppPresentation.pendingMessage(command.targetPackage))
+                        val displayName = targetDisplayNames[command.targetPackage] ?: "Aplikasi pilihan"
+                        updateNotification(TargetAppPresentation.pendingMessage(displayName))
                         mainHandler.post { applyOverlayShow(command.targetPackage) }
                     }
                     FocusOverlayCommand.Hide -> {
@@ -215,11 +236,12 @@ class FocusSessionService : Service() {
 
     private fun applyOverlayShow(targetPackage: String) {
         if (!sessionRunning || controller.current().phase != FocusPhase.GATE_REQUIRED) return
-        when (overlayHost.show(targetPackage)) {
+        val displayName = targetDisplayNames[targetPackage] ?: "Aplikasi pilihan"
+        when (overlayHost.show(displayName)) {
             OverlayOperationResult.ATTACHED,
             OverlayOperationResult.ALREADY_ATTACHED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.ATTACHED)
-                updateNotification(TargetAppPresentation.notificationMessage(targetPackage))
+                updateNotification(TargetAppPresentation.notificationMessage(displayName))
             }
             OverlayOperationResult.PERMISSION_MISSING -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
@@ -295,6 +317,7 @@ class FocusSessionService : Service() {
         stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
         controller.stop()
         targetPackages = emptySet()
+        targetDisplayNames = emptyMap()
         seenEventKeys.clear()
         sessionRunning = false
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
@@ -314,6 +337,8 @@ class FocusSessionService : Service() {
         }
         monitorThread.quitSafely()
         controller.stop()
+        targetPackages = emptySet()
+        targetDisplayNames = emptyMap()
         super.onDestroy()
     }
 
@@ -404,14 +429,30 @@ class FocusSessionService : Service() {
         private const val EVENT_LOOKBACK_MILLIS = 5_000L
         private const val MAX_SEEN_EVENTS = 128
         private const val EXTRA_TARGET_PACKAGES = "com.quranfirst.app.focus.extra.TARGET_PACKAGES"
+        private const val EXTRA_TARGET_LABELS = "com.quranfirst.app.focus.extra.TARGET_LABELS"
 
-        fun start(context: Context, selectedTargetPackages: Set<String>) {
-            require(SupportedTargetAppCatalog.isSupportedSelection(selectedTargetPackages)) {
-                "The focus session requires one or more supported target apps."
+        fun start(context: Context, selectedTargetApps: List<SelectableTargetApp>) {
+            require(selectedTargetApps.isNotEmpty()) {
+                "The focus session requires one or more user-selected apps."
             }
+            require(
+                selectedTargetApps.all {
+                    it.packageName.isNotBlank() && it.packageName != context.packageName
+                } && selectedTargetApps.map { it.packageName }.distinct().size == selectedTargetApps.size,
+            ) {
+                "The focus session can only receive distinct app choices returned by the system picker."
+            }
+            val orderedApps = selectedTargetApps.sortedBy { it.packageName }
             val intent = Intent(context, FocusSessionService::class.java).apply {
                 action = ACTION_START
-                putStringArrayListExtra(EXTRA_TARGET_PACKAGES, ArrayList(selectedTargetPackages.sorted()))
+                putStringArrayListExtra(
+                    EXTRA_TARGET_PACKAGES,
+                    ArrayList(orderedApps.map { it.packageName }),
+                )
+                putStringArrayListExtra(
+                    EXTRA_TARGET_LABELS,
+                    ArrayList(orderedApps.map { it.displayName }),
+                )
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

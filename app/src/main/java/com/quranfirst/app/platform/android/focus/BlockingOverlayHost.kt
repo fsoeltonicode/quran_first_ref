@@ -35,14 +35,14 @@ internal class BlockingOverlayHost(context: Context) {
 
     private var rootView: TouchConsumingFrameLayout? = null
 
-    fun show(targetPackage: String): OverlayOperationResult {
+    fun show(displayName: String): OverlayOperationResult {
         if (!Settings.canDrawOverlays(appContext)) {
             return OverlayOperationResult.PERMISSION_MISSING
         }
 
         val existing = rootView
         if (existing != null) {
-            updateContent(existing, targetPackage)
+            updateContent(existing, displayName)
             return OverlayOperationResult.ALREADY_ATTACHED
         }
 
@@ -50,7 +50,7 @@ internal class BlockingOverlayHost(context: Context) {
             setBackgroundColor(Color.rgb(12, 39, 31))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
-        updateContent(view, targetPackage)
+        updateContent(view, displayName)
 
         val params = WindowManager.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -85,11 +85,11 @@ internal class BlockingOverlayHost(context: Context) {
         }
     }
 
-    private fun updateContent(root: FrameLayout, targetPackage: String) {
+    private fun updateContent(root: FrameLayout, displayName: String) {
         root.removeAllViews()
         val density = appContext.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        val appName = TargetAppPresentation.displayName(targetPackage) ?: "Aplikasi target"
+        val appName = displayName.ifBlank { "Aplikasi pilihan" }
 
         val panel = LinearLayout(appContext).apply {
             orientation = LinearLayout.VERTICAL

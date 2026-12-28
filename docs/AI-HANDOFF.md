@@ -316,3 +316,19 @@ Next validation:
 9. Export the diagnostic JSON and verify that no selected package identifiers or usage history are included.
 10. Validate the new picker on device with WhatsApp only, Shopee only, and both selected; an unselected app must not trigger an overlay.
 11. Continue with permission-loss, process-death, force-stop, reboot, latency, battery, OEM, and Play-policy evidence. Do not add persistence, boot receiver, or timer until their decisions and invariants are approved.
+
+
+## 10. User-mediated all-launcher-app picker — 28 December 2026
+
+The product owner approved ADR-0007 / DEC-026 for a **device-feasibility prototype only**. The product requirement is that users can choose any app normally opened from the device's app drawer/home screen, not only WhatsApp and Shopee.
+
+Implementation:
+- Launch Android `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent.
+- Read the selected explicit component from the Activity result. Do not start the selected activity.
+- Exclude Quran First itself; deduplicate multiple launcher activities from the same package.
+- Resolve a display label for only the selected component. If Android package visibility prevents that lookup, show the returned package identifier as a fallback.
+- Keep the selection and selected labels in process memory only. Send only the selected package/label list to the private focus service.
+- The manifest must not declare `QUERY_ALL_PACKAGES` or broad `<queries>`. Do not call `queryIntentActivities()`, `getInstalledApplications()` or `getInstalledPackages()` from Quran First to collect a device-wide list.
+- If the system picker is unavailable, show an explanation. Do not use a broad-query fallback.
+
+The previous WhatsApp/Shopee tests remain historical overlay evidence only; they are no longer the app-picker source of truth. Physical validation is still required on the Samsung Galaxy A52 / Android 14 and other OEMs. Test launcher aliases, label fallback, cancellation, repeated selection, uninstall/reinstall, selected vs unselected app overlay, and lifecycle behavior. Google Play policy approval is not established; DEC-003 and the distribution gate remain open. No PR merge to `main` is authorized.

@@ -1,20 +1,17 @@
 package com.quranfirst.app.platform.android.focus
 
 /**
- * Converts catalog package identifiers into short user-facing labels.
- * Unknown identifiers are deliberately not interpolated into notifications.
+ * Formats labels supplied by the user-mediated Android app picker.
+ * Package identifiers are not used as notification fallback values.
  */
 internal object TargetAppPresentation {
-    fun displayName(packageName: String): String? =
-        SupportedTargetAppCatalog.displayName(packageName)
-
-    fun pendingMessage(packageName: String): String {
-        val appName = displayName(packageName) ?: "Aplikasi target"
+    fun pendingMessage(displayName: String): String {
+        val appName = displayName.ifBlank { "Aplikasi pilihan" }
         return "$appName terdeteksi. Menyiapkan gerbang fokus uji."
     }
 
-    fun notificationMessage(packageName: String): String {
-        val appName = displayName(packageName) ?: "Aplikasi target"
+    fun notificationMessage(displayName: String): String {
+        val appName = displayName.ifBlank { "Aplikasi pilihan" }
         return "$appName terdeteksi. Gerbang fokus uji dipasang; alur membaca dan akses otomatis belum aktif."
     }
 }

@@ -9,16 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,19 +21,18 @@ import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 
 /**
- * Renders only the finite, supported app catalog supplied by the application
- * layer. It never queries PackageManager or inspects installed packages.
+ * Renders only applications the user explicitly selected in Android's system
+ * picker. The UI never queries or enumerates installed packages.
  */
 @Composable
 internal fun TargetAppPickerCard(
     state: FocusPrototypeUiState,
-    onRefresh: () -> Unit,
+    onAddApp: () -> Unit,
     onSelectionChanged: (String, Boolean) -> Unit,
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    val visibleApps = state.selectableTargetApps.filter {
-        it.displayName.contains(searchQuery, ignoreCase = true)
-    }
+    val sessionActive =
+        state.focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            state.focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STARTING
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -50,24 +44,16 @@ internal fun TargetAppPickerCard(
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                "Pilih aplikasi yang ingin dibatasi selama sesi fokus. Katalog ini hanya menampilkan aplikasi yang sudah didukung Quran First; bukan seluruh inventaris aplikasi perangkat.",
+                "Tekan Tambah aplikasi untuk membuka pilihan dari Android. Pilih aplikasi satu per satu; hanya aplikasi yang Anda pilih yang ditampilkan di sini.",
                 style = MaterialTheme.typography.bodySmall,
             )
 
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Cari aplikasi") },
-            )
-
             Button(
-                onClick = onRefresh,
-                enabled = !state.targetAppsLoading,
+                onClick = onAddApp,
+                enabled = !state.targetAppsLoading && !sessionActive,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (state.targetAppsLoading) "Memuat..." else "Muat ulang aplikasi")
+                Text(if (state.targetAppsLoading) "Menambahkan..." else "Tambah aplikasi")
             }
 
             if (state.targetAppsLoading) {
@@ -80,11 +66,14 @@ internal fun TargetAppPickerCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            if (!state.targetAppsLoading && state.selectableTargetApps.isNotEmpty() && visibleApps.isEmpty()) {
-                Text("Tidak ada hasil untuk pencarian ini.")
+            if (!state.targetAppsLoading && state.selectableTargetApps.isEmpty()) {
+                Text(
+                    "Belum ada aplikasi dipilih.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
 
-            visibleApps.forEach { app ->
+            state.selectableTargetApps.forEach { app ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -96,19 +85,17 @@ internal fun TargetAppPickerCard(
                     ) {
                         Text(app.displayName, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Aplikasi yang didukung",
+                            "Dipilih untuk sesi ini",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Checkbox(
-                        enabled = state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
-                            state.focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING,
-                        checked = app.packageName in state.selectedTargetPackages,
-                        onCheckedChange = { checked ->
-                            onSelectionChanged(app.packageName, checked)
-                        },
-                    )
+                    TextButton(
+                        enabled = !sessionActive,
+                        onClick = { onSelectionChanged(app.packageName, false) },
+                    ) {
+                        Text("Hapus")
+                    }
                 }
             }
 
@@ -118,11 +105,7 @@ internal fun TargetAppPickerCard(
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                if (state.selectedTargetPackages.isEmpty()) {
-                    "Pilih minimal satu aplikasi sebelum memulai sesi."
-                } else {
-                    "Pilihan berlaku untuk sesi ini dan belum disimpan setelah proses aplikasi dihentikan."
-                },
+                "Pilihan hanya tersimpan sementara di perangkat dan perlu dipilih kembali setelah Quran First ditutup.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -35,23 +35,26 @@ internal class AndroidFocusPrototypeGateway(
             overlayPermissionGranted = Settings.canDrawOverlays(appContext),
         )
 
-    override fun selectableTargetApps(): List<SelectableTargetApp> =
-        SupportedTargetAppCatalog.installedApps(appContext)
+    override fun resolveSelectedTargetApp(
+        packageName: String,
+        activityClassName: String,
+    ): SelectableTargetApp? = SelectedTargetAppResolver.resolve(
+        context = appContext,
+        packageName = packageName,
+        activityClassName = activityClassName,
+    )
 
     override fun latestForegroundApp(): ForegroundAppObservation? =
         FocusAccess.latestForegroundApp(appContext)
 
     override fun startFocusSession(
-        selectedTargetPackages: Set<String>,
+        selectedTargetApps: List<SelectableTargetApp>,
     ): FocusSessionStartOutcome {
-        if (!SupportedTargetAppCatalog.isSupportedSelection(selectedTargetPackages)) {
+        if (selectedTargetApps.isEmpty() ||
+            selectedTargetApps.any { it.packageName.isBlank() || it.packageName == appContext.packageName } ||
+            selectedTargetApps.map { it.packageName }.distinct().size != selectedTargetApps.size
+        ) {
             return FocusSessionStartOutcome.TargetAppSelectionRequired
-        }
-
-        val currentlyInstalledPackages = SupportedTargetAppCatalog.installedApps(appContext)
-            .mapTo(mutableSetOf()) { it.packageName }
-        if (!currentlyInstalledPackages.containsAll(selectedTargetPackages)) {
-            return FocusSessionStartOutcome.SelectedTargetAppsUnavailable
         }
 
         if (!FocusAccess.hasUsageAccess(appContext)) {
@@ -73,7 +76,7 @@ internal class AndroidFocusPrototypeGateway(
         }
 
         return runCatching {
-            FocusSessionService.start(appContext, selectedTargetPackages)
+            FocusSessionService.start(appContext, selectedTargetApps)
             FocusSessionStartOutcome.Started
         }.getOrElse { failure ->
             FocusSessionStartOutcome.Failed(failure.javaClass.simpleName)

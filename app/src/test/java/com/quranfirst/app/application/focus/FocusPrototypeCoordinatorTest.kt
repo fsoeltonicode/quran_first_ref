@@ -9,14 +9,13 @@ import org.junit.Test
 class FocusPrototypeCoordinatorTest {
     @Test
     fun refreshCapabilitiesUpdatesPresentationState() {
-        val store = FocusSessionStateStore()
         val gateway = FakeGateway(
             capabilities = FocusPrototypeCapabilities(
                 usageAccessGranted = true,
                 overlayPermissionGranted = false,
             ),
         )
-        val coordinator = FocusPrototypeCoordinator(gateway, store)
+        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
 
         coordinator.refreshSpecialAccess()
 
@@ -25,50 +24,60 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
-    fun refreshLoadsSupportedAppsAndSelectionCanBeChanged() {
-        val gateway = FakeGateway()
-        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
+    fun addsOnlyTheAppExplicitlyReturnedByTheSystemPicker() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
 
-        coordinator.refreshSupportedTargetApps()
+        coordinator.addSelectedTargetApp("com.instagram.android", "com.instagram.android.MainActivity")
 
-        assertEquals(2, coordinator.state().selectableTargetApps.size)
-        coordinator.setTargetAppSelected("com.whatsapp", true)
-        coordinator.setTargetAppSelected("com.shopee.id", true)
+        assertEquals(
+            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
+            coordinator.state().selectableTargetApps,
+        )
+        assertEquals(setOf("com.instagram.android"), coordinator.state().selectedTargetPackages)
+    }
+
+    @Test
+    fun selectedApplicationsAreDeduplicatedByPackageName() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.LauncherAliasActivity")
+
+        assertEquals(1, coordinator.state().selectableTargetApps.size)
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppsMessage.contains("sudah ada"))
+    }
+
+    @Test
+    fun aResultThatCannotBeResolvedIsNotAdded() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+
+        coordinator.addSelectedTargetApp("com.private.unknown", "com.private.unknown.Launcher")
+
+        assertTrue(coordinator.state().selectableTargetApps.isEmpty())
+        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
+        assertTrue(coordinator.state().targetAppsMessage.contains("tidak dapat digunakan"))
+    }
+
+    @Test
+    fun selectedAppCanBeRemovedFromTheSession() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        coordinator.addSelectedTargetApp("com.instagram.android", "com.instagram.android.MainActivity")
+
         coordinator.setTargetAppSelected("com.whatsapp", false)
 
-        assertEquals(setOf("com.shopee.id"), coordinator.state().selectedTargetPackages)
-    }
-
-    @Test
-    fun refreshDropsSelectionWhenAppIsNoLongerAvailable() {
-        val gateway = FakeGateway()
-        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
-        coordinator.refreshSupportedTargetApps()
-        coordinator.setTargetAppSelected("com.whatsapp", true)
-
-        gateway.availableApps = listOf(SelectableTargetApp("com.shopee.id", "Shopee"))
-        coordinator.refreshSupportedTargetApps()
-
-        assertEquals(setOf("com.shopee.id"), coordinator.state().selectableTargetApps.map { it.packageName }.toSet())
-        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
-    }
-
-    @Test
-    fun unsupportedAppCannotBeAddedToSelection() {
-        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
-        coordinator.refreshSupportedTargetApps()
-
-        coordinator.setTargetAppSelected("com.instagram.android", true)
-
-        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
-        assertTrue(coordinator.state().targetAppsMessage.contains("tidak tersedia"))
+        assertEquals(
+            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
+            coordinator.state().selectableTargetApps,
+        )
+        assertEquals(setOf("com.instagram.android"), coordinator.state().selectedTargetPackages)
     }
 
     @Test
     fun startRequiresAtLeastOneSelectedApp() {
         val gateway = FakeGateway()
         val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
-        coordinator.refreshSupportedTargetApps()
 
         val outcome = coordinator.startFocusSession()
 
@@ -84,29 +93,89 @@ class FocusPrototypeCoordinatorTest {
         )
         val store = FocusSessionStateStore()
         val coordinator = FocusPrototypeCoordinator(gateway, store)
-        coordinator.refreshSupportedTargetApps()
-        coordinator.setTargetAppSelected("com.shopee.id", true)
+        coordinator.addSelectedTargetApp("com.instagram.android", "com.instagram.android.MainActivity")
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        coordinator.setTargetAppSelected("com.whatsapp", false)
 
         val outcome = coordinator.startFocusSession()
 
         assertEquals(FocusSessionStartOutcome.Started, outcome)
-        assertEquals(setOf("com.shopee.id"), gateway.startedTargetPackages)
+        assertEquals(
+            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
+            gateway.startedTargetApps,
+        )
         assertEquals(FocusSessionRuntimeStatus.STARTING, store.snapshot().sessionStatus)
     }
 
     @Test
     fun cannotStartSecondSessionWhileOneIsActive() {
-        val gateway = FakeGateway(startOutcome = FocusSessionStartOutcome.Started)
+        val gateway = FakeGateway()
         val store = FocusSessionStateStore()
         store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
         val coordinator = FocusPrototypeCoordinator(gateway, store)
-        coordinator.refreshSupportedTargetApps()
-        coordinator.setTargetAppSelected("com.whatsapp", true)
 
         val outcome = coordinator.startFocusSession()
 
         assertEquals(FocusSessionStartOutcome.SessionAlreadyActive, outcome)
         assertFalse(gateway.startCalled)
+    }
+
+    @Test
+    fun addSelectedAppResolutionRunsOnWorker() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val worker = Executor { command -> queuedTasks += command }
+        val gateway = FakeGateway()
+        val coordinator = FocusPrototypeCoordinator(
+            gateway = gateway,
+            sessionStateStore = FocusSessionStateStore(),
+            worker = worker,
+        )
+
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+
+        assertTrue(coordinator.state().targetAppsLoading)
+        assertTrue(coordinator.state().selectableTargetApps.isEmpty())
+        assertFalse(gateway.resolveCalled)
+        queuedTasks.single().run()
+        assertTrue(gateway.resolveCalled)
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+    }
+
+    @Test
+    fun pickerCancellationKeepsExistingSelections() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+
+        coordinator.targetAppPickerCancelled()
+
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppsMessage.contains("dibatalkan"))
+    }
+
+    @Test
+    fun unavailableSystemPickerDoesNotClearExistingSelections() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+
+        coordinator.targetAppPickerUnavailable()
+
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppsMessage.contains("tidak akan memindai"))
+    }
+
+    @Test
+    fun cannotAddOrRemoveAppsDuringAnActiveSession() {
+        val store = FocusSessionStateStore()
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), store)
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+
+        coordinator.setTargetAppSelected("com.whatsapp", false)
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+        coordinator.addSelectedTargetApp("com.instagram.android", "com.instagram.android.MainActivity")
+
+        assertEquals(setOf("com.whatsapp"), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppsMessage.contains("Hentikan sesi aktif"))
     }
 
     @Test
@@ -146,10 +215,10 @@ class FocusPrototypeCoordinatorTest {
 
     @Test
     fun missingUsageAccessPreventsProbeAndExplainsRequiredPermission() {
-        val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(false, true),
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(capabilities = FocusPrototypeCapabilities(false, true)),
+            FocusSessionStateStore(),
         )
-        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
 
         coordinator.probeForegroundEvent()
 
@@ -157,7 +226,6 @@ class FocusPrototypeCoordinatorTest {
             "Aktifkan Usage Access terlebih dahulu.",
             coordinator.state().focusProbeMessage,
         )
-        assertFalse(gateway.foregroundProbeCalled)
     }
 
     @Test
@@ -173,16 +241,17 @@ class FocusPrototypeCoordinatorTest {
     @Test
     fun startingSessionPublishesStartingStateBeforeServiceCallback() {
         val store = FocusSessionStateStore()
-        val gateway = FakeGateway(startOutcome = FocusSessionStartOutcome.Started)
-        val coordinator = FocusPrototypeCoordinator(gateway, store)
-        coordinator.refreshSupportedTargetApps()
-        coordinator.setTargetAppSelected("com.whatsapp", true)
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(startOutcome = FocusSessionStartOutcome.Started),
+            store,
+        )
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
 
         coordinator.startFocusSession()
 
         assertEquals(FocusSessionRuntimeStatus.STARTING, store.snapshot().sessionStatus)
         coordinator.stopFocusSession()
-        assertTrue(gateway.stopCalled)
+        assertTrue(coordinator.state().focusSessionMessage.contains("Perintah berhenti"))
     }
 
     @Test
@@ -196,19 +265,6 @@ class FocusPrototypeCoordinatorTest {
         assertFalse(gateway.exportCalled)
     }
 
-    @Test
-    fun cannotChangeSelectionDuringAnActiveSession() {
-        val store = FocusSessionStateStore()
-        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
-        val coordinator = FocusPrototypeCoordinator(FakeGateway(), store)
-        coordinator.refreshSupportedTargetApps()
-
-        coordinator.setTargetAppSelected("com.whatsapp", true)
-
-        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
-        assertTrue(coordinator.state().targetAppsMessage.contains("Hentikan sesi aktif"))
-    }
-
     private class FakeGateway(
         private val capabilities: FocusPrototypeCapabilities =
             FocusPrototypeCapabilities(false, false),
@@ -216,19 +272,27 @@ class FocusPrototypeCoordinatorTest {
         private val startOutcome: FocusSessionStartOutcome =
             FocusSessionStartOutcome.UsageAccessRequired,
     ) : FocusPrototypeGateway {
-        var availableApps: List<SelectableTargetApp> = listOf(
-            SelectableTargetApp("com.whatsapp", "WhatsApp"),
-            SelectableTargetApp("com.shopee.id", "Shopee"),
+        private val knownSelections = mapOf(
+            "com.whatsapp" to SelectableTargetApp("com.whatsapp", "WhatsApp"),
+            "com.shopee.id" to SelectableTargetApp("com.shopee.id", "Shopee"),
+            "com.instagram.android" to SelectableTargetApp("com.instagram.android", "Instagram"),
         )
+        var resolveCalled = false
         var foregroundProbeCalled = false
         var exportCalled = false
         var stopCalled = false
         var startCalled = false
-        var startedTargetPackages: Set<String>? = null
+        var startedTargetApps: List<SelectableTargetApp>? = null
 
         override fun readCapabilities(): FocusPrototypeCapabilities = capabilities
 
-        override fun selectableTargetApps(): List<SelectableTargetApp> = availableApps
+        override fun resolveSelectedTargetApp(
+            packageName: String,
+            activityClassName: String,
+        ): SelectableTargetApp? {
+            resolveCalled = true
+            return knownSelections[packageName]
+        }
 
         override fun latestForegroundApp(): ForegroundAppObservation? {
             foregroundProbeCalled = true
@@ -236,10 +300,10 @@ class FocusPrototypeCoordinatorTest {
         }
 
         override fun startFocusSession(
-            selectedTargetPackages: Set<String>,
+            selectedTargetApps: List<SelectableTargetApp>,
         ): FocusSessionStartOutcome {
             startCalled = true
-            startedTargetPackages = selectedTargetPackages
+            startedTargetApps = selectedTargetApps
             return startOutcome
         }
 

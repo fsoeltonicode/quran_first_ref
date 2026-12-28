@@ -66,7 +66,7 @@ Exact metrics and report presentation remain open decisions.
 - [ADR-0004 — sherpa-onnx / ONNX Runtime evaluation path](docs/adr/0004-on-device-ai-runtime-sherpa-onnx.md)
 - [ADR-0005 — Android focus runtime and session lifecycle](docs/adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
 - [ADR-0006 — Finite supported-app picker](docs/adr/0006-limited-supported-target-app-picker.md) — APPROVED FOR LIMITED ANDROID DEVICE PROTOTYPE ONLY
-- [ADR-0007 — User-mediated system app picker](docs/adr/0007-user-mediated-system-app-picker.md) — PROPOSED; not approved for implementation
+- [ADR-0007 — User-mediated system app picker](docs/adr/0007-user-mediated-system-app-picker.md) — ACCEPTED FOR ANDROID DEVICE-FEASIBILITY PROTOTYPE ONLY
 
 ADR-0001 is **APPROVED FOR PROTOTYPE** by the product owner (27 Dec 2026); production acceptance still requires its validation gates. ADR-0002, ADR-0003 and ADR-0004 remain **PROPOSED** and are not approved for implementation.
 
@@ -86,7 +86,7 @@ The product and architecture baseline was merged into `main` through PR #1. Andr
 ## Delivery status
 
 - The Android feasibility source tree and CI workflow are established on `feat/android-focus-prototype`. Build 53 passed build, lint, unit tests, and Compose UI tests; the owner also reported successful WhatsApp overlay, Shopee overlay, Recent Apps swipe, and notification Stop checks on Samsung Galaxy A52 / Android 14. These results do not establish production readiness.
-- The current Android APK still uses the finite WhatsApp/Shopee prototype catalog. The product requirement is now broader: users should be able to select any app with a normal launcher entry. A system-mediated Android picker is under evaluation in ADR-0007; it is not implemented or approved yet, and Google Play acceptance is not established.
+- The Android app-picker prototype now uses Android's system-mediated one-app-at-a-time launcher picker. Quran First receives only the selected component/package and does not enumerate installed apps. This is a device experiment only; OEM coverage, selected-app metadata and Google Play approval remain unproven.
 - The product remains local-first: no cloud audio inference, no audio/transcript/phoneme/embedding upload, no hidden recording, no app-usage timeline, and no remote analytics/crash/advertising SDK in the baseline.
 - A qualified Quran activity does not itself prove temporary app access. The timer starts only after the applicable access-release condition has been established; failed or unknown release state means no active countdown.
 - Blocking Overlay remains a best-effort screen-level barrier, not OS package suspension or an unbypassable lock. Android user controls remain available.
