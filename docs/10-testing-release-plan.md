@@ -494,7 +494,7 @@ Test whether an ordinary Android app can provide the approved best-effort Focus 
 - Privacy boundaries: no app-usage timeline, unnecessary installed-app inventory, package identifiers in diagnostic exports, or remote transmission.
 - Android and distribution-policy feasibility for every sensitive permission/service declaration.
 
-Record the exact app commit/build and distinguish unit tests, hosted-emulator tests, and physical-device observations. The branch-specific Focus Test Log owns the detailed test matrix and execution-specific evidence. The experiment concludes with PROCEED, REVISE, or STOP and an explicit statement of tested scope and remaining gaps.
+Record the exact app commit/build and distinguish unit tests, hosted-emulator tests, and physical-device observations. The Android feature branch owns its detailed test matrix, execution procedure, and device evidence log. The experiment concludes with PROCEED, REVISE, or STOP and an explicit statement of tested scope and remaining gaps.
 
 #### Track B — On-device Quran AI feasibility
 
@@ -511,7 +511,7 @@ Test whether a pinned model/runtime can evaluate the defined Quran passage/conte
 - Network-disabled inference and inspection that audio, transcripts, phonemes, embeddings, verification results, and voice-derived diagnostics never leave the device.
 - The boundary that prototype outputs are evaluation evidence only; they cannot grant app access or update production verified progress.
 
-Do not equate WER/CER with recitation correctness or claim tajwid/pronunciation assessment without separate class-specific validation and qualified approval. The branch-specific AI Evaluation Log owns the model manifest, run records, metrics, and decision recommendation. The experiment concludes with PASS_FOR_LIMITED_SHADOW_EVALUATION, REVISE_AND_RETEST, or NO_GO_FOR_AUTOMATIC_QUALIFICATION as defined by its plan.
+Do not equate WER/CER with recitation correctness or claim tajwid/pronunciation assessment without separate class-specific validation and qualified approval. The AI evaluation branch owns its model manifest, run records, metrics, and evaluation log. The experiment concludes with PASS_FOR_LIMITED_SHADOW_EVALUATION, REVISE_AND_RETEST, or NO_GO_FOR_AUTOMATIC_QUALIFICATION as defined by its plan.
 
 #### Promotion from experiments to product engineering
 
