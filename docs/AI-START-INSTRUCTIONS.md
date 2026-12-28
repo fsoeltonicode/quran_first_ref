@@ -17,12 +17,13 @@ Saya ingin Anda melanjutkan pekerjaan berdasarkan kondisi repository yang benar-
 
 Sebelum merencanakan atau mengubah apa pun:
 
-1. Pastikan Anda dapat mengakses repository GitHub di atas melalui konektor GitHub atau working copy yang tersedia.
-2. Periksa branch aktif/lokal dan branch remote. Gunakan `feat/android-focus-prototype` untuk pekerjaan Android pada sesi ini.
-3. Pastikan branch tersebut benar-benar ada. Periksa SHA/commit terakhir `main` dan `feat/android-focus-prototype`, serta status PR yang relevan.
-4. Jika menggunakan working copy lokal, periksa `git status` dan perubahan yang belum di-commit. Jangan menimpa, membuang, melakukan reset, atau melakukan checkout yang berisiko terhadap perubahan lokal.
-5. Jika branch target tidak ada, akses GitHub gagal, atau kondisi branch/working copy tidak aman, **berhenti dan laporkan kendalanya**. Jangan membuat branch pengganti atau mengarang hasil pemeriksaan.
-6. Jangan bekerja pada `main`. Jangan mencampur pekerjaan Android dengan evaluasi AI lokal.
+1. Akses repository melalui GitHub connector dan periksa kondisi remote secara langsung. GitHub adalah source of truth untuk pekerjaan rutin.
+2. Gunakan `feat/android-focus-prototype` untuk pekerjaan Android pada sesi ini; gunakan `feat/ai-local-evaluation` hanya untuk pekerjaan evaluasi AI yang terpisah.
+3. Periksa SHA/head `main` dan branch target, bandingkan ahead/behind, periksa PR terbuka, serta periksa workflow run GitHub Actions terbaru yang relevan.
+4. Jangan bekerja langsung pada `main`. Jangan mencampur pekerjaan Android dengan evaluasi AI.
+5. **Jangan mengandalkan local clone/worktree untuk coding, build Gradle, atau tes otomatis rutin.** Jangan meminta atau menjalankan `git status`, Gradle, atau ADB lokal sebagai pengganti pemeriksaan GitHub/CI. Jangan mengklaim working tree lokal bersih jika tidak benar-benar tersedia dan diperiksa.
+6. Bila GitHub connector, izin branch, atau Actions runner tidak tersedia, berhenti pada batas tersebut dan laporkan kendalanya. Jangan diam-diam berpindah ke workflow lokal.
+7. Jangan force-push, reset, menghapus, atau menimpa commit yang belum ditinjau. Sinkronisasi branch hanya boleh dilakukan dengan cara aman dan tanpa membuang pekerjaan yang ada.
 
 ### 2. Baca dokumentasi wajib
 
@@ -55,52 +56,54 @@ Jika ada dokumen yang tidak ditemukan atau tidak dapat dibaca, sebutkan secara j
 - Overlay pembatas aplikasi adalah **best-effort screen-level barrier**, bukan penghentian aplikasi oleh OS, bukan kunci yang tidak dapat dilewati, dan bukan jaminan pemblokiran mutlak.
 - Jangan mengubah kebutuhan produk atau keputusan pemilik proyek secara diam-diam.
 
-### 4. Perlakukan ADR sebagai usulan, bukan persetujuan
+### 4. Perlakukan ADR sebagai keputusan yang memiliki status
 
-Empat ADR teknologi di atas berstatus **PROPOSED** sampai ada bukti validasi dan persetujuan pemilik proyek yang dicatat secara resmi.
+Periksa status aktual pada README, Decision Register, dan masing-masing ADR sebelum memilih teknologi. Status yang tercatat pada dokumen live lebih penting daripada salinan prompt lama.
 
-- Jangan menganggap Jetpack Compose, Room/DataStore, Manual Constructor Injection, atau sherpa-onnx sudah disetujui untuk implementasi hanya karena direkomendasikan dalam ADR.
-- Jangan memasang library, mengubah Gradle, membuat modul, atau mulai mengimplementasikan keputusan teknologi yang masih terbuka sebelum persetujuan saya.
-- Bila pilihan teknologi lain diperlukan, lakukan riset dan ajukan ADR terlebih dahulu. Jelaskan trade-off, lisensi, versi, implikasi privasi/network, pengujian, serta biaya migrasi.
+Status yang terakhir didokumentasikan pada branch Android:
+- ADR-0001 (Kotlin + Jetpack Compose + Material 3): **APPROVED FOR PROTOTYPE** saja; persetujuan produksi tetap memerlukan validasi.
+- ADR-0002 (Room + DataStore), ADR-0003 (manual constructor injection), dan ADR-0004 (runtime AI): tetap **PROPOSED** sampai pemilik proyek menyetujui secara eksplisit.
+- ADR-0005 (focus runtime/session lifecycle): disetujui untuk **device-feasibility prototype only**; bukan persetujuan Google Play atau produksi.
+- ADR-0006 dan ADR-0007: persetujuan dibatasi pada prototipe pemilihan aplikasi Android sesuai ruang lingkup masing-masing.
 
-### 5. Tugas pertama: audit saja, jangan coding
+Jangan menganggap persetujuan prototipe sebagai persetujuan produksi. Jangan memasang library, mengubah Gradle, membuat modul, atau mengimplementasikan pilihan teknologi yang masih terbuka tanpa persetujuan pemilik proyek. Bila status ADR berubah, baca keputusan terbaru langsung dari repository.
 
-Untuk tahap pertama sesi ini, **jangan mengubah file apa pun dan jangan mulai implementasi**.
+### 5. Ikuti alur kerja sesuai tugas yang diminta
 
-Lakukan audit kondisi aktual repository dengan langkah berikut:
+Jangan menganggap setiap sesi hanya untuk audit. Kerjakan ruang lingkup yang diminta pengguna secara langsung, tanpa memperluas perubahan ke pekerjaan lain.
 
-1. Laporkan branch yang diperiksa, SHA/commit terakhir yang terlihat, perbandingan branch Android dengan `main`, serta status PR terkait.
-2. Periksa struktur file dan dokumentasi untuk mengidentifikasi pekerjaan yang sudah selesai, masih berupa rencana, atau belum dikerjakan.
-3. Bandingkan status aktual dengan `AGENTS.md`, arsitektur, Decision Register, ADR, dan AI Handoff.
-4. Identifikasi ketidaksesuaian dokumentasi, keputusan yang masih terbuka, risiko teknis, dependensi yang belum disetujui, dan potensi pelanggaran batas privasi.
-5. Tentukan apakah branch Android sudah mengikuti perubahan terbaru `main`. Jangan melakukan merge, rebase, reset, force-push, atau sinkronisasi yang mengubah riwayat pada tahap audit ini.
-6. Jangan mengklaim build, test, benchmark, validasi perangkat, review ahli, atau pemeriksaan lisensi berhasil kecuali Anda benar-benar menjalankannya dan memiliki buktinya.
+1. Mulai dengan membaca instruksi wajib dan memeriksa live state GitHub sebagaimana di atas.
+2. Bila pengguna meminta **audit saja**, lakukan pembacaan dan pelaporan tanpa mengubah file, branch, PR, workflow, atau konfigurasi.
+3. Bila pengguna secara eksplisit meminta perubahan kode atau dokumentasi, lakukan perubahan hanya pada branch fitur yang sesuai melalui GitHub. Buat perubahan kecil, terarah, dan traceable ke requirement/Decision Register.
+4. Commit perubahan pada branch fitur. Jangan commit ke `main`; jangan merge PR tanpa instruksi eksplisit dari pemilik proyek.
+5. Biarkan GitHub Actions menjalankan lint, unit test, build, dan APK assembly. Bukti build/test harus berasal dari workflow run yang cocok dengan commit tersebut. Jangan mengganti tes otomatis dengan Gradle/ADB lokal.
+6. Compose instrumentation saat ini merupakan job GitHub-hosted emulator yang optional/manual. Jalankan melalui **Actions → Android CI → Run workflow** dengan `run_instrumented_ui=true` bila dibutuhkan; laporkan status sebenarnya. Jika runner tidak stabil atau tes tidak dijalankan, catat NOT RUN/BLOCKED, bukan PASS.
+7. Unduh APK hanya dari artifact run yang berhasil. Cocokkan commit SHA, `build-info.txt`, versi/build, dan checksum SHA-256 sebelum membagikannya.
+8. Validasi fisik pada perangkat/OEM adalah bukti terpisah. Pemilik proyek dapat menginstal APK hasil CI dan memberikan ringkasan non-identifying. Jangan unggah file diagnostic mentah, audio, transkrip, identitas aplikasi, atau data pengguna ke GitHub/CI.
+9. Jika build atau job wajib gagal, jangan bagikan APK dari run itu sebagai kandidat tervalidasi. Periksa log Actions, perbaiki sumber di branch yang sama, commit, lalu verifikasi run baru.
 
 ### 6. Batas tindakan tanpa izin
 
-Sebelum saya memberi arahan lanjutan:
+- Permintaan pengguna yang eksplisit memberi izin untuk mengerjakan ruang lingkup yang disebutkan. Jangan meminta persetujuan ulang untuk langkah-langkah yang memang termasuk dalam permintaan tersebut.
+- Jangan memperluas perubahan ke modul, branch, workflow, atau dokumen lain yang tidak terkait tanpa alasan dan persetujuan yang sesuai.
+- Jangan bekerja langsung pada `main` atau merge PR tanpa instruksi eksplisit.
+- Jangan mengubah status ADR/Decision Register, arsitektur, permission, dependency, atau alur data yang memerlukan keputusan pemilik proyek.
+- Jangan membuat, membagikan, atau mengunggah secret, credential, rekaman pribadi, dataset privat, diagnostics, atau data pengguna.
+- Bila ada blocker akses GitHub/Actions, atau perubahan yang diminta bertentangan dengan aturan arsitektur/privasi, berhenti pada bagian yang terdampak dan jelaskan blocker secara spesifik.
 
-- Jangan mengedit atau membuat file.
-- Jangan melakukan commit atau push.
-- Jangan membuat, menghapus, atau mengganti nama branch.
-- Jangan membuka, menggabungkan, menutup, atau mengubah PR.
-- Jangan mengubah status ADR atau Decision Register.
-- Jangan menginstal dependency atau mengubah konfigurasi proyek.
-- Jangan mengirim data pengguna atau data sensitif ke layanan eksternal.
+### 7. Format laporan pekerjaan
 
-### 7. Format laporan audit
+Sampaikan hasil dalam bahasa Indonesia dengan struktur yang sesuai tugas:
 
-Sampaikan hasil dalam bahasa Indonesia dengan struktur:
+1. **GitHub dan branch** — repository, branch kerja, SHA/commit, perbandingan dengan `main`, dan PR yang relevan.
+2. **Perubahan** — file yang dibuat/diubah dan ringkasan substansinya.
+3. **CI dan pengujian** — link workflow run, status setiap job, tes yang benar-benar berjalan, serta tes yang NOT RUN/BLOCKED.
+4. **Artefak APK** — nama artifact, commit yang dibangun, versi/build metadata, checksum, dan status unduhan bila tersedia.
+5. **Validasi perangkat** — pisahkan hasil emulator GitHub-hosted dari observasi perangkat fisik/OEM.
+6. **Risiko dan batasan** — isu arsitektur, privacy/network, ADR, kebijakan distribusi, dan validasi yang belum ada.
+7. **Langkah berikutnya** — satu tindakan prioritas berikutnya; jangan merge atau mengubah ruang lingkup tanpa instruksi.
 
-1. **Akses dan kondisi Git** — repository, branch aktif/target, SHA yang ditemukan, status branch, dan PR.
-2. **Dokumen yang berhasil dibaca** — sebutkan yang gagal dibaca bila ada.
-3. **Yang sudah selesai** — hanya berdasarkan bukti repository.
-4. **Yang belum dikerjakan** — pisahkan rencana, prototipe, dan implementasi.
-5. **Ketidaksesuaian dan risiko** — termasuk privasi, arsitektur, branch, ADR, dan pengujian.
-6. **Urutan pekerjaan yang direkomendasikan** — langkah kecil dan prioritas berikutnya.
-7. **Keputusan yang membutuhkan persetujuan saya** — jangan mengambil keputusan tersebut sendiri.
-
-Akhiri dengan menunggu arahan saya. **Jangan lanjut coding sebelum saya menyetujuinya secara eksplisit.**
+Jangan menyatakan tes berhasil tanpa bukti run yang sesuai. Bila tugas yang diminta sudah selesai, laporkan hasilnya dan jangan menunggu persetujuan tambahan untuk pekerjaan yang memang sudah diotorisasi.
 
 ---
 
