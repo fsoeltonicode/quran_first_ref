@@ -99,15 +99,15 @@ GitHub is the source of truth for routine Quran First development. Code and docu
 
 ### What the current Android CI executes
 
-The current `.github/workflows/android-ci.yml` is configured as follows:
+The Android CI workflow currently lives on `feat/android-focus-prototype`. Before assuming it is available on another branch, confirm that `.github/workflows/android-ci.yml` exists on that exact branch. The workflow file is configured as follows:
 
-- Push to `main` or `feat/android-focus-prototype`, and pull requests targeting `main`, trigger the workflow.
+- Push to `main` or `feat/android-focus-prototype`, and pull requests targeting `main`, trigger the workflow once the workflow file is present in the target repository ref. The documentation-only sync PR does not itself copy the workflow file into `main`.
 - The automatic `Build, lint, unit tests, APK` job runs `gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug` on a GitHub-hosted runner.
 - On success, the job uploads an artifact named `quran-first-debug-<run_number>`. It contains `quran-first-debug.apk`, its `.sha256` checksum, and `build-info.txt` with repository, commit, run, version, and SDK metadata. The current artifact retention is 14 days.
 - Compose instrumentation tests are **not part of the normal push/PR gate at present**. The `Optional Compose instrumentation test on GitHub emulator` job runs only when manually starting the workflow from GitHub Actions with `run_instrumented_ui=true`. Record its actual status separately.
 - A GitHub-hosted emulator result does not establish compatibility with physical devices or every OEM. The owner may install the CI-produced APK on a physical device and report a separate, non-identifying device observation. Raw device diagnostics, app identifiers, recordings, and other user data must never be uploaded to GitHub or CI.
 
-The present workflow therefore provides GitHub-hosted CI and debug APK artifact delivery. It does **not** yet provide a signed production APK/AAB, Google Play publishing, or a complete production CD pipeline. Do not describe an optional, skipped, or unrun test as passed. If a required runner/test is unavailable, mark its evidence NOT RUN or BLOCKED rather than moving the build/test to a local workstation.
+The Android feature branch currently provides GitHub-hosted CI and debug APK artifact delivery. Do not assume the same workflow is active on `main` or `feat/ai-local-evaluation` until the workflow file is present on that branch and a run is observed. It does **not** yet provide a signed production APK/AAB, Google Play publishing, or a complete production CD pipeline. Do not describe an optional, skipped, or unrun test as passed. If a required runner/test is unavailable, mark its evidence NOT RUN or BLOCKED rather than moving the build/test to a local workstation.
 
 ### Downloading the APK
 
