@@ -68,20 +68,42 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 - Keep logs local, minimized, and free of personal content or selected package names.
 - No unapproved microphone capture or hidden recording. Recording starts only after the user's explicit action and visible recording state.
 
-## 6. Git and pull-request discipline
+## 6. GitHub-first Git and pull-request discipline
 
-- Never implement directly on `main`. Use the assigned feature branch.
-- Keep Android focus prototype and AI local evaluation separate.
-- Before editing, confirm the feature branch is based on the latest intended `main`. Sync by fast-forward where possible; never force-push or overwrite unreviewed work.
-- Do not merge a PR unless the product owner explicitly instructs the merge.
-- Every implementation PR must include:
+### Required execution model
+
+- **GitHub is the source of truth and the execution environment for routine development.** Make source and documentation changes on the assigned remote feature branch through GitHub (GitHub UI or the authorized GitHub connector).
+- Do not create or rely on a local clone/worktree for routine implementation. Do not run Gradle builds, automated tests, or Android instrumentation tests on a developer workstation as a substitute for GitHub Actions.
+- If GitHub access, branch permissions, or the required Actions runner is unavailable, stop at that boundary and report the blocker. Do not silently switch to local execution.
+- Do not claim a local working tree is clean or checked when no local working copy was inspected. Verify the live remote branch, commit, pull-request, and Actions state instead.
+- At the start of every task, check the live branch heads, compare the relevant feature branch with its intended base, inspect open PRs, and inspect the latest relevant GitHub Actions runs. This handoff and other documents may be stale.
+- Use `feat/android-focus-prototype` for Android focus work and `feat/ai-local-evaluation` for AI local-evaluation work. Never mix the two workstreams in one change set.
+- Never implement directly on `main`. Use the assigned feature branch. Before editing, confirm it is based on the latest intended `main`; sync only by a safe fast-forward where possible. Never force-push, reset away, or overwrite unreviewed work.
+- Keep commits small, focused, and traceable to a requirement, defect, or Decision Register item.
+
+### GitHub Actions, tests, and APK delivery
+
+- Pushes to the Android feature branch and pull requests targeting `main` are validated by GitHub Actions. Automated build and test evidence must come from the relevant Actions run, not from an unrecorded local command.
+- The Android workflow currently lives on `feat/android-focus-prototype`. Before relying on a workflow from another branch (including `main` or `feat/ai-local-evaluation`), confirm that `.github/workflows/android-ci.yml` exists on that branch and inspect its live triggers/jobs. On the Android branch, the automatic job runs `clean lintDebug testDebugUnitTest assembleDebug` and uploads a debug APK with SHA-256 and build metadata. Confirm the relevant branch's run succeeded before describing an APK as build-ready or sharing it.
+- The current Compose instrumentation job is **optional/manual**: it runs only when the Android CI workflow is started with `run_instrumented_ui=true`. It is not currently a required push/PR check. Report it as NOT RUN, SKIPPED, FAILED, or PASSED according to the actual run; never imply that the normal push workflow executed it.
+- Do not use local ADB instrumentation as a replacement for GitHub Actions. When hosted instrumentation is unavailable or unstable, record the test as NOT RUN/BLOCKED and explain the gap. Do not convert missing evidence into PASS.
+- Physical-device/OEM checks cannot be established by a generic GitHub-hosted emulator run. The product owner may download a CI-built APK and perform an explicitly identified physical-device validation. Record only reviewed, non-identifying results and the exact artifact/commit; never upload raw diagnostic exports or user data to GitHub/CI.
+- Download the APK from the successful GitHub Actions run's Artifacts section. Confirm the artifact name, commit SHA, version/build metadata, and SHA-256 file. The current debug artifact is retained for 14 days; check the live run rather than assuming an older artifact is still available.
+- The current pipeline is **CI plus debug-artifact delivery**, not a signed production release or automatic Google Play deployment. Do not call it a complete production CD pipeline. Release signing, AAB generation, and store publication require their own approved workflow and release gates.
+- If a required job fails, do not distribute that run's APK as a validated candidate. Inspect the Actions logs, fix the source on the same feature branch, commit, and let GitHub Actions produce fresh evidence and a new artifact.
+
+### Pull-request discipline
+
+- Create focused PRs when a coherent, reviewable increment is ready; include:
   - requirement/Decision Register IDs addressed;
   - affected architecture layers and components;
   - ADR links for any approved new technology or deviation;
-  - tests run and actual results;
+  - tests actually run in GitHub Actions and the exact run/result;
+  - whether instrumentation and physical-device tests were run, skipped, blocked, or not applicable;
   - privacy/network boundary impact;
-  - known limitations and evidence artifacts.
-- A technical review by an AI is not an external specialist approval. Label reviews accurately.
+  - known limitations and evidence/artifact links.
+- Do not merge a PR unless the product owner explicitly instructs the merge.
+- A technical review by an AI is not an external specialist approval.
 
 ## 7. Definition of done
 
