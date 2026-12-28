@@ -45,8 +45,8 @@ internal class AndroidFocusPrototypeGateway(
         activityClassName = activityClassName,
     )
 
-    override fun latestForegroundApp(): ForegroundAppObservation? =
-        FocusAccess.latestForegroundApp(appContext)
+    override fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation? =
+        FocusAccess.latestForegroundApp(appContext, targetPackages)
 
     override fun startFocusSession(
         selectedTargetApps: List<SelectableTargetApp>,

@@ -1,7 +1,7 @@
 package com.quranfirst.app.presentation.focus
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,19 +140,14 @@ internal fun TargetAppPickerCard(
  */
 @Composable
 private fun SelectedTargetAppIcon(app: SelectableTargetApp) {
-    val context = LocalContext.current
-    val iconBitmap = remember(app.packageName) {
+    val iconBitmap = remember(app.iconPngBase64) {
         runCatching {
-            val drawable = context.packageManager.getApplicationIcon(app.packageName)
-            val iconSizePx = 96
-            Bitmap.createBitmap(
-                iconSizePx,
-                iconSizePx,
-                Bitmap.Config.ARGB_8888,
-            ).also { bitmap ->
-                drawable.setBounds(0, 0, iconSizePx, iconSizePx)
-                drawable.draw(Canvas(bitmap))
-            }.asImageBitmap()
+            if (app.iconPngBase64.isBlank()) {
+                null
+            } else {
+                val bytes = Base64.decode(app.iconPngBase64, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }
         }.getOrNull()
     }
     val iconModifier = Modifier
@@ -163,20 +157,25 @@ private fun SelectedTargetAppIcon(app: SelectableTargetApp) {
     if (iconBitmap != null) {
         Image(
             bitmap = iconBitmap,
-            contentDescription = "Logo ${app.displayName}",
+            contentDescription = "Ikon aplikasi ${app.displayName}",
             modifier = iconModifier,
         )
     } else {
+        // Never use the first letter of the package/app label as a fake icon.
+        // Production selection rejects missing icon metadata before it reaches
+        // this card; this state is an explicit rendering/decoding failure.
         Box(
             modifier = iconModifier
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .semantics { contentDescription = "Logo ${app.displayName}" },
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .semantics {
+                    contentDescription = "Ikon aplikasi ${app.displayName} tidak tersedia"
+                },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                app.displayName.firstOrNull()?.uppercase() ?: "?",
+                "!",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = MaterialTheme.colorScheme.onErrorContainer,
             )
         }
     }

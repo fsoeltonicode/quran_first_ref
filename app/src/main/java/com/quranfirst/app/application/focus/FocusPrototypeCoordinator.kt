@@ -17,6 +17,10 @@ data class ForegroundAppObservation(
 data class SelectableTargetApp(
     val packageName: String,
     val displayName: String,
+    /** Exact launcher component selected through Android's system picker. */
+    val activityClassName: String = "",
+    /** PNG icon captured from LauncherApps for this selected package only. */
+    val iconPngBase64: String = "",
 )
 
 sealed interface FocusSessionStartOutcome {
@@ -58,7 +62,7 @@ data class FocusDiagnosticSnapshot(
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
     fun resolveSelectedTargetApp(packageName: String, activityClassName: String): SelectableTargetApp?
-    fun latestForegroundApp(): ForegroundAppObservation?
+    fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation?
     fun startFocusSession(selectedTargetApps: List<SelectableTargetApp>): FocusSessionStartOutcome
     fun stopFocusSession(): Result<Unit>
     fun showManualOverlay(onDismiss: () -> Unit): ManualOverlayTestOutcome
@@ -204,12 +208,20 @@ class FocusPrototypeCoordinator(
                             targetAppsMessage = "Detail aplikasi tidak dapat dibaca. Anda dapat mencoba memilihnya lagi.",
                         )
                     }
-                    selectedApp == null -> {
-                        recordDiagnosticEvent("APP_SELECTION", "UNAVAILABLE", "Pilihan tidak dapat digunakan.")
+                    selectedApp == null ||
+                        selectedApp.displayName.isBlank() ||
+                        selectedApp.displayName.equals(selectedApp.packageName, ignoreCase = true) ||
+                        selectedApp.activityClassName.isBlank() ||
+                        selectedApp.iconPngBase64.isBlank() -> {
+                        recordDiagnosticEvent(
+                            "APP_SELECTION",
+                            "METADATA_INCOMPLETE",
+                            "Nama atau ikon asli aplikasi pilihan tidak dapat dibaca.",
+                        )
                         current.copy(
                             targetAppsLoading = false,
-                            pickerOutcome = "UNAVAILABLE",
-                            targetAppsMessage = "Aplikasi yang dipilih tidak dapat digunakan.",
+                            pickerOutcome = "METADATA_INCOMPLETE",
+                            targetAppsMessage = "Nama dan ikon asli aplikasi tidak berhasil dibaca. Aplikasi belum ditambahkan; coba pilih ulang.",
                         )
                     }
                     current.selectableTargetApps.any { it.packageName == selectedApp.packageName } -> {
@@ -311,7 +323,8 @@ class FocusPrototypeCoordinator(
     }
 
     fun probeForegroundEvent() {
-        if (!state().usageAccessGranted) {
+        val current = state()
+        if (!current.usageAccessGranted) {
             recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "PERMISSION_REQUIRED", "Usage Access belum aktif.")
             updateState {
                 it.copy(
@@ -322,22 +335,37 @@ class FocusPrototypeCoordinator(
             }
             return
         }
-        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "STARTED", "Pemeriksaan event foreground manual dimulai.")
+
+        val selectedApps = current.selectableTargetApps
+        val targetPackages = selectedApps.mapTo(linkedSetOf()) { it.packageName }
+        if (targetPackages.isEmpty()) {
+            recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "TARGET_SELECTION_REQUIRED", "Belum ada aplikasi target dipilih.")
+            updateState {
+                it.copy(
+                    focusProbeMessage = "Pilih minimal satu aplikasi target sebelum menguji deteksi.",
+                    foregroundProbeOutcome = "TARGET_SELECTION_REQUIRED",
+                    foregroundEventAgeBucket = null,
+                )
+            }
+            return
+        }
+
+        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "STARTED", "Pemeriksaan event aplikasi target dimulai.")
         updateState {
             it.copy(
-                focusProbeMessage = "Memeriksa event aplikasi secara lokal...",
+                focusProbeMessage = "Memeriksa aplikasi target terakhir secara lokal...",
                 foregroundProbeOutcome = "CHECKING",
                 foregroundEventAgeBucket = null,
             )
         }
         worker.execute {
-            runCatching { gateway.latestForegroundApp() }
+            runCatching { gateway.latestForegroundApp(targetPackages) }
                 .onSuccess { observation ->
                     if (observation == null) {
-                        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "NO_EVENT", "Tidak ada event pada jendela pemeriksaan.")
+                        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "NO_TARGET_EVENT", "Tidak ada event aplikasi target pada jendela pemeriksaan.")
                         updateState {
                             it.copy(
-                                focusProbeMessage = "Belum ditemukan aplikasi yang dibuka sebelum Quran First dalam 5 menit terakhir. Buka aplikasi lain, kembali ke Quran First, lalu ulangi.",
+                                focusProbeMessage = "Belum ada aplikasi pilihan yang terdeteksi sebelum Quran First dibuka dalam 5 menit terakhir. Buka salah satu aplikasi pilihan, kembali ke Quran First, lalu ulangi.",
                                 foregroundProbeOutcome = "NO_EVENT",
                                 foregroundEventAgeBucket = null,
                             )
@@ -349,14 +377,33 @@ class FocusPrototypeCoordinator(
                             observation.ageSeconds < 300 -> "1_TO_4_MINUTES"
                             else -> "5_MINUTES_OR_MORE"
                         }
-                        recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "EVENT_FOUND", "Event ditemukan; identitas disembunyikan; kelompok umur: " + bucket + ".")
-                        updateState {
-                            it.copy(
-                                focusProbeMessage = "Aplikasi foreground terakhir terdeteksi sekitar " +
-                                    observation.ageSeconds + " detik lalu. Nama aplikasi tidak disertakan di laporan.",
-                                foregroundProbeOutcome = "EVENT_FOUND",
-                                foregroundEventAgeBucket = bucket,
+                        val selectedApp = selectedApps.firstOrNull {
+                            it.packageName == observation.packageName
+                        }
+                        if (selectedApp == null) {
+                            recordDiagnosticEvent("FOREGROUND_EVENT_PROBE", "UNMATCHED_EVENT", "Event tidak cocok dengan pilihan pengguna.")
+                            updateState {
+                                it.copy(
+                                    focusProbeMessage = "Event ditemukan, tetapi tidak cocok dengan aplikasi target yang dipilih.",
+                                    foregroundProbeOutcome = "UNMATCHED_EVENT",
+                                    foregroundEventAgeBucket = null,
+                                )
+                            }
+                        } else {
+                            recordDiagnosticEvent(
+                                "FOREGROUND_EVENT_PROBE",
+                                "TARGET_EVENT_FOUND",
+                                "Aplikasi target ditemukan; identitas tidak dicatat; kelompok umur: " + bucket + ".",
                             )
+                            updateState {
+                                it.copy(
+                                    focusProbeMessage = selectedApp.displayName +
+                                        " adalah aplikasi target terakhir yang digunakan, terdeteksi " +
+                                        observation.ageSeconds + " detik sebelum Quran First dibuka.",
+                                    foregroundProbeOutcome = "EVENT_FOUND",
+                                    foregroundEventAgeBucket = bucket,
+                                )
+                            }
                         }
                     }
                 }

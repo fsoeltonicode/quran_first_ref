@@ -4,8 +4,6 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Process
 import com.quranfirst.app.application.focus.ForegroundAppObservation
 
@@ -15,17 +13,20 @@ internal data class ForegroundEvent(
 )
 
 /**
- * Selects the most recent non-launcher app foreground event immediately before
- * Quran First itself resumed. The probe is deliberately historical: when the
- * user taps the button, Quran First is already foreground.
+ * Finds the most recent explicitly selected target app before Quran First
+ * itself resumed. Non-selected apps (including Settings and the launcher) are
+ * ignored, so the probe reports the user's last selected target rather than
+ * whichever system screen happened to be left open.
  */
-internal fun selectPreviousExternalForeground(
+internal fun selectPreviousSelectedTargetForeground(
     events: List<ForegroundEvent>,
     ownPackageName: String,
-    homePackageName: String?,
+    targetPackages: Set<String>,
     nowMillis: Long,
     lookbackMillis: Long,
 ): ForegroundAppObservation? {
+    if (targetPackages.isEmpty()) return null
+
     val cutoff = nowMillis - lookbackMillis
     val ownResumeTimestamp = events.asSequence()
         .filter { it.packageName == ownPackageName }
@@ -33,23 +34,22 @@ internal fun selectPreviousExternalForeground(
         .maxOfOrNull { it.timestampMillis }
         ?: return null
 
-    val previousApp = events.asSequence()
-        .filter { it.timestampMillis in cutoff..ownResumeTimestamp }
-        .filter { it.packageName.isNotBlank() }
-        .filter { it.packageName != ownPackageName }
-        .filter { homePackageName == null || it.packageName != homePackageName }
+    val previousTargetApp = events.asSequence()
+        .filter { it.timestampMillis in cutoff until ownResumeTimestamp }
+        .filter { it.packageName in targetPackages }
         .maxByOrNull { it.timestampMillis }
         ?: return null
 
     return ForegroundAppObservation(
-        packageName = previousApp.packageName,
-        ageSeconds = ((nowMillis - previousApp.timestampMillis).coerceAtLeast(0L)) / 1000L,
+        packageName = previousTargetApp.packageName,
+        ageSeconds = ((nowMillis - previousTargetApp.timestampMillis).coerceAtLeast(0L)) / 1000L,
     )
 }
 
 /**
- * User-triggered capability probe only. This class does not schedule polling,
- * persist package identifiers, or transmit usage events.
+ * User-triggered capability probe only. It reads UsageEvents in a bounded
+ * time window and retains only events for the selected targets plus Quran
+ * First's own resume marker. No unselected package identity is retained.
  */
 internal object FocusAccess {
     private const val LOOKBACK_MILLIS = 5 * 60 * 1000L
@@ -66,9 +66,10 @@ internal object FocusAccess {
 
     fun latestForegroundApp(
         context: Context,
+        targetPackages: Set<String>,
         nowMillis: Long = System.currentTimeMillis(),
     ): ForegroundAppObservation? {
-        if (!hasUsageAccess(context)) return null
+        if (targetPackages.isEmpty() || !hasUsageAccess(context)) return null
 
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val events = manager.queryEvents(nowMillis - LOOKBACK_MILLIS, nowMillis) ?: return null
@@ -80,24 +81,24 @@ internal object FocusAccess {
             val isForegroundTransition =
                 event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
                     event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-            if (isForegroundTransition) {
-                foregroundEvents += ForegroundEvent(
-                    packageName = event.packageName.orEmpty(),
-                    timestampMillis = event.timeStamp,
-                )
+            if (!isForegroundTransition) continue
+
+            val observedPackage = event.packageName.orEmpty()
+            if (observedPackage != context.packageName && observedPackage !in targetPackages) {
+                continue
             }
+            if (observedPackage.isBlank()) continue
+
+            foregroundEvents += ForegroundEvent(
+                packageName = observedPackage,
+                timestampMillis = event.timeStamp,
+            )
         }
 
-        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val homePackageName = context.packageManager
-            .resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo
-            ?.packageName
-
-        return selectPreviousExternalForeground(
+        return selectPreviousSelectedTargetForeground(
             events = foregroundEvents,
             ownPackageName = context.packageName,
-            homePackageName = homePackageName,
+            targetPackages = targetPackages,
             nowMillis = nowMillis,
             lookbackMillis = LOOKBACK_MILLIS,
         )

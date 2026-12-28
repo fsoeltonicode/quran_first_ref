@@ -30,10 +30,28 @@ class FocusPrototypeCoordinatorTest {
         coordinator.addSelectedTargetApp("com.instagram.android", "com.instagram.android.MainActivity")
 
         assertEquals(
-            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
-            coordinator.state().selectableTargetApps,
+            listOf("com.instagram.android" to "Instagram"),
+            coordinator.state().selectableTargetApps.map { it.packageName to it.displayName },
         )
         assertEquals(setOf("com.instagram.android"), coordinator.state().selectedTargetPackages)
+    }
+
+    @Test
+    fun acceptsAnyPackageWhenPickerMetadataResolverReturnsItsLabelAndIcon() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(knownSelections = mapOf("com.example.independent" to "Independent App")),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.addSelectedTargetApp(
+            "com.example.independent",
+            "com.example.independent.LauncherActivity",
+        )
+
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertEquals("Independent App", selected.displayName)
+        assertEquals("com.example.independent.LauncherActivity", selected.activityClassName)
+        assertTrue(selected.iconPngBase64.isNotBlank())
     }
 
     @Test
@@ -56,7 +74,7 @@ class FocusPrototypeCoordinatorTest {
 
         assertTrue(coordinator.state().selectableTargetApps.isEmpty())
         assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
-        assertTrue(coordinator.state().targetAppsMessage.contains("tidak dapat digunakan"))
+        assertTrue(coordinator.state().targetAppsMessage.contains("belum ditambahkan"))
     }
 
     @Test
@@ -68,8 +86,8 @@ class FocusPrototypeCoordinatorTest {
         coordinator.setTargetAppSelected("com.whatsapp", false)
 
         assertEquals(
-            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
-            coordinator.state().selectableTargetApps,
+            listOf("com.instagram.android" to "Instagram"),
+            coordinator.state().selectableTargetApps.map { it.packageName to it.displayName },
         )
         assertEquals(setOf("com.instagram.android"), coordinator.state().selectedTargetPackages)
     }
@@ -101,8 +119,8 @@ class FocusPrototypeCoordinatorTest {
 
         assertEquals(FocusSessionStartOutcome.Started, outcome)
         assertEquals(
-            listOf(SelectableTargetApp("com.instagram.android", "Instagram")),
-            gateway.startedTargetApps,
+            listOf("com.instagram.android" to "Instagram"),
+            gateway.startedTargetApps?.map { it.packageName to it.displayName },
         )
         assertEquals(FocusSessionRuntimeStatus.STARTING, store.snapshot().sessionStatus)
     }
@@ -185,10 +203,12 @@ class FocusPrototypeCoordinatorTest {
             foregroundObservation = ForegroundAppObservation("com.whatsapp", 7),
         )
         val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
         coordinator.refreshSpecialAccess()
 
         coordinator.probeForegroundEvent()
 
+        assertTrue(coordinator.state().focusProbeMessage.contains("WhatsApp"))
         assertFalse(coordinator.state().focusProbeMessage.contains("com.whatsapp"))
         assertTrue(coordinator.state().focusProbeMessage.contains("7 detik"))
         assertEquals("EVENT_FOUND", coordinator.state().foregroundProbeOutcome)
@@ -203,6 +223,8 @@ class FocusPrototypeCoordinatorTest {
             foregroundObservation = ForegroundAppObservation("com.whatsapp", 2),
         )
         val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore(), worker)
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        queuedTasks.removeAt(0).run()
         coordinator.refreshSpecialAccess()
 
         coordinator.probeForegroundEvent()
@@ -289,6 +311,7 @@ class FocusPrototypeCoordinatorTest {
             ),
             FocusSessionStateStore(),
         )
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
         coordinator.refreshSpecialAccess()
         coordinator.probeForegroundEvent()
 
@@ -304,12 +327,12 @@ class FocusPrototypeCoordinatorTest {
         private val foregroundObservation: ForegroundAppObservation? = null,
         private val startOutcome: FocusSessionStartOutcome =
             FocusSessionStartOutcome.UsageAccessRequired,
+        private val knownSelections: Map<String, String> = mapOf(
+            "com.whatsapp" to "WhatsApp",
+            "com.shopee.id" to "Shopee",
+            "com.instagram.android" to "Instagram",
+        ),
     ) : FocusPrototypeGateway {
-        private val knownSelections = mapOf(
-            "com.whatsapp" to SelectableTargetApp("com.whatsapp", "WhatsApp"),
-            "com.shopee.id" to SelectableTargetApp("com.shopee.id", "Shopee"),
-            "com.instagram.android" to SelectableTargetApp("com.instagram.android", "Instagram"),
-        )
         var resolveCalled = false
         var foregroundProbeCalled = false
         var exportCalled = false
@@ -324,12 +347,19 @@ class FocusPrototypeCoordinatorTest {
             activityClassName: String,
         ): SelectableTargetApp? {
             resolveCalled = true
-            return knownSelections[packageName]
+            return knownSelections[packageName]?.let { label ->
+                SelectableTargetApp(
+                    packageName = packageName,
+                    displayName = label,
+                    activityClassName = activityClassName,
+                    iconPngBase64 = "unit-test-icon-png",
+                )
+            }
         }
 
-        override fun latestForegroundApp(): ForegroundAppObservation? {
+        override fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation? {
             foregroundProbeCalled = true
-            return foregroundObservation
+            return foregroundObservation?.takeIf { it.packageName in targetPackages }
         }
 
         override fun startFocusSession(

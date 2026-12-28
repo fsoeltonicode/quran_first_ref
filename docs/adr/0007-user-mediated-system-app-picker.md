@@ -28,7 +28,7 @@ The product owner approved this approach on 28 December 2026 for a **device-feas
 2. Read the explicit component returned by Android. Do not start the selected activity.
 3. Exclude Quran First itself and deduplicate selections by package identifier, because one app may expose multiple launcher activities.
 4. Let the user repeat the system-picker flow to add more apps one at a time. Display the list of explicitly selected apps in Quran First and allow removal before a focus session starts.
-5. Resolve the friendly label only for the one selected component. If Android blocks that metadata lookup, use the returned package identifier as a fallback label; do not search for other apps. App icons are outside this prototype increment.
+5. Resolve the application label and launcher icon through Android's `LauncherApps` API, scoped to the exact non-null package identifier returned by the picker. Use the selected component where available and retain the resolved icon payload only in process memory. Do not use a package-name string or a generated first-letter tile as a successful identity fallback. If a real label or icon cannot be resolved, do not add the app; show an explicit retryable metadata error. Never call `getActivityList(null, ...)`, because null requests launcher activities across installed packages.
 6. Keep selected package identifiers and labels in process memory. The service receives only the selected set and monitors only those selected packages during the user-started session.
 7. Do not enumerate installed applications. Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to collect an app inventory.
 8. Do not add `QUERY_ALL_PACKAGES` or broad `<queries>` declarations. If Android's system picker cannot be opened, explain the limitation and retain existing selections; never fall back to broad enumeration.
@@ -38,7 +38,7 @@ The product owner approved this approach on 28 December 2026 for a **device-feas
 
 - Android's system picker may be missing or behave differently on some OEM builds. AOSP evidence for Android 14, 15 and 16 is not proof of Samsung, Xiaomi/Redmi, OPPO, vivo or realme behavior.
 - The picker lists launchable activities, not necessarily one row per app. Selections are deduplicated by package.
-- Android returns a component, not a guaranteed app name or icon. The prototype uses a package-name fallback if the selected component's label cannot be read.
+- Android returns a component, not a guaranteed app name or icon. The app must resolve both from the selected package through the targeted LauncherApps APIs. A metadata failure is surfaced explicitly and the selection is not accepted until a real label and icon are available.
 - Users select one activity per picker interaction, not through a single multi-select checklist.
 - System mediation and user choice improve data minimization but do not constitute Google Play approval. The use case may still be evaluated under policies covering broad app inventory or alternate methods.
 - This covers apps with a normal launcher entry, not every installed background package or hidden system component.
@@ -49,8 +49,8 @@ The product owner approved this approach on 28 December 2026 for a **device-feas
 
 1. Verify picker launch, result component, cancellation and no-target-launch behavior on Samsung Galaxy A52 / Android 14.
 2. Test Android 14, 15 and 16 emulators/AOSP and representative Samsung, Xiaomi/Redmi, OPPO, vivo and realme devices.
-3. Verify package extraction, label fallback, duplicate launcher activities, removal, app uninstall/reinstall, and selection retention on cancel.
-4. Confirm Quran First does not enumerate the device inventory and only selected package IDs reach the focus service.
+3. Verify package extraction, application-level label resolution, exact selected-component matching, real launcher icon retrieval, duplicate launcher activities, removal, app uninstall/reinstall, and selection retention on cancel.
+4. Confirm every LauncherApps metadata request has the explicitly selected package ID (never null), Quran First does not enumerate the device inventory, and only selected package IDs reach the focus service. Confirm unselected foreground events are represented only by a generic marker in transient state.
 5. Test multiple selected and unselected apps and measure foreground-detection/overlay behavior separately for each device.
 6. Obtain a documented Google Play policy assessment of the app-management use case. Do not claim distribution eligibility until the relevant declaration/review is completed.
 

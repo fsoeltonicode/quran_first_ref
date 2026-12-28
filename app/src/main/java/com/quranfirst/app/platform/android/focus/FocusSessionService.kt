@@ -195,12 +195,20 @@ class FocusSessionService : Service() {
                 val observedPackage = event.packageName.orEmpty()
                 if (observedPackage.isBlank()) continue
 
-                // Keep only a bounded, transient deduplication set. No usage
-                // history or target package list is persisted or transmitted.
-                val eventKey = "${event.timeStamp}:${event.eventType}:$observedPackage"
+                val isSelectedTarget = observedPackage in targetPackages
+                // Do not retain unselected package IDs. A generic marker still
+                // lets the state machine remove the gate when the user leaves
+                // a target app for Quran First, Home, or another app.
+                val packageForController = if (isSelectedTarget) {
+                    observedPackage
+                } else {
+                    NON_TARGET_FOREGROUND_MARKER
+                }
+                val eventKey = "${event.timeStamp}:${event.eventType}:" +
+                    if (isSelectedTarget) observedPackage else NON_TARGET_FOREGROUND_MARKER
                 if (!seenEventKeys.add(eventKey)) continue
 
-                val transition = controller.observeForegroundPackage(observedPackage)
+                val transition = controller.observeForegroundPackage(packageForController)
                 when (val command = transition.overlayCommand) {
                     is FocusOverlayCommand.Show -> {
                         val displayName = targetDisplayNames[command.targetPackage] ?: "Aplikasi pilihan"
@@ -428,6 +436,7 @@ class FocusSessionService : Service() {
         private const val POLL_INTERVAL_MILLIS = 1_000L
         private const val EVENT_LOOKBACK_MILLIS = 5_000L
         private const val MAX_SEEN_EVENTS = 128
+        private const val NON_TARGET_FOREGROUND_MARKER = "NON_TARGET_FOREGROUND_EVENT"
         private const val EXTRA_TARGET_PACKAGES = "com.quranfirst.app.focus.extra.TARGET_PACKAGES"
         private const val EXTRA_TARGET_LABELS = "com.quranfirst.app.focus.extra.TARGET_LABELS"
 

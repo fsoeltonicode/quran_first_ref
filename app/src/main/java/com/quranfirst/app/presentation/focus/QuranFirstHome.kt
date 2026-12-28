@@ -119,9 +119,9 @@ private fun QuranFirstContent(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("1. Deteksi aplikasi foreground", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("1. Deteksi aplikasi target terakhir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Usage Access diperlukan untuk membaca event aplikasi yang berpindah ke foreground. Quran First tidak meminta daftar seluruh aplikasi.")
+                Text("Usage Access digunakan untuk mencari aplikasi pilihan terakhir yang dibuka sebelum Anda kembali ke Quran First. Identitas aplikasi yang tidak dipilih tidak ditampilkan.")
                 Spacer(Modifier.height(10.dp))
                 Text(if (state.usageAccessGranted) "Status izin: AKTIF" else "Status izin: BELUM AKTIF")
                 Spacer(Modifier.height(8.dp))
@@ -130,10 +130,10 @@ private fun QuranFirstContent(
                 }
                 Button(
                     onClick = onProbeForegroundEvent,
-                    enabled = state.usageAccessGranted,
+                    enabled = state.usageAccessGranted && state.selectedTargetPackages.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Uji event aplikasi terakhir")
+                    Text("Uji aplikasi target terakhir")
                 }
                 Text(state.focusProbeMessage, style = MaterialTheme.typography.bodySmall)
             }
