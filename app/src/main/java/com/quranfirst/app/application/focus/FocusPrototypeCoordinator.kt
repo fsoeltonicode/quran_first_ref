@@ -279,10 +279,11 @@ class FocusPrototypeCoordinator(
                     )
                 } else {
                     val newCount = current.selectableTargetApps.size + 1
-                    val outcome = if (metadataComplete) "APP_ADDED" else "APP_ADDED_METADATA_PARTIAL"
+                    val pickerOutcome = if (metadataComplete) "APP_ADDED" else "APP_ADDED_METADATA_PARTIAL"
+                    val diagnosticStatus = if (metadataComplete) "ADDED" else "ADDED_METADATA_PARTIAL"
                     recordDiagnosticEvent(
                         "APP_SELECTION",
-                        outcome,
+                        diagnosticStatus,
                         "Satu pilihan baru ditambahkan. Jumlah pilihan: " + newCount + ".",
                     )
                     current.copy(
@@ -290,7 +291,7 @@ class FocusPrototypeCoordinator(
                             .sortedBy { it.displayName.lowercase() },
                         selectedTargetPackages = current.selectedTargetPackages + packageName,
                         targetAppsLoading = false,
-                        pickerOutcome = outcome,
+                        pickerOutcome = pickerOutcome,
                         targetAppsMessage = if (metadataComplete) {
                             "$displayName ditambahkan ke pilihan."
                         } else {
