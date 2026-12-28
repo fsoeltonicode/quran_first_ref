@@ -464,20 +464,58 @@ Before full implementation commitment:
 
 A prototype result is evidence only for the tested OS/device/configuration. If the overlay cannot meet the approved user expectation reliably, revise the product scope or messaging before proceeding.
 
-### Stage 1 — Developer builds and continuous integration
+### Stage 1 — Feasibility evidence, shared QA governance, and branch validation
 
-The implementation workflow is GitHub-first: source code, tests, build configuration, and CI workflows are maintained in the Quran First repository. This document describes the intended pipeline; it does not claim that the workflows or build artifacts already exist.
+This stage governs the two independent feasibility experiments. It is a shared QA strategy, not a statement that a particular CI workflow, model harness, device lab, or artifact pipeline is already available.
 
-- Use `main` as the stable branch for this repository unless the repository's release strategy is deliberately changed. Work on feature branches and submit Pull Requests; protect `main` with required checks where repository settings allow.
-- On each Pull Request, GitHub Actions should run formatting/lint, static analysis, unit tests, dependency/license checks, and a debug APK build.
-- On merge to `main`, GitHub Actions should run the required regression suite and publish an installable debug/test APK artifact with build metadata.
-- On an approved release tag, a release workflow should build a signed installable APK for direct device testing and an Android App Bundle (`.aab`) for Google Play distribution. Do not create production signing material until its storage and access controls have been configured.
-- Store signing keys and passwords only in protected GitHub Actions secrets or an appropriately controlled signing system. Never commit signing keys, passwords, access tokens, or service-account credentials to the repository.
-- Publish each artifact with the commit SHA, version name/code, build type, model/content package identifiers, and SHA-256 checksum. Record test results and link the relevant workflow run.
-- If a mandatory workflow fails, do not mark the build as test-ready or release-ready. Preserve logs and fix the underlying issue before distributing another candidate.
-- Keep test fixtures separate from production user data.
-- Prevent unreviewed model, dataset, permission, or SDK additions from entering the release branch.
-- The product owner downloads the APK, installs it on physical devices, and supplies observed results and revision requests. Those reports become tracked issues or reproducible test cases; fixes must add regression coverage before a new artifact is delivered.
+#### Shared execution and evidence rules
+
+1. Confirm the live branch head, intended base, open PRs, relevant workflow files, workflow triggers, latest runs, and Decision Register status before testing.
+2. Keep Focus and AI work in their assigned feature branches. Do not combine their code, logs, datasets, test evidence, or acceptance decisions.
+3. Use automated CI only where a workflow is actually configured on the exact branch/ref. Record its run URL, commit SHA, jobs, and results. Do not assume a workflow on one branch is active on another.
+4. Use the execution environment appropriate to each experiment. Android build/unit/UI checks, emulator checks, and physical-device/OEM checks are distinct evidence types. Local AI inference and device performance tests may require a controlled offline device/lab; describe the environment and exact model/runtime rather than treating a CI run as a substitute.
+5. Keep real recordings, private datasets, transcripts, voice-derived data, device identifiers, and private diagnostics outside the repository and CI. Commit only code, synthetic or explicitly cleared fixtures, manifests/checksums, aggregate metrics, and non-identifying evidence that is approved for repository storage.
+6. Every result must identify the source commit, tested component/version, environment, test data version or metadata reference, sample counts, execution date, expected and actual outcomes, limitations, and responsible reviewer.
+7. Use explicit outcomes: PASS/OBSERVED only when the defined criterion is supported; otherwise record FAIL, UNCERTAIN, NOT RUN, or BLOCKED. Missing or inconclusive evidence is not a pass.
+8. Open focused PRs for review when a coherent increment is ready. A feasibility PR explains what question it tests and what it does not prove. Do not merge without explicit product-owner instruction.
+
+#### Track A — Android Focus feasibility
+
+**Branch:** `feat/android-focus-prototype`  
+**Plan:** [Android Feasibility Prototype](PROTOTYPE-ANDROID-FEASIBILITY.md)
+
+Test whether an ordinary Android app can provide the approved best-effort Focus behavior on supported device configurations. The evidence plan must cover:
+
+- User-mediated app selection, cancellation, duplicate handling, and selected-app identity.
+- Usage Access and foreground-event freshness, latency, false positives, missed events, and unknown states.
+- Overlay permission, attachment, visibility, removal, touch/navigation behavior, and honest failure states.
+- Foreground-service and notification lifecycle, explicit Stop, process death, force-stop, reboot, and permission revocation.
+- Android version/API and physical-device/OEM coverage, including differences between emulator and physical behavior.
+- Privacy boundaries: no app-usage timeline, unnecessary installed-app inventory, package identifiers in diagnostic exports, or remote transmission.
+- Android and distribution-policy feasibility for every sensitive permission/service declaration.
+
+Record the exact app commit/build and distinguish unit tests, hosted-emulator tests, and physical-device observations. The Android feature branch owns its detailed test matrix, execution procedure, and device evidence log. The experiment concludes with PROCEED, REVISE, or STOP and an explicit statement of tested scope and remaining gaps.
+
+#### Track B — On-device Quran AI feasibility
+
+**Branch:** `feat/ai-local-evaluation`  
+**Plan:** [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md)
+
+Test whether a pinned model/runtime can evaluate the defined Quran passage/content task locally and safely. The evidence plan must cover:
+
+- Exact model, tokenizer, vocabulary, runtime, binary, preprocessing, and reference revisions with hashes and license/provenance review.
+- Dataset consent, rights, label provenance, reviewer rubric, speaker-disjoint train/development/calibration/held-out partitions, and a locked critical challenge set.
+- Passage coverage/order, omissions, insertions, substitutions, repetitions, incomplete recitation, accepted variants, and uncertain/technical-failure outcomes.
+- False-qualified and false-not-qualified rates, class-wise precision/recall, uncertainty, calibration, sample counts, confidence intervals, and subgroup limitations.
+- Offline latency, memory, model/package size, thermal behavior, battery, and performance across representative low/mid/high device classes.
+- Network-disabled inference and inspection that audio, transcripts, phonemes, embeddings, verification results, and voice-derived diagnostics never leave the device.
+- The boundary that prototype outputs are evaluation evidence only; they cannot grant app access or update production verified progress.
+
+Do not equate WER/CER with recitation correctness or claim tajwid/pronunciation assessment without separate class-specific validation and qualified approval. The AI evaluation branch owns its model manifest, run records, metrics, and evaluation log. The experiment concludes with PASS_FOR_LIMITED_SHADOW_EVALUATION, REVISE_AND_RETEST, or NO_GO_FOR_AUTOMATIC_QUALIFICATION as defined by its plan.
+
+#### Promotion from experiments to product engineering
+
+The two reports are reviewed independently and then together against product requirements, architecture, privacy, licensing, Android distribution constraints, and the Decision Register. Only the product owner may approve which findings and design decisions are promoted. Do not merge prototype implementation wholesale or enable automatic qualification/access release because one technical metric passes.
 
 ### Stage 2 — Internal alpha
 
@@ -574,7 +612,7 @@ The app must not be released publicly until every applicable gate below is close
 | UX/accessibility | Critical flows, Arabic rendering, TalkBack, text scaling, contrast, system insets, and motion checks | Required |
 | Compatibility | Minimum-supported, representative, and latest Android version/device matrix completed | Required |
 | Stability/performance | No open P0/P1 issues; approved performance budgets met on the supported hardware profile | Required |
-| Build delivery | GitHub Actions build/test workflows, signed APK/AAB release process, artifact metadata, and SHA-256 checksums verified | Required before distributing release candidates |
+| Build delivery | Reproducible build/test evidence for the exact release commit, signing controls, release artifact metadata, and integrity checks verified | Required before distributing release candidates |
 | Play submission | Target API, app bundle/signing, Data safety, content rating, store listing, and account-specific testing requirements checked | Required |
 | Operational readiness | Support contact, issue triage, rollback/halt plan, versioning, and release owner assigned | Required |
 
@@ -582,7 +620,7 @@ A gate marked required cannot be waived through a UI-only review or a successful
 
 ## 14. Regression suite and test evidence
 
-Maintain a versioned regression suite containing:
+Maintain a versioned regression suite for production candidates and a separately versioned evidence log for each feasibility workstream. The shared suite should contain:
 
 - test ID and requirement mapping;
 - test objective and preconditions;
@@ -634,11 +672,11 @@ Do not set numerical thresholds or certify a release until they are supported by
 
 ## 16A. Prototype validation gates
 
-Before a full application implementation is committed, execute:
-- [Android Feasibility Prototype](PROTOTYPE-ANDROID-FEASIBILITY.md)
-- [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md)
+Before integrated production implementation begins, complete and review the two independent experiments:
+- [Android Feasibility Prototype](PROTOTYPE-ANDROID-FEASIBILITY.md) on `feat/android-focus-prototype`.
+- [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md) on `feat/ai-local-evaluation`.
 
-Treat these as evidence-producing experiments, not production features. Their outputs must be versioned reports with build/commit, exact OS/API/device/model/reference versions, test sample counts, expected/actual outcomes and limitations.
+Treat these as evidence-producing experiments, not production features. Their outputs must be separate versioned reports with source commit, exact OS/API/device/model/runtime/reference versions as relevant, test sample counts, expected/actual outcomes, reviewer, decision status, and limitations. Keep detailed experiment logs on their respective branches; do not add a Focus log to the AI branch or vice versa.
 
 ### Android focus experiment
 
