@@ -196,19 +196,30 @@ class FocusPrototypeCoordinator(
             updateState { current ->
                 val selectedApp = resolution.getOrNull()
                 when {
-                    resolution.isFailure -> current.copy(
-                        targetAppsLoading = false,
-                        targetAppsMessage = "Detail aplikasi tidak dapat dibaca. Anda dapat mencoba memilihnya lagi.",
-                    )
-                    selectedApp == null -> current.copy(
-                        targetAppsLoading = false,
-                        targetAppsMessage = "Aplikasi yang dipilih tidak dapat digunakan.",
-                    )
-                    current.selectableTargetApps.any { it.packageName == selectedApp.packageName } ->
+                    resolution.isFailure -> {
+                        recordDiagnosticEvent("APP_SELECTION", "RESOLUTION_FAILED", "Metadata pilihan tidak dapat dibaca.")
                         current.copy(
                             targetAppsLoading = false,
+                            pickerOutcome = "RESOLUTION_FAILED",
+                            targetAppsMessage = "Detail aplikasi tidak dapat dibaca. Anda dapat mencoba memilihnya lagi.",
+                        )
+                    }
+                    selectedApp == null -> {
+                        recordDiagnosticEvent("APP_SELECTION", "UNAVAILABLE", "Pilihan tidak dapat digunakan.")
+                        current.copy(
+                            targetAppsLoading = false,
+                            pickerOutcome = "UNAVAILABLE",
+                            targetAppsMessage = "Aplikasi yang dipilih tidak dapat digunakan.",
+                        )
+                    }
+                    current.selectableTargetApps.any { it.packageName == selectedApp.packageName } -> {
+                        recordDiagnosticEvent("APP_SELECTION", "DUPLICATE", "Pilihan sudah ada; tidak ditambahkan dua kali.")
+                        current.copy(
+                            targetAppsLoading = false,
+                            pickerOutcome = "DUPLICATE",
                             targetAppsMessage = "Aplikasi tersebut sudah ada dalam daftar pilihan.",
                         )
+                    }
                     else -> {
                         val newCount = current.selectableTargetApps.size + 1
                         recordDiagnosticEvent("APP_SELECTION", "ADDED", "Satu pilihan baru ditambahkan. Jumlah pilihan: " + newCount + ".")
