@@ -1,0 +1,134 @@
+# AI Evaluation Log — Quran First
+
+**Workstream:** Local Quran recitation/content evaluation feasibility  
+**Branch:** `feat/ai-local-evaluation`  
+**Purpose:** Record non-sensitive project-level evidence for model/runtime evaluation. This file is not a storage location for audio, transcripts, private datasets, or user diagnostics.
+
+## 1. Evidence and privacy rules
+
+- Do not commit raw recordings, audio buffers, transcripts, recognized words, phonemes, embeddings, confidence values tied to speakers, raw model tensors, voice-derived diagnostics, or private labels.
+- Keep private or consent-controlled datasets in the approved access-controlled environment with documented purpose, access, retention, and deletion.
+- Repository records may contain non-identifying aggregate counts, dataset/split manifest identifiers and checksums, model/runtime revisions and checksums, license references, metrics, confidence intervals, and evidence links approved for sharing.
+- Do not upload private evaluation inputs to GitHub Actions. Use CI only with synthetic/public/cleared fixtures and compatible runners. Device/offline tests must name their controlled environment.
+- Do not report an evaluation as PASS when the model, dataset, reviewer, or required test is absent. Use NOT_RUN, BLOCKED, INCONCLUSIVE, or FAIL as appropriate.
+- This log records evidence, not approval. Decision Register status and explicit product-owner decisions remain authoritative.
+
+## 2. Current checkpoint
+
+<badge-placeholder/>
+
+| Area | Required evidence | Current status | Notes |
+|---|---|---|---|
+| Evaluation harness | Reproducible offline runner and versioned run output | NOT_RUN | No verified benchmark result recorded in this log |
+| Candidate model | Exact revision, artifact hashes, tokenizer/vocabulary, output contract | NOT_RUN | No production model selected |
+| Runtime and native assets | Exact version/ABI, binaries, dependencies, build provenance, checksum | NOT_RUN | DEC-010 remains OPEN |
+| Licensing and provenance | Model, code, tokenizer, runtime, data, conversion, and derived-asset rights | NOT_RUN | Public availability is not commercial clearance |
+| Dataset governance | Consent/rights, purpose, access, retention, deletion owner | NOT_RUN | Keep recordings outside GitHub |
+| Data partitions | Speaker-disjoint train/dev/calibration/final test and locked challenge manifest | NOT_RUN | Do not tune on final test |
+| Ground truth | Rubric, qualified reviewers, adjudication, disagreement handling | NOT_RUN | Required for qualification-related claims |
+| Content/sequence quality | Coverage, order, omissions, insertions, substitutions, repetitions, incomplete passages | NOT_RUN | WER/CER are supporting diagnostics only |
+| Safety-critical metrics | False-qualified, false-not-qualified, uncertain, technical failure, confidence intervals | NOT_RUN | DEC-012 remains BLOCKED |
+| Calibration | Calibration method, reliability report, frozen thresholds | NOT_RUN | No numeric threshold approved |
+| Pronunciation/tajwid | Separate annotated data and class-specific expert approval | NOT_RUN | DEC-013 is DEFERRED |
+| Device performance | Load time, p50/p90/p95 latency, memory, size, battery, thermal behavior | NOT_RUN | Test low/mid/high device classes |
+| Offline and privacy | Network-disabled inference and network inspection | NOT_RUN | No outbound user or voice-derived data |
+| Decision review | ML/Android, qualified Quran reviewer, privacy/licensing, product-owner review as applicable | NOT_RUN | No production approval |
+
+## 3. Decision Register snapshot
+
+Re-check `docs/DECISION-REGISTER.md` before each evaluation cycle.
+
+| Decision | Recorded status | Evidence still required |
+|---|---|---|
+| DEC-010 — AI model/runtime baseline | OPEN | Exact revisions/checksums, model/code/runtime/tokenizer rights and provenance, offline test, device benchmark |
+| DEC-011 — Qualification policy | BLOCKED | Product rules and qualified Quran reviewer approval for completion, accepted variants, waqf/resumption, retries, and feedback |
+| DEC-012 — Quality threshold/challenge set | BLOCKED | Pre-registered false-qualified risk target, challenge-set size, statistical method, held-out results, confidence intervals |
+| DEC-013 — Tajwid/pronunciation | DEFERRED | Separate feature definitions, annotated ground truth, class metrics, accepted variants, qualified approval |
+| DEC-017 — Local-data/SDK baseline | DECIDED | Preserve no remote analytics/crash/ads and no outbound user-linked data; verify every release/build |
+
+This table is a checkpoint, not a substitute for the live register. Update it only when the authoritative Decision Register changes.
+
+## 4. Candidate model and runtime manifest
+
+Do not treat a candidate as selected until exact revisions and rights have been reviewed.
+
+| Item | Candidate / exact revision | SHA-256 | License/provenance review | Status |
+|---|---|---|---|---|
+| Quran ASR tiny baseline | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Quran ASR small comparator | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Independent Arabic/Quran comparator | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Inference runtime | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Tokenizer / vocabulary | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Preprocessing / conversion / quantization tools | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Quran reference and passage mapping | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+
+Record source URL, exact revision/commit, file hashes, artifact provenance, commercial-use and redistribution terms, ABI/build details, and reviewer/date in the controlled manifest. Do not infer rights from a model-card badge.
+
+## 5. Dataset and evaluation manifest
+
+Metadata only. Never add audio files, speaker names, contact details, or identifiable annotations to this table.
+
+| Dataset/split ID | Purpose | Speaker/session separation | Sample count | Manifest checksum | Rights/consent status |
+|---|---|---|---:|---|---|
+| TRAIN | Model training or adaptation | TBD | TBD | TBD | NOT_REVIEWED |
+| DEV | Development and error analysis | TBD | TBD | TBD | NOT_REVIEWED |
+| CALIBRATION | Calibration and threshold selection | TBD | TBD | TBD | NOT_REVIEWED |
+| HELD_OUT_TEST | Final generalization estimate | Speaker-disjoint | TBD | TBD | NOT_REVIEWED |
+| CRITICAL_CHALLENGE | False-qualified risk challenge set | Locked; no tuning | TBD | TBD | NOT_REVIEWED |
+
+Required controls:
+- Define task and label rubric before collection/annotation.
+- Record consent, purpose, rights, access group, retention, and deletion plan in the approved governance record.
+- Keep speakers disjoint between train and final test; separate sessions/passages where feasible.
+- Maintain adjudication and disagreement records without exposing identities.
+- Lock the final test and challenge manifests/checksums before the final evaluation.
+- Pre-register statistical analysis and thresholds before observing final test results.
+
+## 6. Evaluation cycle record
+
+Duplicate for each cycle. Do not include raw audio, transcript, speaker identity, or other personal data.
+
+### Cycle — [cycle ID]
+
+- Date / responsible owner: [date, role]
+- Branch / source commit: [branch, SHA]
+- Model / runtime / preprocessing / reference revisions: [exact versions]
+- Artifact manifest/checksum: [approved manifest reference]
+- Dataset and split manifest version/checksum: [metadata only]
+- Environment: [device class, model, OS/API, ABI, power/thermal conditions]
+- Network condition: [disabled / controlled / other with reason]
+- Test stage: [A / B / C / D / E]
+- Test scope and pre-registered criteria: [criteria]
+- Sample counts: [by partition, error type, and approved grouping]
+- Results: [metrics, confidence intervals, calibration, uncertainty]
+- Resource measurements: [load time, latency percentiles, peak memory, package size, battery, thermal]
+- Privacy/network result: [method and evidence reference]
+- License/provenance review: [status, reviewer, date]
+- Tests NOT_RUN / BLOCKED / INCONCLUSIVE: [items and reasons]
+- Known limitations / defects: [summary]
+- Reviewer/adjudication: [role, decision, date]
+- Recommended outcome: [PASS_FOR_LIMITED_SHADOW_EVALUATION / REVISE_AND_RETEST / NO_GO_FOR_AUTOMATIC_QUALIFICATION]
+
+## 7. Metric reporting requirements
+
+For every comparable run, report as applicable:
+- false-qualified count/rate with numerator, denominator, and confidence interval;
+- false-not-qualified count/rate;
+- uncertain and technical-failure counts/rates with reason categories;
+- passage coverage and sequence results, including omissions, insertions, substitutions, repetitions, and incomplete attempts;
+- class-wise precision/recall and false-flag/missed-error rates for any separately approved pronunciation feature;
+- calibration method and calibration metrics;
+- sample counts, speaker/session/device distribution, subgroup limitations, and any partition overlap;
+- latency percentiles, model load time, memory, model/package size, battery, thermal behavior, and quantization impact.
+
+Do not report aggregate accuracy alone. Do not equate WER/CER with religious or pronunciation correctness. If the critical test sample is too small for the intended risk bound, state that risk remains unproven.
+
+## 8. Exit decision
+
+Use the outcomes defined in `docs/PROTOTYPE-AI-VERIFICATION.md`:
+
+- **PASS_FOR_LIMITED_SHADOW_EVALUATION:** evidence supports only a bounded non-gating shadow evaluation within the tested scope.
+- **REVISE_AND_RETEST:** a plausible approach remains, but defined defects or evidence gaps must be addressed.
+- **NO_GO_FOR_AUTOMATIC_QUALIFICATION:** current evidence does not support automatic qualification; do not enable access release based on this model.
+
+Any outcome must identify evidence, versions, test scope, limitations, owners, and date. A positive prototype outcome is not production approval and does not enable Focus control or verified progress.
