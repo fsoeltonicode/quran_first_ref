@@ -1,6 +1,6 @@
 # ADR-0006: Finite Supported-App Picker for the Android Prototype
 
-- **Status:** SUPERSEDED by [ADR-0007](0007-user-mediated-system-app-picker.md) on 28 December 2026. Retained as a historical record of the earlier two-app experiment; it is not the current product requirement.
+- **Status:** SUPERSEDED by [ADR-0007](0007-user-mediated-system-app-picker.md) on 28 December 2026, then [ADR-0008](0008-in-app-launcher-catalog-picker.md) on 29 December 2026. Retained as a historical record of the earlier finite-catalog experiment.
 - **Date:** 28 December 2026
 - **Decision owner:** Product owner + Android lead
 - **Scope:** Let users choose one or more supported installed apps for a prototype focus session without enumerating the device's complete installed-app inventory.

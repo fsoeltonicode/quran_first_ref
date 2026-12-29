@@ -188,7 +188,7 @@ Implementation direction:
 
 - Use a small native Kotlin Android project. Keep this feasibility prototype separate from production modules.
 - Start with capability/status UI and a developer-only fixed test package allowlist. Do not present the allowlist as the final app picker.
-- Test the narrowest package visibility or user-mediated selection. Do not add `QUERY_ALL_PACKAGES` by default.
+- The current device-prototype picker uses the owner-approved scoped launcher query in ADR-0008. Do not add `QUERY_ALL_PACKAGES`; re-check Play policy before proposing any broader visibility change.
 - Test `UsageStatsManager` / `UsageEvents` for foreground observations with bounded lookback, deduplication, and explicit stale/unknown states.
 - Test `SYSTEM_ALERT_WINDOW` and `TYPE_APPLICATION_OVERLAY`. Expose honest states such as requested, attached, visible, removed, failed, and unknown.
 - Implement the focus state machine as pure Kotlin logic with deterministic unit tests before coupling it to Android services.
@@ -323,20 +323,20 @@ Next validation:
 11. Continue with permission-loss, process-death, force-stop, reboot, latency, battery, OEM, and Play-policy evidence. Do not add persistence, boot receiver, or timer until their decisions and invariants are approved.
 
 
-## 10. User-mediated all-launcher-app picker — 28 December 2026
+## 10. In-app launcher catalog — ADR-0008 / updated DEC-026, 29 December 2026
 
-The product owner approved ADR-0007 / DEC-026 for a **device-feasibility prototype only**. The product requirement is that users can choose any app normally opened from the device's app drawer/home screen, not only WhatsApp and Shopee.
+The product owner approved an internal launcher catalog for the Android device-feasibility prototype after the system-mediated picker returned selected components but no readable names/icons on Samsung Galaxy A52 / Android 14. This is a scoped experiment, not production or Google Play approval.
 
 Implementation:
-- Launch Android `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent.
-- Read the selected explicit component from the Activity result. Do not start the selected activity.
-- Exclude Quran First itself; deduplicate multiple launcher activities from the same package.
-- Resolve a display label for only the selected component. If Android package visibility prevents that lookup, show the returned package identifier as a fallback.
-- Keep the selection and selected labels in process memory only. Send only the selected package/label list to the private focus service.
-- The manifest must not declare `QUERY_ALL_PACKAGES` or broad `<queries>`. Do not call `queryIntentActivities()`, `getInstalledApplications()` or `getInstalledPackages()` from Quran First to collect a device-wide list.
-- If the system picker is unavailable, show an explanation. Do not use a broad-query fallback.
+- Declare only a scoped `<queries><intent>` signature for `ACTION_MAIN` + `CATEGORY_LAUNCHER`; do not declare `QUERY_ALL_PACKAGES`.
+- After the user taps Tambah aplikasi, the Android platform adapter calls `PackageManager.queryIntentActivities()`, then loads label/icon from each matching `ResolveInfo`.
+- Exclude Quran First, deduplicate multiple launcher activities by package, and display a searchable multi-select catalog.
+- Only checked rows become selected Focus targets and enter the Focus session service.
+- Keep the full catalog in memory only while the dialog is open; clear it when the dialog closes. Do not persist, log, export or transmit catalog entries, app labels, package IDs or icon bytes.
+- Do not call `getInstalledApplications()` or `getInstalledPackages()`; the Compose UI does not call PackageManager directly.
+- The previous `ACTION_PICK_ACTIVITY` flow and local alias prompt are no longer the active picker experience. ADR-0007 is retained as historical decision evidence; ADR-0008 governs the current prototype.
 
-The previous WhatsApp/Shopee tests remain historical overlay evidence only; they are no longer the app-picker source of truth. Physical validation is still required on the Samsung Galaxy A52 / Android 14 and other OEMs. Test launcher aliases, label fallback, cancellation, repeated selection, uninstall/reinstall, selected vs unselected app overlay, and lifecycle behavior. Google Play policy approval is not established; DEC-003 and the distribution gate remain open. No PR merge to `main` is authorized.
+Google Play also restricts alternative methods that approximate broad app visibility. Written policy review remains required before any distribution claim. Validate the exact CI APK on Samsung Galaxy A52 / Android 14 and across the Android/OEM matrix. Test catalog coverage, labels/icons, search, multiple selections, removal, temporary-list clearing, only-selected session forwarding, and diagnostics/export/network privacy. No PR merge to `main` is authorized.
 
 
 ## 11. Detailed Android Focus report — schema version 2

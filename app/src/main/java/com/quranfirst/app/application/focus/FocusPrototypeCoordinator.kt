@@ -17,15 +17,15 @@ data class ForegroundAppObservation(
 data class SelectableTargetApp(
     val packageName: String,
     val displayName: String,
-    /** Exact launcher component selected through Android's system picker. */
+    /** Launcher activity associated with this package in Android's in-app catalog. */
     val activityClassName: String = "",
-    /** PNG icon captured from LauncherApps for this selected package only. */
+    /** PNG icon loaded locally from the matching Android ResolveInfo. */
     val iconPngBase64: String = "",
     /** False when Android could not provide a trustworthy label and icon. */
     val metadataComplete: Boolean = true,
     /** Sanitized, package-free outcomes from the metadata lookup pipeline. */
     val metadataDiagnostics: List<TargetAppMetadataDiagnostic> = emptyList(),
-    /** True when displayName is a user-provided, process-local alias. */
+    /** Legacy process-local alias flag; the active in-app picker does not request aliases. */
     val customDisplayName: Boolean = false,
 )
 
@@ -73,6 +73,7 @@ data class FocusDiagnosticSnapshot(
 
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
+    fun launchableTargetApps(): List<SelectableTargetApp>
     fun resolveSelectedTargetApp(packageName: String, activityClassName: String): SelectableTargetApp?
     fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation?
     fun startFocusSession(selectedTargetApps: List<SelectableTargetApp>): FocusSessionStartOutcome
@@ -87,6 +88,9 @@ data class FocusPrototypeUiState(
     val overlayPermissionGranted: Boolean = false,
     val selectableTargetApps: List<SelectableTargetApp> = emptyList(),
     val selectedTargetPackages: Set<String> = emptySet(),
+    /** Launcher catalog exists only while the in-app picker is open. */
+    val launchableTargetApps: List<SelectableTargetApp> = emptyList(),
+    val targetAppPickerOpen: Boolean = false,
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
@@ -101,6 +105,7 @@ data class FocusPrototypeUiState(
 ) {
     val canProbeForegroundEvent: Boolean
         get() = !targetAppsLoading &&
+            !targetAppPickerOpen &&
             usageAccessGranted &&
             selectedTargetPackages.isNotEmpty()
 
@@ -114,6 +119,7 @@ data class FocusPrototypeUiState(
 
     val canStartFocusSession: Boolean
         get() = !targetAppsLoading &&
+            !targetAppPickerOpen &&
             usageAccessGranted &&
             overlayPermissionGranted &&
             selectedTargetPackages.isNotEmpty() &&
@@ -122,7 +128,8 @@ data class FocusPrototypeUiState(
 
     val focusSessionEligibilityMessage: String
         get() = when {
-            targetAppsLoading -> "Sedang menambahkan aplikasi pilihan. Sesi dapat dimulai setelah selesai."
+            targetAppPickerOpen -> "Tutup daftar aplikasi sebelum memulai sesi fokus uji."
+            targetAppsLoading -> "Sedang memuat daftar aplikasi pilihan. Sesi dapat dimulai setelah selesai."
             selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
             !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi fokus uji."
             !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi fokus uji."
@@ -205,7 +212,161 @@ class FocusPrototypeCoordinator(
     }
 
     /**
-     * Adds only the activity explicitly returned by Android's system picker.
+     * Loads the launcher catalog only after the user opens the in-app picker.
+     * The list is temporary presentation data and is cleared when the picker
+     * closes. Only checked entries become selected Focus targets.
+     */
+    fun openTargetAppPicker() {
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        if (runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            runtimeStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            updateState {
+                it.copy(targetAppsMessage = "Hentikan sesi aktif sebelum mengubah pilihan aplikasi.")
+            }
+            return
+        }
+        if (state().targetAppsLoading) return
+
+        updateState {
+            it.copy(
+                targetAppsLoading = true,
+                targetAppPickerOpen = false,
+                launchableTargetApps = emptyList(),
+                targetAppsMessage = "Memuat aplikasi yang tersedia di perangkat...",
+            )
+        }
+        worker.execute {
+            val loaded = runCatching { gateway.launchableTargetApps() }
+            loaded.onSuccess { apps ->
+                val normalizedApps = apps
+                    .asSequence()
+                    .filter { it.packageName.isNotBlank() }
+                    .distinctBy { it.packageName }
+                    .sortedBy { it.displayName.lowercase() }
+                    .toList()
+                val availablePackages = normalizedApps.mapTo(linkedSetOf()) { it.packageName }
+                recordDiagnosticEvent(
+                    "APP_CATALOG",
+                    "LOADED",
+                    "Daftar launcher dimuat secara lokal dan sementara.",
+                )
+                updateState { current ->
+                    val remainingSelections = current.selectableTargetApps.filter {
+                        it.packageName in availablePackages
+                    }
+                    val remainingPackages = current.selectedTargetPackages intersect availablePackages
+                    val removedUnavailableSelection =
+                        remainingSelections.size != current.selectableTargetApps.size
+                    current.copy(
+                        selectableTargetApps = remainingSelections,
+                        selectedTargetPackages = remainingPackages,
+                        launchableTargetApps = normalizedApps,
+                        targetAppPickerOpen = true,
+                        targetAppsLoading = false,
+                        targetAppsMessage = when {
+                            removedUnavailableSelection ->
+                                "Pilihan yang tidak lagi tersedia di launcher telah dihapus. Pilih aplikasi yang ingin dibatasi, lalu tekan Selesai."
+                            normalizedApps.isEmpty() ->
+                                "Tidak ada aplikasi dengan ikon launcher yang dapat ditampilkan."
+                            else ->
+                                "Pilih aplikasi yang ingin dibatasi, lalu tekan Selesai."
+                        },
+                    )
+                }
+            }.onFailure {
+                recordDiagnosticEvent(
+                    "APP_CATALOG",
+                    "FAILED",
+                    "Daftar launcher tidak dapat dimuat.",
+                )
+                updateState {
+                    it.copy(
+                        launchableTargetApps = emptyList(),
+                        targetAppPickerOpen = false,
+                        targetAppsLoading = false,
+                        targetAppsMessage = "Daftar aplikasi tidak dapat dimuat. Coba buka pemilih kembali.",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Clears the full temporary launcher catalog when the picker is dismissed. */
+    fun closeTargetAppPicker() {
+        updateState {
+            it.copy(
+                launchableTargetApps = emptyList(),
+                targetAppPickerOpen = false,
+                targetAppsLoading = false,
+                targetAppsMessage = if (it.selectableTargetApps.isEmpty()) {
+                    "Belum ada aplikasi dipilih. Tambahkan aplikasi dari daftar."
+                } else {
+                    "Pilihan aplikasi diperbarui."
+                },
+            )
+        }
+    }
+
+    /** Adds/removes only a row currently present in the in-memory launcher catalog. */
+    fun setCatalogTargetAppSelected(packageName: String, selected: Boolean) {
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        if (runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            runtimeStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            updateState {
+                it.copy(targetAppsMessage = "Hentikan sesi aktif sebelum mengubah pilihan aplikasi.")
+            }
+            return
+        }
+
+        val current = state()
+        val candidate = current.launchableTargetApps.firstOrNull {
+            it.packageName == packageName
+        }
+        if (!current.targetAppPickerOpen || candidate == null) {
+            updateState {
+                it.copy(targetAppsMessage = "Aplikasi tidak tersedia dalam daftar yang sedang dibuka.")
+            }
+            return
+        }
+
+        if (selected && current.selectedTargetPackages.contains(packageName)) return
+        if (!selected && !current.selectedTargetPackages.contains(packageName)) return
+
+        recordDiagnosticEvent(
+            "APP_SELECTION",
+            if (selected) "ADDED_FROM_CATALOG" else "REMOVED_FROM_CATALOG",
+            "Pilihan launcher diperbarui secara lokal; identitas tidak dicatat.",
+        )
+        updateState { latest ->
+            if (selected) {
+                if (latest.selectedTargetPackages.contains(packageName)) {
+                    latest
+                } else {
+                    latest.copy(
+                        selectableTargetApps = (latest.selectableTargetApps + candidate)
+                            .distinctBy { it.packageName }
+                            .sortedBy { it.displayName.lowercase() },
+                        selectedTargetPackages = latest.selectedTargetPackages + packageName,
+                        targetAppsMessage = "Aplikasi ditambahkan ke pilihan.",
+                    )
+                }
+            } else {
+                latest.copy(
+                    selectableTargetApps = latest.selectableTargetApps.filterNot {
+                        it.packageName == packageName
+                    },
+                    selectedTargetPackages = latest.selectedTargetPackages - packageName,
+                    targetAppsMessage = "Aplikasi dihapus dari pilihan.",
+                )
+            }
+        }
+    }
+
+    /**
+     * Legacy selected-component enrichment path retained for resolver regression
+     * tests; the active UI uses openTargetAppPicker() and the scoped launcher catalog.
      * The package manager lookup is scoped to this one selected component.
      */
     fun addSelectedTargetApp(packageName: String, activityClassName: String) {
@@ -622,7 +783,7 @@ class FocusPrototypeCoordinator(
             runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 runtimeStatus == FocusSessionRuntimeStatus.STARTING ->
                 FocusSessionStartOutcome.SessionAlreadyActive
-            current.targetAppsLoading ->
+            current.targetAppsLoading || current.targetAppPickerOpen ->
                 FocusSessionStartOutcome.TargetAppsLoading
             current.selectedTargetPackages.isEmpty() || current.selectableTargetApps.isEmpty() ->
                 FocusSessionStartOutcome.TargetAppSelectionRequired
@@ -643,7 +804,11 @@ class FocusPrototypeCoordinator(
             FocusSessionStartOutcome.TargetAppSelectionRequired ->
                 "Pilih minimal satu aplikasi yang ingin dibatasi sebelum memulai sesi."
             FocusSessionStartOutcome.TargetAppsLoading ->
-                "Tunggu sampai aplikasi target selesai ditambahkan sebelum memulai sesi."
+                if (current.targetAppPickerOpen) {
+                    "Tutup daftar aplikasi sebelum memulai sesi fokus."
+                } else {
+                    "Tunggu sampai aplikasi target selesai ditambahkan sebelum memulai sesi."
+                }
             FocusSessionStartOutcome.SelectedTargetAppsUnavailable ->
                 "Salah satu aplikasi pilihan tidak lagi tersedia. Hapus pilihan itu, lalu pilih kembali dari Android."
             FocusSessionStartOutcome.SessionAlreadyActive ->

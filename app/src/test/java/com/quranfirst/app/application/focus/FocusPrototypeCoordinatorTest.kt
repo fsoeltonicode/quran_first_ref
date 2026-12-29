@@ -8,6 +8,160 @@ import org.junit.Test
 
 class FocusPrototypeCoordinatorTest {
     @Test
+    fun opensInAppLauncherCatalogWithoutSelectingAnythingAndClearsItOnClose() {
+        val apps = listOf(
+            SelectableTargetApp("com.sample.reader", "Sample Reader", "com.sample.reader.Launcher", "icon-reader"),
+            SelectableTargetApp("com.sample.maps", "Sample Maps", "com.sample.maps.Launcher", "icon-maps"),
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(launchableApps = apps),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.openTargetAppPicker()
+
+        assertTrue(coordinator.state().targetAppPickerOpen)
+        assertEquals(apps, coordinator.state().launchableTargetApps)
+        assertTrue(coordinator.state().selectableTargetApps.isEmpty())
+        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
+
+        coordinator.closeTargetAppPicker()
+
+        assertFalse(coordinator.state().targetAppPickerOpen)
+        assertTrue(coordinator.state().launchableTargetApps.isEmpty())
+        assertTrue(coordinator.state().selectableTargetApps.isEmpty())
+    }
+
+    @Test
+    fun catalogSelectionAddsOnlyCheckedAppsAndRemovalUpdatesTheSelectedSet() {
+        val reader = SelectableTargetApp(
+            "com.sample.reader",
+            "Sample Reader",
+            "com.sample.reader.Launcher",
+            "reader-icon",
+        )
+        val maps = SelectableTargetApp(
+            "com.sample.maps",
+            "Sample Maps",
+            "com.sample.maps.Launcher",
+            "maps-icon",
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(launchableApps = listOf(reader, maps)),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.openTargetAppPicker()
+        coordinator.setCatalogTargetAppSelected(reader.packageName, true)
+        coordinator.setCatalogTargetAppSelected(maps.packageName, true)
+        coordinator.setCatalogTargetAppSelected(reader.packageName, false)
+
+        assertEquals(listOf(maps), coordinator.state().selectableTargetApps)
+        assertEquals(setOf(maps.packageName), coordinator.state().selectedTargetPackages)
+        assertTrue(coordinator.state().targetAppPickerOpen)
+    }
+
+    @Test
+    fun openingCatalogDropsPreviouslySelectedPackagesThatAreNoLongerLaunchable() {
+        val stillAvailable = SelectableTargetApp(
+            "com.sample.reader",
+            "Sample Reader",
+            "com.sample.reader.Launcher",
+            "reader-icon",
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(launchableApps = listOf(stillAvailable)),
+            FocusSessionStateStore(),
+        )
+        coordinator.addSelectedTargetApp(
+            "com.instagram.android",
+            "com.instagram.android.MainActivity",
+        )
+        assertEquals(setOf("com.instagram.android"), coordinator.state().selectedTargetPackages)
+
+        coordinator.openTargetAppPicker()
+
+        assertTrue(coordinator.state().targetAppPickerOpen)
+        assertEquals(emptyList<SelectableTargetApp>(), coordinator.state().selectableTargetApps)
+        assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
+        assertEquals(listOf(stillAvailable), coordinator.state().launchableTargetApps)
+    }
+
+    @Test
+    fun catalogIdentityAndLabelsNeverEnterDiagnosticEvents() {
+        val app = SelectableTargetApp(
+            "org.private.userapp",
+            "Private User App",
+            "org.private.userapp.Launcher",
+            "icon",
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(launchableApps = listOf(app)),
+            FocusSessionStateStore(),
+        )
+
+        coordinator.openTargetAppPicker()
+        coordinator.setCatalogTargetAppSelected(app.packageName, true)
+
+        val diagnostics = coordinator.diagnosticSnapshot().events.toString()
+        assertFalse(diagnostics.contains(app.packageName))
+        assertFalse(diagnostics.contains(app.displayName))
+        assertFalse(diagnostics.contains(app.activityClassName))
+    }
+
+    @Test
+    fun sessionReceivesOnlyAppsCheckedInTheInternalLauncherPicker() {
+        val reader = SelectableTargetApp(
+            "com.sample.reader",
+            "Sample Reader",
+            "com.sample.reader.Launcher",
+            "reader-icon",
+        )
+        val maps = SelectableTargetApp(
+            "com.sample.maps",
+            "Sample Maps",
+            "com.sample.maps.Launcher",
+            "maps-icon",
+        )
+        val gateway = FakeGateway(
+            capabilities = FocusPrototypeCapabilities(true, true),
+            startOutcome = FocusSessionStartOutcome.Started,
+            launchableApps = listOf(reader, maps),
+        )
+        val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
+
+        coordinator.openTargetAppPicker()
+        coordinator.setCatalogTargetAppSelected(maps.packageName, true)
+        coordinator.closeTargetAppPicker()
+        val outcome = coordinator.startFocusSession()
+
+        assertEquals(FocusSessionStartOutcome.Started, outcome)
+        assertEquals(listOf(maps), gateway.startedTargetApps)
+    }
+
+    @Test
+    fun activeSessionPreventsOpeningOrChangingTheInAppCatalog() {
+        val store = FocusSessionStateStore()
+        val app = SelectableTargetApp(
+            "com.sample.reader",
+            "Sample Reader",
+            "com.sample.reader.Launcher",
+            "icon",
+        )
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(launchableApps = listOf(app)),
+            store,
+        )
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+
+        coordinator.openTargetAppPicker()
+
+        assertFalse(coordinator.state().targetAppPickerOpen)
+        assertTrue(coordinator.state().launchableTargetApps.isEmpty())
+        assertTrue(coordinator.state().targetAppsMessage.contains("Hentikan sesi aktif"))
+    }
+
+    @Test
     fun refreshCapabilitiesUpdatesPresentationState() {
         val gateway = FakeGateway(
             capabilities = FocusPrototypeCapabilities(
@@ -554,6 +708,7 @@ class FocusPrototypeCoordinatorTest {
         private val activityClassOverrides: Map<String, String> = emptyMap(),
         private val metadataComplete: Boolean = true,
         private val metadataDiagnostics: List<TargetAppMetadataDiagnostic> = emptyList(),
+        private val launchableApps: List<SelectableTargetApp> = emptyList(),
     ) : FocusPrototypeGateway {
         var resolveCalled = false
         var foregroundProbeCalled = false
@@ -563,6 +718,8 @@ class FocusPrototypeCoordinatorTest {
         var startedTargetApps: List<SelectableTargetApp>? = null
 
         override fun readCapabilities(): FocusPrototypeCapabilities = capabilities
+
+        override fun launchableTargetApps(): List<SelectableTargetApp> = launchableApps
 
         override fun resolveSelectedTargetApp(
             packageName: String,

@@ -42,7 +42,8 @@ fun QuranFirstHome(
     onStopFocusSession: () -> Unit,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
-    onRenameTargetApp: (String, String) -> Unit,
+    onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onDismissTargetAppPicker: () -> Unit,
     onExport: (String?) -> Unit,
 ) {
     val createDocument = rememberLauncherForActivityResult(
@@ -72,7 +73,8 @@ fun QuranFirstHome(
             onStopFocusSession = onStopFocusSession,
             onAddTargetApp = onAddTargetApp,
             onTargetAppSelectionChanged = onTargetAppSelectionChanged,
-            onRenameTargetApp = onRenameTargetApp,
+            onCatalogTargetAppSelectionChanged = onCatalogTargetAppSelectionChanged,
+            onDismissTargetAppPicker = onDismissTargetAppPicker,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
         )
     }
@@ -91,7 +93,8 @@ private fun QuranFirstContent(
     onStopFocusSession: () -> Unit,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
-    onRenameTargetApp: (String, String) -> Unit,
+    onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onDismissTargetAppPicker: () -> Unit,
     onExport: () -> Unit,
 ) {
     Column(
@@ -114,7 +117,8 @@ private fun QuranFirstContent(
             state = state,
             onAddApp = onAddTargetApp,
             onSelectionChanged = onTargetAppSelectionChanged,
-            onRenameApp = onRenameTargetApp,
+            onCatalogSelectionChanged = onCatalogTargetAppSelectionChanged,
+            onDismissPicker = onDismissTargetAppPicker,
         )
 
         Card(
@@ -171,7 +175,7 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("3. Uji sesi fokus latar belakang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Service berjalan terpisah dari layar Quran First. Ketika salah satu aplikasi yang Anda pilih dari layar Android terdeteksi di depan, service mencoba memasang overlay pada area aplikasi target.")
+                Text("Service berjalan terpisah dari layar Quran First. Ketika salah satu aplikasi yang Anda pilih dari daftar Quran First terdeteksi di depan, service mencoba memasang overlay pada area aplikasi target.")
                 Spacer(Modifier.height(8.dp))
                 Text("Ini masih uji overlay otomatis: belum ada konten tilawah, verifikasi bacaan, pemberian waktu akses, atau penguncian oleh sistem Android. Navigasi Android dan tombol Hentikan sesi tetap tersedia.")
                 Spacer(Modifier.height(8.dp))
@@ -218,7 +222,7 @@ private fun QuranFirstContent(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
-                text = "Privasi: pengguna memilih aplikasi satu per satu melalui layar Android. Quran First tidak memindai seluruh daftar aplikasi. Identitas aplikasi pilihan hanya digunakan sementara di perangkat selama sesi uji dan tidak dikirim ke server atau laporan diagnostik.",
+                text = "Privasi: daftar aplikasi peluncur dibaca secara lokal hanya saat pemilih dibuka. Daftar sementara tidak disimpan, dikirim, atau diekspor. Hanya aplikasi yang Anda pilih yang digunakan dalam sesi uji.",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,

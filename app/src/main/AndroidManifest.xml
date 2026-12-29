@@ -3,7 +3,15 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- No package inventory permission or query. Users select apps in Android's system picker. -->
+    <!-- Launcher-target visibility for the explicitly user-facing Focus picker.
+         This is scoped to activities with MAIN + LAUNCHER filters; no
+         QUERY_ALL_PACKAGES permission is requested. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <!-- Usage stats is an AppOp-controlled special access. The user grants it
          explicitly in Settings; this declaration does not grant it silently. -->
@@ -29,7 +37,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started local focus session that observes only apps explicitly chosen by the user in Android's system picker, to support a visible Quran-first session." />
+                android:value="User-started local focus session that observes only apps explicitly chosen by the user in Quran First's app picker, to support a visible Quran-first session." />
         </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

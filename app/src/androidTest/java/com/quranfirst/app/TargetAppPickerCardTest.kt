@@ -3,18 +3,21 @@ package com.quranfirst.app
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Base64
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import org.junit.Assert.assertEquals
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.presentation.focus.TargetAppPickerCard
 import com.quranfirst.app.ui.theme.QuranFirstTheme
 import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,11 +26,10 @@ class TargetAppPickerCardTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun everySelectedAppDisplaysItsOwnFriendlyNamePackageAndDecodedIcon() {
+    fun selectedAppsDisplayTheirFriendlyNamePackageAndNativeIcon() {
         val apps = listOf(
             testApp("com.sample.reader", "Sample Reader", Color.RED),
             testApp("com.sample.maps", "Sample Maps", Color.GREEN),
-            testApp("com.sample.media", "Sample Media", Color.BLUE),
         )
         composeRule.setContent {
             QuranFirstTheme {
@@ -38,7 +40,8 @@ class TargetAppPickerCardTest {
                     ),
                     onAddApp = {},
                     onSelectionChanged = { _, _ -> },
-                    onRenameApp = { _, _ -> },
+                    onCatalogSelectionChanged = { _, _ -> },
+                    onDismissPicker = {},
                 )
             }
         }
@@ -49,77 +52,68 @@ class TargetAppPickerCardTest {
             composeRule.onNodeWithText(app.displayName).assertIsDisplayed()
             composeRule.onNodeWithText(app.packageName).assertIsDisplayed()
         }
+        composeRule.onNodeWithText("Atur nama").assertDoesNotExist()
     }
 
     @Test
-    fun missingIconUsesNeutralInitialsUntilTheUserProvidesADisplayName() {
-        val app = SelectableTargetApp(
-            packageName = "com.sample.reader",
-            displayName = "Sample Reader",
-            activityClassName = "com.sample.reader.Launcher",
-            iconPngBase64 = "",
-            metadataComplete = false,
+    fun internalPickerShowsLauncherAppsAndReturnsCheckboxSelection() {
+        val apps = listOf(
+            testApp("com.sample.chat", "Sample Chat", Color.RED),
+            testApp("com.sample.maps", "Sample Maps", Color.GREEN),
         )
+        var selectedPackage: String? = null
+        var selectedValue: Boolean? = null
         composeRule.setContent {
             QuranFirstTheme {
                 TargetAppPickerCard(
                     state = FocusPrototypeUiState(
-                        selectableTargetApps = listOf(app),
-                        selectedTargetPackages = setOf(app.packageName),
+                        launchableTargetApps = apps,
+                        targetAppPickerOpen = true,
                     ),
                     onAddApp = {},
                     onSelectionChanged = { _, _ -> },
-                    onRenameApp = { _, _ -> },
-                )
-            }
-        }
-
-        composeRule.onNodeWithContentDescription(
-            "Ikon inisial aplikasi Sample Reader: SR",
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Ikon asli tidak tersedia; inisial dibuat dari nama tampilan.",
-        ).assertIsDisplayed()
-    }
-
-    @Test
-    fun userAliasProducesInitialsAndCanBeEdited() {
-        val app = SelectableTargetApp(
-            packageName = "com.example.messaging",
-            displayName = "WhatsApp Pribadi",
-            activityClassName = "com.example.messaging.Launcher",
-            metadataComplete = false,
-            customDisplayName = true,
-        )
-        var renamedPackage: String? = null
-        var renamedValue: String? = null
-        composeRule.setContent {
-            QuranFirstTheme {
-                TargetAppPickerCard(
-                    state = FocusPrototypeUiState(
-                        selectableTargetApps = listOf(app),
-                        selectedTargetPackages = setOf(app.packageName),
-                    ),
-                    onAddApp = {},
-                    onSelectionChanged = { _, _ -> },
-                    onRenameApp = { packageName, displayName ->
-                        renamedPackage = packageName
-                        renamedValue = displayName
+                    onCatalogSelectionChanged = { packageName, selected ->
+                        selectedPackage = packageName
+                        selectedValue = selected
                     },
+                    onDismissPicker = {},
                 )
             }
         }
 
-        composeRule.onNodeWithContentDescription(
-            "Ikon inisial aplikasi WhatsApp Pribadi: WP",
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("WP").assertIsDisplayed()
-        composeRule.onNodeWithText("Ubah nama").performClick()
-        composeRule.onNodeWithText("Nama tampilan").performTextInput(" Kerja")
-        composeRule.onNodeWithText("Simpan").performClick()
+        composeRule.onNodeWithText("Pilih aplikasi").assertIsDisplayed()
+        composeRule.onNodeWithText("Sample Chat").assertIsDisplayed()
+        composeRule.onNodeWithText("Sample Maps").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Pilih Sample Maps").performClick()
 
-        assertEquals("com.example.messaging", renamedPackage)
-        assertEquals("WhatsApp Pribadi Kerja", renamedValue)
+        assertEquals("com.sample.maps", selectedPackage)
+        assertEquals(true, selectedValue)
+    }
+
+    @Test
+    fun internalPickerCanSearchByFriendlyAppName() {
+        val apps = listOf(
+            testApp("com.sample.chat", "Sample Chat", Color.RED),
+            testApp("com.sample.maps", "Sample Maps", Color.GREEN),
+        )
+        composeRule.setContent {
+            QuranFirstTheme {
+                TargetAppPickerCard(
+                    state = FocusPrototypeUiState(
+                        launchableTargetApps = apps,
+                        targetAppPickerOpen = true,
+                    ),
+                    onAddApp = {},
+                    onSelectionChanged = { _, _ -> },
+                    onCatalogSelectionChanged = { _, _ -> },
+                    onDismissPicker = {},
+                )
+            }
+        }
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("Maps")
+        composeRule.onNodeWithText("Sample Maps").assertIsDisplayed()
+        composeRule.onNodeWithText("Sample Chat").assertDoesNotExist()
     }
 
     private fun testApp(packageName: String, displayName: String, color: Int) =

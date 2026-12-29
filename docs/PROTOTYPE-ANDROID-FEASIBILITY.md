@@ -7,13 +7,13 @@
 
 ## 1. Objective
 
-Prove or disprove the technical and distribution feasibility of Quran First's best-effort Blocking Overlay before full product implementation. This prototype is intentionally separate from Quran content and AI verification. It must not require real recitation, cloud services, accounts, analytics, or collection of the installed-app inventory.
+Prove or disprove the technical and distribution feasibility of Quran First's best-effort Blocking Overlay before full product implementation. This prototype is intentionally separate from Quran content and AI verification. It must not require real recitation, cloud services, accounts or analytics. A launcher catalog may be queried locally only while the user explicitly opens the target picker; the full result must never be persisted, logged, exported or transmitted.
 
 The prototype is not an unbypassable device lock. Android Home, Back, Overview, permission revocation, force-stop, uninstall, system UI, and other OS controls remain available.
 
 ## 2. Questions to answer
 
-1. Can Android's user-mediated launcher picker let users choose any normally launchable app without Quran First constructing or collecting an installed-app inventory?
+1. Can a scoped ACTION_MAIN + CATEGORY_LAUNCHER package-visibility query populate an in-app target picker with reliable labels/icons while limiting results to transient on-device selection?
 2. Can UsageStatsManager provide sufficiently timely foreground observations on tested Android versions and OEMs?
 3. Can TYPE_APPLICATION_OVERLAY provide a visible, touch-consuming barrier without interfering with protected system controls?
 4. Can the app maintain truthful state through process death, reboot, battery restrictions, permission revocation, and Android background-start restrictions?
@@ -22,7 +22,7 @@ The prototype is not an unbypassable device lock. Android Home, Back, Overview, 
 
 ## 3. Non-negotiable privacy and safety constraints
 
-- Do not collect, upload, or remotely store full installed-app inventories.
+- The only approved launcher-catalog read is the scoped query in ADR-0008 after an explicit user action. Keep the result in memory only while the picker is open; never persist, export, log, or transmit the full catalog.
 - Persist only app package identifiers the user explicitly selected, and keep this list in app-private local storage.
 - Foreground observations are transient processing state. Do not create or retain app-by-app usage histories.
 - Do not inspect the content or screen of covered third-party apps.
@@ -73,38 +73,31 @@ No component can attest that every interaction with a target app is available. T
 
 ### 5.3 App selection
 
-The current working APK remains the bounded test harness from ADR-0006 (WhatsApp and Shopee). It is not the product answer to the user's broader requirement.
+The active experiment is the **internal launcher catalog** approved in ADR-0008 / DEC-026.
 
-The next candidate experiment is a **system-mediated, one-app-at-a-time picker**:
+1. When the user explicitly taps Tambah aplikasi, the Android platform adapter queries PackageManager.queryIntentActivities() with an ACTION_MAIN + CATEGORY_LAUNCHER intent.
+2. The manifest declares only the matching `<queries><intent>` signature. No QUERY_ALL_PACKAGES permission is requested.
+3. For each matching ResolveInfo, read the activity/application label and launcher icon from Android. Exclude Quran First itself and deduplicate multiple launcher activities by package identifier.
+4. Display a searchable, multi-select list inside Quran First. Only checked rows become selected Focus targets; unchecking or removing an item removes it from the selected set.
+5. Keep the full catalog only in process memory while the dialog is open. Clear it when the user closes the dialog. The selected set is also transient in the current prototype. Pass only checked apps to the Focus service.
+6. Do not call getInstalledApplications() or getInstalledPackages(). The presentation layer must not call PackageManager directly.
+7. Do not include package identifiers, labels, launcher icons or the catalog in diagnostics, exports, CI artifacts or network requests.
 
-1. From an explicit "Tambah aplikasi" action, open Android's documented `Intent.ACTION_PICK_ACTIVITY`.
-2. Supply an `Intent.EXTRA_INTENT` for `ACTION_MAIN` with `CATEGORY_LAUNCHER`, so the system offers activities normally launched from the app drawer/home screen.
-3. On a successful result, read the returned explicit component and keep only its package identifier as the new selection. Do not start the selected activity.
-4. Let the user repeat the action to add more apps. Deduplicate by package identifier so apps with multiple launcher activities are not selected more than once.
-5. Keep the selected identifiers in the app's local in-memory session for this prototype. Do not create an app-usage history or send identifiers to logs, diagnostics, analytics or a server.
-6. When a selected package is uninstalled or no longer launchable, remove it or show an unavailable state; never start a session using stale package identifiers.
-
-Important limitations to measure:
-- The system picker may be absent or behave differently on some OEM Android builds. Handle `ActivityNotFoundException` and cancellation without crashing; do not silently switch to broad package enumeration.
-- The Android API returns the selected activity/component, not a guaranteed user-friendly app label or icon. Verify whether Quran First can resolve the label for the one package the user explicitly picked under Android 11+ package-visibility rules. If not, record the UX limitation rather than adding a broad `<queries><intent>` declaration as a shortcut.
-
-- **Owner-authorized diagnostic only (29 December 2026):** after the user selects a concrete launcher component, make one `LauncherApps.getActivityList(null, Process.myUserHandle())` call. Search only for the exact selected `ComponentName`, read label/icon only from that exact match, and discard the returned list immediately. The list must not be cached, shown, persisted, forwarded to the focus service, or included in logs/exports. Record only the activity count and fixed status tokens. If the call does not yield an exact match, continue the existing selected-package fallback. This is a diagnostic experiment, not approval for broad app inventory or a replacement picker.
-- The picker lists activities, not necessarily one row per app. Multiple launcher entries may point to one package.
-- The system picker is a technical possibility, not proof of Google Play compliance. Google Play also restricts alternative methods that approximate broad app visibility. Document why selecting and managing each app is part of Quran First's promoted core user-facing functionality and obtain an appropriate policy review before store distribution.
-
-Compare, but do not implement without separate approval:
-- An in-app list obtained through `<queries><intent>` for `ACTION_MAIN` + `CATEGORY_LAUNCHER` gives a smoother checklist, but can expose a broad set of launchable apps and may be considered an alternative way to approximate `QUERY_ALL_PACKAGES`.
-- `QUERY_ALL_PACKAGES` exposes the full package inventory and is restricted to specific core use cases. No evidence currently establishes Quran First's eligibility.
+Important limitations and policy gates:
+- ACTION_MAIN + CATEGORY_LAUNCHER returns apps with normal launcher entries; it does not promise every installed package or hidden/background component.
+- Device/OEM policy, work profiles, private spaces, disabled apps and launcher metadata may affect the returned rows.
+- A scoped intent query is narrower in Android API terms than QUERY_ALL_PACKAGES, but a result covering most launcher apps can approximate broad app visibility. Google Play restricts alternative methods that approximate broad visibility as well. ADR-0008 approval is for device-feasibility testing, not Play distribution. Obtain a written policy review before any release.
+- If Android supplies no usable label or icon for a particular row, show a neutral fallback and preserve target identity; do not ask users to maintain app-name aliases as the metadata-retrieval solution.
 
 Validation must include:
-- Confirm the system picker is available and returns a component on the Samsung Galaxy A52 / Android 14 device previously used for overlay tests.
-- Test Android 14, 15 and 16 AOSP/emulator builds plus representative Samsung, Xiaomi/Redmi, OPPO, vivo and realme devices.
-- Add multiple different apps, cancel selection, select an app with multiple launcher activities, uninstall a selected app, and verify package deduplication.
-- Verify friendly label/icon resolution for a user-selected package with the bounded `LauncherApps.getActivityList(null, currentUser)` diagnostic probe; confirm the exact selected component is matched and the temporary list is discarded.
-- Verify only selected packages are forwarded to the focus session and an unselected app never triggers the overlay.
-- Recheck Google Play policy and any required declaration before claiming that the experience is distributable.
+- Confirm the internal catalog opens and returns friendly labels/native icons on Samsung Galaxy A52 / Android 14.
+- Test Android 14, 15 and 16 plus representative Samsung, Xiaomi/Redmi, OPPO, vivo and realme devices.
+- Verify search, multi-select, unselect, duplicate activity/package handling, self-app exclusion, app removal and selected-vs-unselected overlay behavior.
+- Confirm closing the picker clears the catalog and only checked packages reach the Focus session.
+- Verify no app inventory or app identities enter diagnostics, exports, logs, CI artifacts, persistent storage, or network requests.
+- Obtain a written Google Play policy assessment before claiming the experience is distributable.
 
-The limited WhatsApp/Shopee picker may remain as a fallback for controlled overlay experiments while the user-mediated selection experiment is evaluated. It must not be presented as satisfying the user's intended product scope.
+The previous system-mediated picker experiment and its metadata-failure report remain documented in ADR-0007 as historical evidence. They are superseded by ADR-0008 for the active prototype UI.
 
 ## 6. Foreground observation and background execution
 
@@ -204,7 +197,7 @@ The report must include tested OS/API and devices, permission steps, sample coun
 - Approved OEM/device matrix and test availability.
 - Whether any foreground service is justified and its valid service type.
 - Acceptable foreground detection and overlay latency/reliability targets.
-- Supported app-selection experience: Android system-mediated, one-app-at-a-time launcher picker approved for the device-feasibility prototype under ADR-0007 / DEC-026; broad app enumeration remains prohibited.
+- Supported app-selection experience: in-app multi-select launcher catalog using the scoped query approved under ADR-0008 / updated DEC-026; prototype-only, with transient catalog memory and a separate Play policy gate.
 - Access duration options.
 - Recovery behavior after force-stop, user revocation, and OEM process termination.
 - Store distribution decision and required declarations.
@@ -223,11 +216,11 @@ The report must include tested OS/API and devices, permission steps, sample coun
 
 ## App-selection prototype decision — 28–29 December 2026
 
-The product owner approved the user-mediated Android system picker for the device-feasibility prototype under ADR-0007 / DEC-026. The app invokes `Intent.ACTION_PICK_ACTIVITY` with an `ACTION_MAIN` + `CATEGORY_LAUNCHER` target intent. Android displays launcher activities; after the user chooses one, Quran First receives the explicit component and uses only that selected package for the session. There is no app-name/package allowlist: users may add any app offered by Android, one at a time.
+On 29 December 2026, the product owner superseded the system-picker flow in ADR-0007 with the internal launcher catalog defined by ADR-0008 / updated DEC-026. Quran First now queries launcher activities using a scoped `<queries><intent>` signature for ACTION_MAIN + CATEGORY_LAUNCHER and displays a searchable multi-select list. The platform adapter loads native labels/icons from ResolveInfo, excludes Quran First and deduplicates by package. There is no app allowlist; only checked entries become selected Focus targets.
 
-The selected `ComponentName` is target identity. Label/icon lookup through `LauncherApps` is best-effort enrichment. Missing or unreadable metadata must produce a clear fallback and warning, not rejection of the user selection. Exact component matching is required; choosing the first unrelated activity in a package is prohibited.
+The package identifier is target identity. The active in-app picker obtains the friendly display label and launcher icon from the matching ResolveInfo returned by the scoped launcher query. Missing or unreadable metadata must produce a neutral fallback, not rejection of the user's selection. Multiple launcher activities from one package are deduplicated; only a matching launcher entry can become a target.
 
-Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to enumerate installed apps. The manifest must not include broad `<queries>` entries or `QUERY_ALL_PACKAGES`. Do not add a finite catalog or hardcoded package list as a fallback. If Android does not expose its picker, the app fails safely and explains that limitation rather than switching to a broad scan. The chosen component is deduplicated by package identifier. Quran First resolves the application label first, then activity label as a fallback; the selected-app list shows the app icon, friendly label and package identifier underneath. These metadata lookups are scoped to the one user-selected app.
+The only permitted launcher query is the user-triggered `queryIntentActivities()` call described in ADR-0008. Do not call `getInstalledApplications()` or `getInstalledPackages()`, and do not add `QUERY_ALL_PACKAGES`. The full launcher list is shown only inside the in-app picker, held in memory while open, and discarded on dismissal. Do not persist, log, export, or transmit the catalog or app identities. Android launcher labels/icons are read locally from the matching ResolveInfo; only checked apps enter the session.
 
 Selected package IDs and labels stay in process memory only. The service receives only explicitly selected apps; no app-inventory list or usage history is retained or transmitted. This approval is for device experiments only. OEM support, overlay behavior for arbitrary apps and Google Play compliance remain unproven.
 
@@ -255,8 +248,8 @@ A passing unit test or emulator run is not enough to close device/OEM, privacy o
 
 The tester reported that the friendly app name and icon were unavailable for every app they selected on a Samsung Galaxy A52 running Android 14. This report is recorded as **NOT REPRODUCED / ROOT CAUSE UNKNOWN**. It does not establish that Samsung blocks LauncherApps or that package visibility is the cause.
 
-The follow-up resolver performs these targeted checks in order: system service availability; exact LauncherApps.resolveActivity; exact match within getActivityList(selectedPackage, user); exact PackageManager.getActivityInfo(selectedComponent, 0); launcher/application info for the selected package; application/activity label reads; launcher/application/activity icon retrieval; and bounded Drawable-to-PNG encoding. PackageManager calls are limited to the selected component or selected package. No null-package call, installed-app inventory API, broad queries declaration, or QUERY_ALL_PACKAGES permission is allowed.
+The previous system-picker resolver path remains historical and is no longer used by the active in-app picker. Current label/icon retrieval uses ResolveInfo.loadLabel() and ResolveInfo.loadIcon() from the exact launcher-query results in the platform adapter. No null-package LauncherApps inventory call is part of the active selection flow.
 
-The local pipeline diagnostic stores only fixed stage/result codes. It must never store a package name, activity class, app label, exception message, foreground package, or app-usage history. The diagnostic is a troubleshooting aid, not proof of compatibility. Retest the physical Galaxy A52 using the checklist in ADR-0007, then compare with at least one other app and one other Android/OEM profile before deciding whether the cause is OEM-specific or a general package-visibility/runtime issue.
+The local pipeline diagnostic stores only fixed stage/result codes. It must never store a package name, activity class, app label, exception message, foreground package, or app-usage history. The diagnostic is a troubleshooting aid, not proof of compatibility. Retest the physical Galaxy A52 using the checklist in ADR-0008, then compare with at least one other app and one other Android/OEM profile before deciding whether the cause is OEM-specific or a general package-visibility/runtime issue.
 
 The build version for this diagnostic revision is 0.2.8 (version code 10). CI build evidence does not replace the physical-device retest. Keep all raw reports on the user's device and share only a reviewed, sanitized export.

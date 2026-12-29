@@ -1,8 +1,6 @@
 package com.quranfirst.app
 
 import android.Manifest
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -29,25 +27,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var coordinator: FocusPrototypeCoordinator
     private var uiState by mutableStateOf(FocusPrototypeUiState())
     private var stateSubscription: AutoCloseable? = null
-
-    private val targetAppPickerLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (!::coordinator.isInitialized) return@registerForActivityResult
-        if (result.resultCode != Activity.RESULT_OK) {
-            coordinator.targetAppPickerCancelled()
-        } else {
-            val component = result.data?.component
-            when {
-                component == null -> coordinator.targetAppPickerUnavailable()
-                component.packageName == packageName -> coordinator.rejectOwnAppSelection()
-                else -> coordinator.addSelectedTargetApp(
-                    packageName = component.packageName,
-                    activityClassName = component.className,
-                )
-            }
-        }
-    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -81,9 +60,10 @@ class MainActivity : ComponentActivity() {
                     onProbeForegroundEvent = coordinator::probeForegroundEvent,
                     onStartOverlayTest = coordinator::showManualOverlayTest,
                     onStopOverlayTest = coordinator::removeManualOverlayTest,
-                    onAddTargetApp = ::openSystemAppPicker,
+                    onAddTargetApp = coordinator::openTargetAppPicker,
                     onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
-                    onRenameTargetApp = coordinator::renameSelectedTargetApp,
+                    onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
+                    onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
                     onStartFocusSession = ::requestStartFocusSession,
                     onStopFocusSession = coordinator::stopFocusSession,
                     onExport = coordinator::exportDiagnostic,
@@ -119,23 +99,6 @@ class MainActivity : ComponentActivity() {
         // focus-session service and its automatic overlay have separate owners.
         coordinator.removeManualOverlayTest()
         super.onDestroy()
-    }
-
-    private fun openSystemAppPicker() {
-        val launchableAppsIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val pickerIntent = Intent(Intent.ACTION_PICK_ACTIVITY).apply {
-            putExtra(Intent.EXTRA_INTENT, launchableAppsIntent)
-            putExtra(Intent.EXTRA_TITLE, "Pilih aplikasi yang ingin dibatasi")
-        }
-        try {
-            targetAppPickerLauncher.launch(pickerIntent)
-        } catch (_: ActivityNotFoundException) {
-            coordinator.targetAppPickerUnavailable()
-        } catch (_: SecurityException) {
-            coordinator.targetAppPickerUnavailable()
-        }
     }
 
     private fun requestStartFocusSession() {

@@ -17,8 +17,8 @@
 
 | Feature | Scope of the check | Implementation status | Validation still needed |
 |---|---|---|---|
-| System app picker | Android-mediated, one launcher app per selection | Implemented for device prototype | Validate on Samsung and other OEMs / Android versions |
-| App identity display | Preserve exact picker component; allow process-local user alias and initials fallback when metadata is unavailable | Source updated: user-editable alias, neutral initials placeholder, metadata remains optional | Unit CI, optional Compose instrumentation and physical validation still required |
+| In-app launcher catalog | Scoped ACTION_MAIN + CATEGORY_LAUNCHER query; searchable multi-select list with native labels/icons | Implemented on source branch as ADR-0008 prototype | CI, Samsung Galaxy A52 / Android 14 retest, Android/OEM matrix, and separate Google Play policy assessment |
+| App identity display | Use package identity plus Android ResolveInfo label/icon; preserve selection when metadata is incomplete | Source uses local launcher metadata; no user alias entry in active picker | Verify names/icons on device; UI tests and CI pending |
 | Selection management | Add, deduplicate, cancel and remove | Implemented in source | JVM unit tests in GitHub Actions; optional hosted-emulator instrumentation evidence; separate owner physical-device scenarios |
 | Usage Access | Permission status and foreground probe limited to selected target package IDs | Reworked in source; UI maps result back to selected friendly label | Validate Home, Recent Apps, system Settings detours, and event freshness on device |
 | Manual overlay | User-initiated show and close | Implemented for prototype | Physical-device visibility, touch and navigation tests |
@@ -53,10 +53,10 @@ To locate the APK, open the successful **Android CI** run in GitHub Actions and 
 
 | Test ID | Feature | Expected behavior | Current result | Next step |
 |---|---|---|---|---|
-| FOCUS-PICKER-01 | System picker | User can choose one launcher app and return to Quran First | NOT_RUN for current build/device matrix | Verify OEM/API support |
-| FOCUS-PICKER-02 | App identity | The exact app chosen in Android remains a target when metadata cannot be read; permit a local display alias and show neutral initials instead of an app logo | Source updated; CI validation pending | Verify alias editing, initial generation, component identity retention and no alias data in diagnostics on a physical device |
-| FOCUS-PICKER-03 | Selection handling | Duplicate, cancellation and removal are safe | Source implemented; automated coverage pending | Check JVM evidence in GitHub Actions; use the optional hosted-emulator job for instrumentation and record physical-device scenarios separately |
-| FOCUS-PICKER-04 | LauncherApps metadata probe | After explicit selection, one `getActivityList(null, currentUser)` call finds only the exact component and returns readable label/icon metadata; temporary list is discarded | NOT_RUN | Install the new CI APK on Galaxy A52 / Android 14, reselect the test apps, inspect the sanitized local diagnostic summary, and record the actual result |
+| FOCUS-PICKER-01 | Launcher catalog | Opening the in-app picker returns normal launcher apps using the scoped intent query | NOT_RUN — new source pending CI/device run | Install the ADR-0008 CI APK on Galaxy A52 / Android 14 and compare the catalog against the launcher |
+| FOCUS-PICKER-02 | Native app identity | Launcher app names and icons are rendered from Android ResolveInfo; package remains the target identity | NOT_RUN — new source pending CI/device run | Verify several common apps, long labels, icon masks and app aliases on the physical device |
+| FOCUS-PICKER-03 | Selection handling | Search, multi-select, unselect, package deduplication and removal are safe | Unit/UI coverage added in source; CI pending | Inspect the exact Actions run and physically validate checkbox and removal behavior |
+| FOCUS-PICKER-04 | Catalog privacy | Full launcher catalog exists only while picker is open and is cleared on dismissal; only checked apps enter the session | Source designed to clear transient list; CI/device review pending | Verify in code/data-flow review that no catalog identities enter diagnostics, exports, storage or network requests |
 | FOCUS-PERM-01 | Usage Access | Granted/denied/revoked states are reported truthfully; foreground probe returns only the latest selected target | Reworked source; pure event-selection unit coverage added; device validation pending | Check automated evidence in GitHub Actions; owner to validate permission lifecycle, Home/Recent Apps and Settings detours on the physical device |
 | FOCUS-PERM-02 | Overlay permission | Granted/denied/revoked states are reported truthfully | NOT_RUN for expanded matrix | Test permission lifecycle |
 | FOCUS-PERM-03 | Notifications | Notification permission and global notification setting are reflected | NOT_RUN | Test Android 13+ and earlier OS behavior |
@@ -92,14 +92,14 @@ No single emulator or physical-device result establishes production readiness.
 
 ## Supported-app picker validation checklist
 
-This checklist covers the unrestricted user-mediated launcher picker: any app offered by Android can be added one at a time. It is a test plan, not evidence that any case has passed.
+This checklist covers the internal launcher catalog approved in ADR-0008. It is a test plan, not evidence that device or distribution gates have passed.
 
-- **Unit tests:** cover empty-selection rejection, arbitrary package/component identities, duplicate/cancel/remove behavior, metadata null/exception/mismatch fallback, permission gates, and forwarding only the selected package set to the session gateway.
+- **Unit tests:** cover catalog loading/clearing, package deduplication, checkbox multi-selection/removal, diagnostic redaction, permission gates, and forwarding only checked package entries to the session gateway.
 - **Focus-controller test:** prove that an app not selected for the session does not request an overlay.
-- **Compose instrumentation:** verify selected-app rendering, partial-metadata warning, disabled-action blocker text and eligibility gates. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
-- **Physical-device matrix:** on Samsung Galaxy A52 / Android 14 and representative OEM/API devices, select varied user-chosen launcher apps (including activity aliases and unusual icons); verify only selected packages trigger the overlay. Treat all scenarios as pending until recorded.
+- **Compose instrumentation:** verify the in-app catalog, search field, native name/icon display, selection controls, dismissal, selected-list rendering and eligibility gates. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
+- **Physical-device matrix:** on Samsung Galaxy A52 / Android 14 and representative OEM/API devices, compare launcher catalog coverage, labels/icons, search, multiple launchers per package and selection/removal; verify only checked packages trigger the overlay. Treat all scenarios as pending until recorded.
 - **Permission lifecycle:** repeat at least one single-selection case after revoking and restoring a required permission.
-- **Privacy checks:** verify the one-shot launcher-list result is used only for exact selected-component matching and discarded immediately; no inventory is retained or presented, no `QUERY_ALL_PACKAGES` or manifest `<queries>` is added, and no selected package IDs/names enter diagnostics or CI artifacts.
+- **Privacy checks:** verify the launcher catalog is loaded only after explicit user action, retained only while the picker is open, discarded on dismissal, and absent from storage, diagnostics, exports, CI artifacts and network traffic. Confirm no `QUERY_ALL_PACKAGES` permission or installed-packages/applications API is used.
 
 A passing unit or Compose CI run does not replace the physical-device selection matrix or the independent Google Play policy review. Record results in the test matrix/per-cycle record above, and keep package identifiers and raw diagnostics off GitHub.
 
@@ -122,3 +122,13 @@ A passing unit or Compose CI run does not replace the physical-device selection 
 - Result: NOT_RUN — requires owner installation and physical-device retest
 - Evidence: upcoming Android CI build; sanitized local diagnostic report only
 - Follow-up: reselect one common app and one app that previously returned no label/icon; inspect `L_ALL_LIST`, `L_ALL_COUNT`, `L_ALL_MATCH`, selected activity label, icon and encoding outcomes. Do not share raw app identifiers or names.
+
+
+### Test cycle — in-app launcher catalog (ADR-0008, 29 December 2026)
+
+- App version / source commit: 0.3.0 / pending CI commit
+- Test scope: FOCUS-PICKER-01 through FOCUS-PICKER-04
+- Environment class: GitHub CI plus Samsung Galaxy A52 / Android 14 physical retest pending
+- Result: SOURCE IMPLEMENTED; CI and physical-device outcomes NOT_RUN at documentation time
+- Evidence: ADR-0008; exact Actions evidence to be added after commit
+- Follow-up: verify that Android returns friendly labels/native icons, compare launcher coverage, check multi-select and removal, confirm temporary catalog disposal, and complete the separate Play policy assessment

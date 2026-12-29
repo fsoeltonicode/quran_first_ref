@@ -173,21 +173,20 @@ The exact required capability list is still subject to the Android prototype and
 
 ### 5.5 App selection
 
-For the approved Android device prototype, the user adds applications through Android's own system picker, one app at a time. Quran First must not load or display a complete list of installed apps itself.
+For the approved Android device prototype, the user taps **Tambah aplikasi** to open an in-app, searchable multi-select catalog of apps with normal launcher entries. The list is populated locally from Android's launcher metadata only when the picker is opened.
 
 The screen should:
+- show a clear **Tambah aplikasi** action and a loading state while the launcher catalog is read;
+- show each available launcher app with its Android-provided friendly label, native launcher icon, and package identifier as secondary text;
+- support searching by app label or package identifier;
+- allow multiple apps to be checked in one dialog, then confirm with **Selesai**;
+- show the selected apps, selected count, and a clear empty state outside the dialog;
+- let the user remove a selected app before starting a session; and
+- explain when Android supplies no usable label/icon or when a launcher entry is unavailable, without asking the user to type brand metadata as the normal remedy.
 
-- provide a clear **"Tambah aplikasi"** action that opens Android's system picker for apps with a normal launcher entry;
-- display only the apps the user explicitly selected;
-- let the user repeat the picker action to add more apps and remove a selected app before a session starts;
-- show the selected count and a clear empty state;
-- explain if Android's picker is unavailable or if app details cannot be read; and
-- preserve previous selections when the user cancels the system picker.
+If Android cannot supply an icon, show a neutral initials placeholder; never fabricate a brand logo. If Android cannot supply a usable label, preserve the package identity and show a neutral fallback label. Only checked launcher entries become selected targets. Quran First itself is excluded and multiple launcher activities belonging to one package are deduplicated.
 
-Use the app's friendly label when Android permits reading it. If the OS does not provide that label, show `Nama aplikasi tidak tersedia` initially and allow the user to assign or edit a local display name. When the original icon is unavailable, show a neutral initials placeholder derived from the readable or user-entered name; never fabricate an app logo. Keep the selected package identifier as secondary identity text. User-entered labels remain in process memory only and do not change the selected component or target package.
-
-Do not request `QUERY_ALL_PACKAGES`, add broad package queries, or scan installed apps as a fallback. The system picker is a privacy-minimizing experiment, not proof of Google Play approval. Do not imply that every installed component can be selected: this flow covers apps with a normal launcher entry. The user must review the selected-app list before starting a focus session.
-
+The complete launcher catalog is transient in memory only while the dialog is open and is cleared when the dialog closes. Selected targets remain process-local in this prototype and must be chosen again after the app process restarts. Do not persist, export, log, or transmit the complete catalog or app identities. This approach uses a scoped `ACTION_MAIN` + `CATEGORY_LAUNCHER` query and does not request `QUERY_ALL_PACKAGES`; however, the returned set may approximate broad launcher visibility and still requires written Google Play policy assessment. This is a device-feasibility prototype, not distribution approval. Apps without normal launcher entries may not appear. The user must review the selected-app list before starting a focus session.
 ### 5.6 Temporary-access duration
 
 The screen must label the setting clearly as:
@@ -798,24 +797,21 @@ The register is the single source of truth for unresolved decisions. Prototype s
 
 
 
-## Android prototype — user-mediated app picker
+## Android prototype — in-app launcher catalog
 
-The focus setup screen must show a clearly labelled "Aplikasi untuk sesi ini" section before the user starts a focus session. The user taps "Tambah aplikasi" to open Android's system picker, which lists launcher activities. Quran First receives only the activity component the user chooses; it does not enumerate the device's app inventory.
+The focus setup screen shows a clearly labelled **Aplikasi untuk sesi ini** section before the user starts a focus session. The user taps **Tambah aplikasi** to open Quran First's own searchable, multi-select launcher catalog. Android provides the label and icon metadata through the scoped launcher query; Quran First does not use an internet catalogue or download brand assets.
 
 Requirements:
+- Declare only a scoped `<queries><intent>` signature for `ACTION_MAIN` + `CATEGORY_LAUNCHER`; do not declare `QUERY_ALL_PACKAGES`.
+- Call `PackageManager.queryIntentActivities()` only after the user explicitly opens the picker. Load native app labels and icons from the matching `ResolveInfo` objects in the Android platform adapter.
+- Exclude Quran First itself and deduplicate multiple launcher activities belonging to the same package.
+- Display a searchable list and let the user select multiple rows; only checked packages are passed to the Focus session service.
+- Clear the complete launcher catalog when the dialog is dismissed; selected choices remain in process memory only for this prototype.
+- Show the app-provided launcher label and icon. Use a neutral fallback when either is unavailable; do not ask users to maintain aliases as the metadata-retrieval solution.
+- Let users remove any selected target before starting a session. Disable changing targets while a session is active.
+- Require at least one selected app before starting a focus session.
+- Do not call `getInstalledApplications()` or `getInstalledPackages()`. Do not persist, log, export or send the complete app catalog or app identities over the network.
+- Explain that selections must be chosen again after app-process restart because this prototype does not persist them.
+- Explain that the focus overlay is best-effort, not OS-level app suspension or a permanent lock.
 
-- Launch Android `Intent.ACTION_PICK_ACTIVITY` with `ACTION_MAIN` + `CATEGORY_LAUNCHER` as the selection target.
-- Add the returned component's package to the in-memory selection; never launch the chosen activity as part of selection.
-- Exclude Quran First itself and deduplicate multiple launcher activities that belong to one package.
-- Resolve the friendly label only for the chosen component. If Android does not permit the lookup, let the user set a local display name and show it above the package identifier. When the original icon is unavailable, render a neutral initials placeholder derived from the readable or user-entered name; never fabricate an app logo.
-- Let the user repeat the action to add more apps and remove any choice before starting a focus session.
-- Show loading, no-selection, duplicate-selection, cancelled, and picker-unavailable states. Cancelling must not clear earlier selections.
-- Require at least one currently selected app before starting a focus session.
-- Disable adding/removing choices while a session is active; the user must stop the session before changing the target set.
-- Explain that choices are held in memory for the current app process and must be selected again after process restart. No persistence is introduced while ADR-0002 remains proposed.
-- Do not declare `QUERY_ALL_PACKAGES` or broad `<queries>`; do not call `queryIntentActivities()`, `getInstalledApplications()` or `getInstalledPackages()` to create an app inventory.
-- If the Android picker is unavailable, explain the limitation. Never fall back to broad scanning.
-- Do not display selected package IDs, full app inventories, app-usage timelines, or app-selection data in diagnostics or network requests.
-- Explain that focus behavior is a best-effort screen overlay, not OS suspension or a permanent lock.
-
-This decision is for a device-feasibility prototype only. Android OEM behavior, app-label resolution, arbitrary-app overlay behavior, and Google Play policy approval remain open validation gates. See ADR-0007 and DEC-026.
+This approach is approved for device-feasibility testing only under ADR-0008 / updated DEC-026. Google Play also restricts alternative methods that approximate broad app visibility; written policy review remains mandatory before public distribution. Physical validation remains pending on Samsung Galaxy A52 / Android 14 and other representative OEM/API devices. ADR-0007 records the superseded system-mediated picker experiment.

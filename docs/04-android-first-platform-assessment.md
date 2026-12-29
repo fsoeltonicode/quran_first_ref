@@ -29,23 +29,22 @@ This is a best-effort user-experience restriction. It does not disable or suspen
 
 ### 3.1 Discovering and selecting installed apps
 
-Android 11 and later filter package visibility by default. An app can declare targeted package or intent queries where it knows what it needs to interact with. Broad visibility through `QUERY_ALL_PACKAGES` is intended for rare cases and is restricted by Google Play policy.
+Android 11 and later filter package visibility by default. Apps can declare package or intent signatures in the manifest's `<queries>` element. `QUERY_ALL_PACKAGES` exposes much broader visibility and is restricted by Google Play policy.
 
-Google Play treats the installed-app inventory as sensitive user data. A request for broad visibility must be directly related to the app's core user-facing purpose, must be justified against narrower alternatives, and may require a Play Console declaration. Quran First must not assume that broad visibility will be approved simply because selecting apps is convenient.
+Google Play treats installed-app inventory as sensitive user data. Its policy also restricts alternative methods that approximate broad package visibility; avoiding the `QUERY_ALL_PACKAGES` permission does not automatically make a broad launcher query acceptable. The app-selection method must be demonstrably central to the app's core user-facing functionality and requires a separate policy review before Play distribution.
 
-**Feasibility question:** Can Quran First provide a useful and complete-enough app-selection experience using package visibility that is both technically available and acceptable for the intended distribution channel?
+**Current device-prototype decision (29 December 2026):** After the system-mediated `ACTION_PICK_ACTIVITY` flow returned the selected component but failed to supply readable names/icons in the Samsung Galaxy A52 / Android 14 test, the product owner approved an internal searchable multi-select launcher catalog under [ADR-0008](adr/0008-in-app-launcher-catalog-picker.md) / updated DEC-026. The manifest declares only an intent signature for `ACTION_MAIN` + `CATEGORY_LAUNCHER`. When the user opens **Tambah aplikasi**, the Android platform adapter calls `PackageManager.queryIntentActivities()` and obtains labels/icons from each matching `ResolveInfo`. Quran First excludes itself and deduplicates entries by package. Only checked apps are selected; the full catalog exists in memory only while the picker is open and is cleared on dismissal.
 
-**Approved for a device-feasibility experiment (28 December 2026):** Android publicly documents `Intent.ACTION_PICK_ACTIVITY`, which asks the system to show activities matching an `Intent.EXTRA_INTENT` and returns the activity chosen by the user. The AOSP Settings implementation for Android 14, 15 and 16 includes an `ActivityPicker`; it performs the activity lookup inside the system picker and returns an explicit component for the single choice. Quran First could pass an `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent and add the returned package to the user's selected set, one app at a time. This avoids Quran First itself obtaining a complete launcher-app list.
+The query is scoped in Android API terms but may still expose most launcher-visible apps and may be treated as an alternative way to approximate broad app visibility. This method is approved for the Android device-feasibility prototype only, not production or Google Play distribution. It does not request `QUERY_ALL_PACKAGES`, call `getInstalledApplications()` or `getInstalledPackages()`, persist/export/log the full inventory, or transmit app identities. Apps without a normal launcher entry may not appear. OEM, profile, hidden/private-space and disabled-app behavior remains to be tested.
 
-This is approved as a **prototype experiment only**, not a Google Play ruling or production approval. OEM builds may omit or change the system picker; it returns an activity/component rather than a ready-made app name/icon, and an app with multiple launcher activities may appear more than once. The caller's ability to read a friendly label/icon for only the selected package must be tested without adding broad visibility. The method may still be assessed as a way to approximate broad app visibility, so the core-purpose, app-management and Play-policy requirements still apply. Do not fall back to broad intent queries or `QUERY_ALL_PACKAGES` if the system picker is unavailable.
+The previous system-mediated `ACTION_PICK_ACTIVITY` experiment is documented in [ADR-0007](adr/0007-user-mediated-system-app-picker.md) as historical evidence. It is no longer the active picker UI. The new method requires physical-device validation, review of data-flow/privacy boundaries, and written Google Play policy assessment before any store-distribution claim.
 
 References:
 - [Android package visibility guidance](https://developer.android.com/training/package-visibility/declaring)
+- [Android PackageManager.queryIntentActivities()](https://developer.android.com/reference/android/content/pm/PackageManager#queryIntentActivities(android.content.Intent,int))
+- [Google Play: Permissions and APIs that Access Sensitive Information](https://support.google.com/googleplay/android-developer/answer/16558241)
 - [Google Play: QUERY_ALL_PACKAGES policy](https://support.google.com/googleplay/android-developer/answer/10158779)
-- [Android Intent.ACTION_PICK_ACTIVITY](https://developer.android.com/reference/android/content/Intent#ACTION_PICK_ACTIVITY)
-- [AOSP Android 14 ActivityPicker registration](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android14-release/AndroidManifest.xml)
-- [AOSP Android 15 ActivityPicker implementation](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android15-release/src/com/android/settings/ActivityPicker.java)
-- [AOSP Android 16 ActivityPicker registration](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android16-release/AndroidManifest.xml)
+- [Historical Android Intent.ACTION_PICK_ACTIVITY experiment](https://developer.android.com/reference/android/content/Intent#ACTION_PICK_ACTIVITY)
 
 ### 3.2 Understanding app usage
 

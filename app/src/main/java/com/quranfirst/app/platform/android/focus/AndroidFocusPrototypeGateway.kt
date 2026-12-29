@@ -36,6 +36,9 @@ internal class AndroidFocusPrototypeGateway(
             overlayPermissionGranted = Settings.canDrawOverlays(appContext),
         )
 
+    override fun launchableTargetApps(): List<SelectableTargetApp> =
+        AndroidLaunchableTargetAppCatalog(appContext).load()
+
     override fun resolveSelectedTargetApp(
         packageName: String,
         activityClassName: String,

@@ -119,3 +119,10 @@ The product owner authorizes a one-shot diagnostic experiment to answer whether 
 - No `QUERY_ALL_PACKAGES`, manifest `<queries>`, package-manager inventory API or third-party dependency is added.
 
 This is a bounded feasibility diagnostic, not a decision to use broad launcher inventory as the product app-picker architecture, not a production approval and not Google Play policy clearance. The existing no-inventory product constraint remains in force outside this experiment.
+
+
+## Supersession note — 29 December 2026
+
+The original system-mediated picker decision was superseded as the active UI method by [ADR-0008](0008-in-app-launcher-catalog-picker.md), following the Samsung Galaxy A52 / Android 14 report that the picker returned components but Quran First could not obtain friendly labels/icons through subsequent metadata lookups. The product owner approved an internal in-app launcher catalog using a scoped `<queries><intent>` signature for ACTION_MAIN + CATEGORY_LAUNCHER, for device-feasibility testing only.
+
+The former ACTION_PICK_ACTIVITY flow and its user-editable display-alias fallback are no longer the active picker experience. ADR-0007 remains as the record of the prior experiment and its device/policy findings. The new catalog method has its own privacy and Google Play review gates; approval of ADR-0008 does not establish distribution eligibility.
