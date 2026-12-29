@@ -193,6 +193,10 @@ internal object SelectedTargetAppResolver {
             },
         )
 
+        // LauncherActivityInfo.getLabel() is Android's preferred activity label
+        // API and already falls back to the application label when the activity
+        // label is not visible. Keep the explicit ApplicationInfo fallback for
+        // cases where LauncherApps cannot return a selected activity.
         val launcherActivityLabelAttempt = selectedActivity?.let {
             runCatching { it.label?.toString() }
         }
@@ -226,7 +230,8 @@ internal object SelectedTargetAppResolver {
             },
         )
 
-        // Keep the accepted ADR-0007 precedence: selected activity, then app metadata.
+        // Keep ADR-0007 precedence: selected-activity label (which Android
+        // internally falls back to its application label), then package data.
         val displayName = launcherActivityLabel
             ?: applicationLabel
             ?: packageManagerActivityLabel
@@ -248,8 +253,28 @@ internal object SelectedTargetAppResolver {
             },
         )
 
-        val applicationIconAttempt = when {
+        // Retry the exact selected activity icon without profile badging before
+        // leaving LauncherApps metadata and falling back to package-level data.
+        val launcherUnbadgedIconAttempt = when {
             launcherIcon != null -> null
+            selectedActivity == null -> null
+            else -> runCatching { selectedActivity.getIcon(density) }
+        }
+        val launcherUnbadgedIcon = launcherUnbadgedIconAttempt?.getOrNull()
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_UNBADGED_ICON",
+            when {
+                launcherIcon != null -> "NOT_NEEDED"
+                selectedActivity == null -> "NO_LAUNCHER_ACTIVITY"
+                launcherUnbadgedIconAttempt?.isFailure == true ->
+                    failureOutcome(launcherUnbadgedIconAttempt.exceptionOrNull())
+                launcherUnbadgedIcon != null -> "LOADED"
+                else -> "NO_DRAWABLE"
+            },
+        )
+
+        val applicationIconAttempt = when {
+            launcherIcon != null || launcherUnbadgedIcon != null -> null
             applicationInfo == null -> null
             else -> runCatching { applicationInfo.loadIcon(packageManager) }
         }
@@ -257,7 +282,7 @@ internal object SelectedTargetAppResolver {
         diagnostics += TargetAppMetadataDiagnostic(
             "APPLICATION_ICON",
             when {
-                launcherIcon != null -> "NOT_NEEDED"
+                launcherIcon != null || launcherUnbadgedIcon != null -> "NOT_NEEDED"
                 applicationInfo == null -> "NO_APPLICATION_INFO"
                 applicationIconAttempt?.isFailure == true ->
                     failureOutcome(applicationIconAttempt.exceptionOrNull())
@@ -267,7 +292,7 @@ internal object SelectedTargetAppResolver {
         )
 
         val activityIconAttempt = when {
-            launcherIcon != null || applicationIcon != null -> null
+            launcherIcon != null || launcherUnbadgedIcon != null || applicationIcon != null -> null
             packageManagerActivity == null -> null
             else -> runCatching { packageManagerActivity.loadIcon(packageManager) }
         }
@@ -275,7 +300,8 @@ internal object SelectedTargetAppResolver {
         diagnostics += TargetAppMetadataDiagnostic(
             "PACKAGE_MANAGER_ACTIVITY_ICON",
             when {
-                launcherIcon != null || applicationIcon != null -> "NOT_NEEDED"
+                launcherIcon != null || launcherUnbadgedIcon != null || applicationIcon != null ->
+                    "NOT_NEEDED"
                 packageManagerActivity == null -> "NO_ACTIVITY_INFO"
                 activityIconAttempt?.isFailure == true ->
                     failureOutcome(activityIconAttempt.exceptionOrNull())
@@ -284,7 +310,10 @@ internal object SelectedTargetAppResolver {
             },
         )
 
-        val iconDrawable = launcherIcon ?: applicationIcon ?: activityIcon
+        val iconDrawable = launcherIcon
+            ?: launcherUnbadgedIcon
+            ?: applicationIcon
+            ?: activityIcon
         val encoding = drawableToPngBase64(iconDrawable)
         diagnostics += TargetAppMetadataDiagnostic("ICON_ENCODING", encoding.outcome)
 
