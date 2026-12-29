@@ -7,6 +7,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.presentation.focus.TargetAppPickerCard
@@ -35,6 +38,7 @@ class TargetAppPickerCardTest {
                     ),
                     onAddApp = {},
                     onSelectionChanged = { _, _ -> },
+                    onRenameApp = { _, _ -> },
                 )
             }
         }
@@ -48,7 +52,7 @@ class TargetAppPickerCardTest {
     }
 
     @Test
-    fun missingIconIsReportedExplicitlyAndNeverReplacedByFirstLetter() {
+    fun missingIconUsesNeutralInitialsUntilTheUserProvidesADisplayName() {
         val app = SelectableTargetApp(
             packageName = "com.sample.reader",
             displayName = "Sample Reader",
@@ -65,16 +69,57 @@ class TargetAppPickerCardTest {
                     ),
                     onAddApp = {},
                     onSelectionChanged = { _, _ -> },
+                    onRenameApp = { _, _ -> },
                 )
             }
         }
 
         composeRule.onNodeWithContentDescription(
-            "Ikon aplikasi Sample Reader tidak tersedia",
+            "Ikon inisial aplikasi Sample Reader: SR",
         ).assertIsDisplayed()
         composeRule.onNodeWithText(
-            "Nama atau ikon tidak tersedia. Target tetap dipakai karena Anda memilihnya langsung.",
+            "Ikon asli tidak tersedia; inisial dibuat dari nama tampilan.",
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun userAliasProducesInitialsAndCanBeEdited() {
+        val app = SelectableTargetApp(
+            packageName = "com.example.messaging",
+            displayName = "WhatsApp Pribadi",
+            activityClassName = "com.example.messaging.Launcher",
+            metadataComplete = false,
+            customDisplayName = true,
+        )
+        var renamedPackage: String? = null
+        var renamedValue: String? = null
+        composeRule.setContent {
+            QuranFirstTheme {
+                TargetAppPickerCard(
+                    state = FocusPrototypeUiState(
+                        selectableTargetApps = listOf(app),
+                        selectedTargetPackages = setOf(app.packageName),
+                    ),
+                    onAddApp = {},
+                    onSelectionChanged = { _, _ -> },
+                    onRenameApp = { packageName, displayName ->
+                        renamedPackage = packageName
+                        renamedValue = displayName
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(
+            "Ikon inisial aplikasi WhatsApp Pribadi: WP",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("WP").assertIsDisplayed()
+        composeRule.onNodeWithText("Ubah nama").performClick()
+        composeRule.onNodeWithText("Nama tampilan").performTextInput(" Kerja")
+        composeRule.onNodeWithText("Simpan").performClick()
+
+        assertEquals("com.example.messaging", renamedPackage)
+        assertEquals("WhatsApp Pribadi Kerja", renamedValue)
     }
 
     private fun testApp(packageName: String, displayName: String, color: Int) =

@@ -42,6 +42,7 @@ fun QuranFirstHome(
     onStopFocusSession: () -> Unit,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onRenameTargetApp: (String, String) -> Unit,
     onExport: (String?) -> Unit,
 ) {
     val createDocument = rememberLauncherForActivityResult(
@@ -71,6 +72,7 @@ fun QuranFirstHome(
             onStopFocusSession = onStopFocusSession,
             onAddTargetApp = onAddTargetApp,
             onTargetAppSelectionChanged = onTargetAppSelectionChanged,
+            onRenameTargetApp = onRenameTargetApp,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
         )
     }
@@ -89,6 +91,7 @@ private fun QuranFirstContent(
     onStopFocusSession: () -> Unit,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onRenameTargetApp: (String, String) -> Unit,
     onExport: () -> Unit,
 ) {
     Column(
@@ -111,6 +114,7 @@ private fun QuranFirstContent(
             state = state,
             onAddApp = onAddTargetApp,
             onSelectionChanged = onTargetAppSelectionChanged,
+            onRenameApp = onRenameTargetApp,
         )
 
         Card(

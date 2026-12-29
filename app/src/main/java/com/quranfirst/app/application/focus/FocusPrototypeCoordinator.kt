@@ -25,6 +25,8 @@ data class SelectableTargetApp(
     val metadataComplete: Boolean = true,
     /** Sanitized, package-free outcomes from the metadata lookup pipeline. */
     val metadataDiagnostics: List<TargetAppMetadataDiagnostic> = emptyList(),
+    /** True when displayName is a user-provided, process-local alias. */
+    val customDisplayName: Boolean = false,
 )
 
 data class TargetAppMetadataDiagnostic(
@@ -329,6 +331,56 @@ class FocusPrototypeCoordinator(
                         },
                     )
                 }
+            }
+        }
+    }
+
+    /**
+     * Changes only the local presentation label. The selected package and
+     * component remain authoritative and are never replaced by the alias.
+     * The label is held in process memory and is excluded from diagnostics.
+     */
+    fun renameSelectedTargetApp(packageName: String, displayName: String) {
+        val normalizedName = displayName
+            .trim()
+            .replace(Regex("\\s+"), " ")
+            .take(40)
+        if (normalizedName.isBlank()) {
+            updateState {
+                it.copy(targetAppsMessage = "Nama tampilan tidak boleh kosong.")
+            }
+            return
+        }
+
+        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        if (runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
+            runtimeStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            updateState {
+                it.copy(targetAppsMessage = "Hentikan sesi aktif sebelum mengubah nama aplikasi.")
+            }
+            return
+        }
+
+        updateState { current ->
+            if (current.selectableTargetApps.none { it.packageName == packageName }) {
+                current.copy(targetAppsMessage = "Aplikasi pilihan tidak ditemukan.")
+            } else {
+                recordDiagnosticEvent(
+                    "APP_DISPLAY_NAME",
+                    "UPDATED",
+                    "Nama tampilan lokal diperbarui; identitas aplikasi tidak dicatat.",
+                )
+                current.copy(
+                    selectableTargetApps = current.selectableTargetApps.map { app ->
+                        if (app.packageName == packageName) {
+                            app.copy(displayName = normalizedName, customDisplayName = true)
+                        } else {
+                            app
+                        }
+                    }.sortedBy { it.displayName.lowercase() },
+                    targetAppsMessage = "Nama tampilan diperbarui. Perubahan hanya berlaku selama Quran First tetap terbuka.",
+                )
             }
         }
     }

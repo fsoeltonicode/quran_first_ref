@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     onStopOverlayTest = coordinator::removeManualOverlayTest,
                     onAddTargetApp = ::openSystemAppPicker,
                     onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
+                    onRenameTargetApp = coordinator::renameSelectedTargetApp,
                     onStartFocusSession = ::requestStartFocusSession,
                     onStopFocusSession = coordinator::stopFocusSession,
                     onExport = coordinator::exportDiagnostic,

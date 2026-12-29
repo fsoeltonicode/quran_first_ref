@@ -28,7 +28,7 @@ The product owner approved this approach on 28 December 2026 for a **device-feas
 2. Read the explicit component returned by Android. Do not start the selected activity.
 3. Exclude Quran First itself and deduplicate selections by package identifier, because one app may expose multiple launcher activities.
 4. Let the user repeat the system-picker flow to add more apps one at a time. Display the list of explicitly selected apps in Quran First and allow removal before a focus session starts.
-5. Treat the exact `ComponentName` returned by Android as target identity. Metadata enrichment is best-effort and must never gate the user's selection. First call `LauncherApps.resolveActivity()` with an explicit `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent and that selected component; if needed, call `getActivityList(selectedPackage, selectedUser)` and accept only an exact `componentName` match. Never fall back to the first activity in a package. Prefer the selected activity label/icon, then package-level metadata. If the label is hidden, invalid or unavailable, display `Nama aplikasi tidak tersedia` and keep the package identifier visible; if icon retrieval or Drawable-to-PNG conversion fails, show a neutral placeholder. Keep the selected target active; probe/session eligibility depends on the user-selected identity and required permissions, not successful label/icon rendering. Never call `getActivityList(null, ...)`, because null requests launcher activities across installed packages.
+5. Treat the exact `ComponentName` returned by Android as target identity. Metadata enrichment is best-effort and must never gate the user's selection. First call `LauncherApps.resolveActivity()` with an explicit `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent and that selected component; if needed, call `getActivityList(selectedPackage, selectedUser)` and accept only an exact `componentName` match. Never fall back to the first activity in a package. Prefer the selected activity label/icon, then package-level metadata. If the label is hidden, invalid or unavailable, display `Nama aplikasi tidak tersedia` initially and let the user assign a local display name; retain the selected package identifier as secondary identity text. If the real icon cannot be loaded or encoded, derive a neutral initials icon from the readable label or user-entered display name, never a fabricated brand logo. User-entered labels exist only in process memory, are not target identity, and must not enter diagnostics, exports, CI artifacts or network requests. Keep the selected target active; probe/session eligibility depends on the user-selected identity and required permissions, not successful label/icon rendering. Never call `getActivityList(null, ...)`, because null requests launcher activities across installed packages.
 6. Keep selected package identifiers and labels in process memory. The service receives only the selected set and monitors only those selected packages during the user-started session.
 7. Do not enumerate installed applications. Quran First must not call `queryIntentActivities()`, `getInstalledApplications()`, or `getInstalledPackages()` to collect an app inventory.
 8. Do not add `QUERY_ALL_PACKAGES` or broad `<queries>` declarations. If Android's system picker cannot be opened, explain the limitation and retain existing selections; never fall back to broad enumeration.
@@ -38,7 +38,7 @@ The product owner approved this approach on 28 December 2026 for a **device-feas
 
 - Android's system picker may be missing or behave differently on some OEM builds. AOSP evidence for Android 14, 15 and 16 is not proof of Samsung, Xiaomi/Redmi, OPPO, vivo or realme behavior.
 - The picker lists launchable activities, not necessarily one row per app. Selections are deduplicated by package.
-- Android returns a component, not a guaranteed app name or icon. Package visibility and OEM behavior can prevent later metadata lookup. The exact selected component remains a valid target identity when metadata is unavailable; show explicit fallbacks and a non-blocking warning rather than discarding the selection.
+- Android returns a component, not a guaranteed app name or icon. Package visibility and OEM behavior can prevent later metadata lookup. The exact selected component remains a valid target identity when metadata is unavailable; let the user assign a local display name and generate a neutral initials icon instead of discarding the selection. The alias is transient and does not change the component/package identity.
 - Users select one activity per picker interaction, not through a single multi-select checklist.
 - System mediation and user choice improve data minimization but do not constitute Google Play approval. The use case may still be evaluated under policies covering broad app inventory or alternate methods.
 - This covers apps with a normal launcher entry, not every installed background package or hidden system component.
@@ -92,3 +92,16 @@ Do not mark Samsung compatibility as passed until this physical-device retest is
 - [AOSP Android 14 ActivityPicker manifest](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android14-release/AndroidManifest.xml)
 - [AOSP Android 15 ActivityPicker source](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android15-release/src/com/android/settings/ActivityPicker.java)
 - [AOSP Android 16 ActivityPicker manifest](https://android.googlesource.com/platform/packages/apps/Settings/%2B/refs/heads/android16-release/AndroidManifest.xml)
+
+
+## Follow-up decision — local display alias and initials fallback — 29 December 2026
+
+After the Samsung Galaxy A52 / Android 14 report showed that the component could be selected but all metadata lookups returned no result, the product owner approved a privacy-preserving presentation fallback:
+
+- Keep Android's system-mediated picker and exact selected `ComponentName` unchanged.
+- Allow the user to enter or edit a display name for the selected app.
+- Generate a neutral initials placeholder from that display name when the original icon is unavailable; do not synthesize or fetch a brand logo.
+- Keep the alias in process memory only, consistent with the prototype's existing non-persistent selection behavior.
+- Do not add package visibility declarations, broad queries, permissions, installed-app enumeration, diagnostics fields, or network transmission for this feature.
+
+This resolves how a selection can be recognized in the prototype; it does not restore automatic retrieval of the original app label/icon or close OEM/device compatibility and Play-policy gates.

@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +46,10 @@ internal fun TargetAppPickerCard(
     state: FocusPrototypeUiState,
     onAddApp: () -> Unit,
     onSelectionChanged: (String, Boolean) -> Unit,
+    onRenameApp: (String, String) -> Unit,
 ) {
+    val editingPackage = remember { mutableStateOf<String?>(null) }
+    val displayNameDraft = remember { mutableStateOf("") }
     val sessionActive =
         state.focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING ||
             state.focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STARTING
@@ -111,11 +117,25 @@ internal fun TargetAppPickerCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (!app.metadataComplete) {
-                            Text(
-                                "Nama atau ikon tidak tersedia. Target tetap dipakai karena Anda memilihnya langsung.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            val hasDisplayLabel = app.customDisplayName ||
+                                app.displayName != "Nama aplikasi tidak tersedia"
+                            val hasOriginalIcon = app.iconPngBase64.isNotBlank()
+                            val metadataMessage = when {
+                                !hasDisplayLabel && !hasOriginalIcon ->
+                                    "Nama dan ikon asli tidak tersedia. Atur nama tampilan agar mudah dikenali."
+                                !hasDisplayLabel ->
+                                    "Nama aplikasi asli tidak tersedia. Atur nama tampilan agar mudah dikenali."
+                                !hasOriginalIcon ->
+                                    "Ikon asli tidak tersedia; inisial dibuat dari nama tampilan."
+                                else -> null
+                            }
+                            if (metadataMessage != null) {
+                                Text(
+                                    metadataMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             val metadataSummary = app.metadataDiagnostics
                                 .joinToString(" · ") { item -> item.stage + "=" + item.outcome }
                             if (metadataSummary.isNotBlank()) {
@@ -126,12 +146,25 @@ internal fun TargetAppPickerCard(
                                 )
                             }
                         }
-                    }
-                    TextButton(
-                        enabled = !sessionActive,
-                        onClick = { onSelectionChanged(app.packageName, false) },
-                    ) {
-                        Text("Hapus")
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                enabled = !sessionActive,
+                                onClick = {
+                                    editingPackage.value = app.packageName
+                                    displayNameDraft.value = if (
+                                        app.customDisplayName || app.metadataComplete
+                                    ) app.displayName else ""
+                                },
+                            ) {
+                                Text(if (app.customDisplayName) "Ubah nama" else "Atur nama")
+                            }
+                            TextButton(
+                                enabled = !sessionActive,
+                                onClick = { onSelectionChanged(app.packageName, false) },
+                            ) {
+                                Text("Hapus")
+                            }
+                        }
                     }
                 }
             }
@@ -148,11 +181,49 @@ internal fun TargetAppPickerCard(
             )
         }
     }
+
+    val editingApp = state.selectableTargetApps.firstOrNull {
+        it.packageName == editingPackage.value
+    }
+    if (editingApp != null) {
+        AlertDialog(
+            onDismissRequest = { editingPackage.value = null },
+            title = { Text("Nama tampilan aplikasi") },
+            text = {
+                OutlinedTextField(
+                    value = displayNameDraft.value,
+                    onValueChange = { displayNameDraft.value = it.take(40) },
+                    label = { Text("Nama tampilan") },
+                    placeholder = { Text("Misalnya: WhatsApp") },
+                    supportingText = {
+                        Text("Nama ini hanya disimpan sementara di perangkat.")
+                    },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = displayNameDraft.value.trim().isNotEmpty(),
+                    onClick = {
+                        onRenameApp(editingApp.packageName, displayNameDraft.value)
+                        editingPackage.value = null
+                    },
+                ) {
+                    Text("Simpan")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPackage.value = null }) {
+                    Text("Batal")
+                }
+            },
+        )
+    }
 }
 
 /**
  * Loads the icon only for a package the user selected. If Android cannot
- * provide its icon, a neutral generic placeholder is shown instead.
+ * provide it, a neutral initials placeholder is generated from the label.
  */
 @Composable
 private fun SelectedTargetAppIcon(app: SelectableTargetApp) {
@@ -177,22 +248,37 @@ private fun SelectedTargetAppIcon(app: SelectableTargetApp) {
             modifier = iconModifier,
         )
     } else {
-        // Never fabricate a brand icon from a package label. A generic
-        // fallback is shown when metadata was not available; selection identity
-        // remains valid because Android returned the explicit component.
+        // This is a neutral initials placeholder, not an app logo. It is
+        // derived only from a readable label or the user's local alias.
+        val initials = when {
+            app.customDisplayName -> initialsFor(app.displayName)
+            app.displayName == "Nama aplikasi tidak tersedia" -> "?"
+            app.displayName.isNotBlank() -> initialsFor(app.displayName)
+            else -> "?"
+        }
         Box(
             modifier = iconModifier
-                .background(MaterialTheme.colorScheme.errorContainer)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
                 .semantics {
-                    contentDescription = "Ikon aplikasi ${app.displayName} tidak tersedia"
+                    contentDescription = "Ikon inisial aplikasi ${app.displayName}: $initials"
                 },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "!",
+                initials,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }
+}
+
+private fun initialsFor(displayName: String): String {
+    val words = displayName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val initials = when {
+        words.size >= 2 -> words.take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+        words.size == 1 -> words.single().take(2).uppercase()
+        else -> "?"
+    }
+    return initials.ifBlank { "?" }
 }

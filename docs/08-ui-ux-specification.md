@@ -184,7 +184,7 @@ The screen should:
 - explain if Android's picker is unavailable or if app details cannot be read; and
 - preserve previous selections when the user cancels the system picker.
 
-Use the app's friendly label when Android permits reading it. If the OS does not provide that label, the device prototype may show the selected package identifier as a transparent fallback. App icons are not required in this prototype increment.
+Use the app's friendly label when Android permits reading it. If the OS does not provide that label, show `Nama aplikasi tidak tersedia` initially and allow the user to assign or edit a local display name. When the original icon is unavailable, show a neutral initials placeholder derived from the readable or user-entered name; never fabricate an app logo. Keep the selected package identifier as secondary identity text. User-entered labels remain in process memory only and do not change the selected component or target package.
 
 Do not request `QUERY_ALL_PACKAGES`, add broad package queries, or scan installed apps as a fallback. The system picker is a privacy-minimizing experiment, not proof of Google Play approval. Do not imply that every installed component can be selected: this flow covers apps with a normal launcher entry. The user must review the selected-app list before starting a focus session.
 
@@ -807,7 +807,7 @@ Requirements:
 - Launch Android `Intent.ACTION_PICK_ACTIVITY` with `ACTION_MAIN` + `CATEGORY_LAUNCHER` as the selection target.
 - Add the returned component's package to the in-memory selection; never launch the chosen activity as part of selection.
 - Exclude Quran First itself and deduplicate multiple launcher activities that belong to one package.
-- Resolve the friendly label only for the chosen component. If Android does not permit the lookup, show the returned package identifier as a fallback; app icons are outside this prototype.
+- Resolve the friendly label only for the chosen component. If Android does not permit the lookup, let the user set a local display name and show it above the package identifier. When the original icon is unavailable, render a neutral initials placeholder derived from the readable or user-entered name; never fabricate an app logo.
 - Let the user repeat the action to add more apps and remove any choice before starting a focus session.
 - Show loading, no-selection, duplicate-selection, cancelled, and picker-unavailable states. Cancelling must not clear earlier selections.
 - Require at least one currently selected app before starting a focus session.

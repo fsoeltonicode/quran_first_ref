@@ -55,6 +55,53 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
+    fun userCanSetLocalDisplayNameWithoutChangingSelectedIdentity() {
+        val coordinator = FocusPrototypeCoordinator(
+            FakeGateway(metadataUnavailablePackages = setOf("org.example.selected")),
+            FocusSessionStateStore(),
+        )
+        val packageName = "org.example.selected"
+        val activityName = "org.example.selected.Launcher"
+
+        coordinator.addSelectedTargetApp(packageName, activityName)
+        coordinator.renameSelectedTargetApp(packageName, "  WhatsApp   Pribadi  ")
+
+        val selected = coordinator.state().selectableTargetApps.single()
+        assertEquals(packageName, selected.packageName)
+        assertEquals(activityName, selected.activityClassName)
+        assertEquals("WhatsApp Pribadi", selected.displayName)
+        assertTrue(selected.customDisplayName)
+        assertFalse(selected.metadataComplete)
+        assertFalse(coordinator.diagnosticSnapshot().events.toString().contains("WhatsApp Pribadi"))
+    }
+
+    @Test
+    fun blankLocalDisplayNameIsRejected() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        val previousName = coordinator.state().selectableTargetApps.single().displayName
+
+        coordinator.renameSelectedTargetApp("com.whatsapp", "   ")
+
+        assertEquals(previousName, coordinator.state().selectableTargetApps.single().displayName)
+        assertTrue(coordinator.state().targetAppsMessage.contains("tidak boleh kosong"))
+    }
+
+    @Test
+    fun localDisplayNameCannotChangeDuringAnActiveSession() {
+        val store = FocusSessionStateStore()
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), store)
+        coordinator.addSelectedTargetApp("com.whatsapp", "com.whatsapp.HomeActivity")
+        val previousName = coordinator.state().selectableTargetApps.single().displayName
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+
+        coordinator.renameSelectedTargetApp("com.whatsapp", "Nama Baru")
+
+        assertEquals(previousName, coordinator.state().selectableTargetApps.single().displayName)
+        assertTrue(coordinator.state().targetAppsMessage.contains("Hentikan sesi aktif"))
+    }
+
+    @Test
     fun selectedApplicationsAreDeduplicatedByPackageName() {
         val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
 
