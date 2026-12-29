@@ -160,7 +160,7 @@ internal object SelectedTargetAppResolver {
         } else {
             runCatching { packageManager.getActivityInfo(selectedComponent, 0) }
         }
-        val packageManagerActivity = packageManagerActivityAttempt.getOrNull()
+        val packageManagerActivity = packageManagerActivityAttempt?.getOrNull()
         diagnostics += TargetAppMetadataDiagnostic(
             "PACKAGE_MANAGER_ACTIVITY",
             when {
