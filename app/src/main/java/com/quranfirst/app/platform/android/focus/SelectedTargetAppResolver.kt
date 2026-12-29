@@ -21,8 +21,11 @@ import java.io.ByteArrayOutputStream
  * The selected ComponentName is the target identity. Label and icon metadata
  * are optional presentation data: failures never invalidate the user's choice.
  *
- * Every PackageManager/LauncherApps fallback is scoped to this exact component
- * or its non-null package name. This class must never enumerate installed apps.
+ * An owner-authorized diagnostic experiment performs one LauncherApps
+ * getActivityList(null, user) call after an explicit system-picker selection.
+ * The returned list is searched only for the exact selected ComponentName and
+ * is discarded immediately. It is never cached, displayed, or passed onward.
+ * All fallback lookups remain scoped to the selected component/package.
  */
 internal object SelectedTargetAppResolver {
     private const val ICON_SIZE_PX = 144
@@ -59,11 +62,49 @@ internal object SelectedTargetAppResolver {
             },
         )
 
+        // Owner-authorized diagnostic probe: request the launchable-activity list
+        // once, only after the user has selected a concrete component. The list
+        // stays in this method and is discarded after the exact-match lookup.
+        val globalActivityListAttempt = if (launcherApps != null) {
+            runCatching { launcherApps.getActivityList(null, user) }
+        } else {
+            null
+        }
+        val globalLauncherActivities = globalActivityListAttempt?.getOrNull().orEmpty()
+        val globalSelectedActivity = globalLauncherActivities.firstOrNull {
+            it.componentName == selectedComponent
+        }
+
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_GLOBAL_LIST",
+            when {
+                launcherApps == null -> "SERVICE_UNAVAILABLE"
+                globalActivityListAttempt?.isFailure == true ->
+                    failureOutcome(globalActivityListAttempt.exceptionOrNull())
+                globalLauncherActivities.isNotEmpty() -> "AVAILABLE"
+                else -> "EMPTY"
+            },
+        )
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_GLOBAL_LIST_COUNT",
+            "COUNT_${globalLauncherActivities.size}",
+        )
+        diagnostics += TargetAppMetadataDiagnostic(
+            "LAUNCHER_GLOBAL_MATCH",
+            when {
+                launcherApps == null -> "SERVICE_UNAVAILABLE"
+                globalActivityListAttempt?.isFailure == true ->
+                    failureOutcome(globalActivityListAttempt.exceptionOrNull())
+                globalSelectedActivity != null -> "EXACT_MATCH"
+                else -> "NO_EXACT_MATCH"
+            },
+        )
+
         val explicitLauncherIntent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(selectedComponent)
 
-        val directResolveAttempt = if (launcherApps != null) {
+        val directResolveAttempt = if (launcherApps != null && globalSelectedActivity == null) {
             runCatching { launcherApps.resolveActivity(explicitLauncherIntent, user) }
         } else {
             null
@@ -75,6 +116,7 @@ internal object SelectedTargetAppResolver {
         diagnostics += TargetAppMetadataDiagnostic(
             "LAUNCHER_RESOLVE",
             when {
+                globalSelectedActivity != null -> "NOT_NEEDED_GLOBAL_MATCH"
                 launcherApps == null -> "SERVICE_UNAVAILABLE"
                 directResolveAttempt?.isFailure == true ->
                     failureOutcome(directResolveAttempt.exceptionOrNull())
@@ -88,7 +130,7 @@ internal object SelectedTargetAppResolver {
         // did not succeed. The package argument must remain non-null.
         val activityListAttempt = when {
             launcherApps == null -> null
-            directActivity != null -> null
+            globalSelectedActivity != null || directActivity != null -> null
             else -> runCatching {
                 launcherApps.getActivityList(selectedComponent.packageName, user)
             }
@@ -100,6 +142,7 @@ internal object SelectedTargetAppResolver {
         diagnostics += TargetAppMetadataDiagnostic(
             "LAUNCHER_LIST",
             when {
+                globalSelectedActivity != null -> "NOT_NEEDED_GLOBAL_MATCH"
                 launcherApps == null -> "SERVICE_UNAVAILABLE"
                 directActivity != null -> "NOT_NEEDED_DIRECT_MATCH"
                 activityListAttempt?.isFailure == true ->
@@ -109,17 +152,20 @@ internal object SelectedTargetAppResolver {
             },
         )
 
-        val selectedActivity = directActivity ?: listedActivity
+        val selectedActivity = globalSelectedActivity ?: directActivity ?: listedActivity
 
         // Exact selected-component fallback; this does not issue an intent query.
-        val packageManagerActivityAttempt = runCatching {
-            packageManager.getActivityInfo(selectedComponent, 0)
+        val packageManagerActivityAttempt = if (globalSelectedActivity != null) {
+            null
+        } else {
+            runCatching { packageManager.getActivityInfo(selectedComponent, 0) }
         }
         val packageManagerActivity = packageManagerActivityAttempt.getOrNull()
         diagnostics += TargetAppMetadataDiagnostic(
             "PACKAGE_MANAGER_ACTIVITY",
             when {
-                packageManagerActivityAttempt.isFailure ->
+                globalSelectedActivity != null -> "NOT_NEEDED_GLOBAL_MATCH"
+                packageManagerActivityAttempt?.isFailure == true ->
                     failureOutcome(packageManagerActivityAttempt.exceptionOrNull())
                 packageManagerActivity != null -> "AVAILABLE"
                 else -> "NO_RESULT"

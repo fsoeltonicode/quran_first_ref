@@ -726,6 +726,9 @@ class FocusPrototypeCoordinator(
                 value.all { it in 'A'..'Z' || it in '0'..'9' || it == '_' }
 
         val compactStageNames = mapOf(
+            "LAUNCHER_GLOBAL_LIST" to "L_ALL_LIST",
+            "LAUNCHER_GLOBAL_LIST_COUNT" to "L_ALL_COUNT",
+            "LAUNCHER_GLOBAL_MATCH" to "L_ALL_MATCH",
             "LAUNCHER_SERVICE" to "L_SERVICE",
             "LAUNCHER_RESOLVE" to "L_RESOLVE",
             "LAUNCHER_LIST" to "L_LIST",

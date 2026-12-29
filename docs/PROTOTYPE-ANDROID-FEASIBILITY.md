@@ -87,6 +87,8 @@ The next candidate experiment is a **system-mediated, one-app-at-a-time picker**
 Important limitations to measure:
 - The system picker may be absent or behave differently on some OEM Android builds. Handle `ActivityNotFoundException` and cancellation without crashing; do not silently switch to broad package enumeration.
 - The Android API returns the selected activity/component, not a guaranteed user-friendly app label or icon. Verify whether Quran First can resolve the label for the one package the user explicitly picked under Android 11+ package-visibility rules. If not, record the UX limitation rather than adding a broad `<queries><intent>` declaration as a shortcut.
+
+- **Owner-authorized diagnostic only (29 December 2026):** after the user selects a concrete launcher component, make one `LauncherApps.getActivityList(null, Process.myUserHandle())` call. Search only for the exact selected `ComponentName`, read label/icon only from that exact match, and discard the returned list immediately. The list must not be cached, shown, persisted, forwarded to the focus service, or included in logs/exports. Record only the activity count and fixed status tokens. If the call does not yield an exact match, continue the existing selected-package fallback. This is a diagnostic experiment, not approval for broad app inventory or a replacement picker.
 - The picker lists activities, not necessarily one row per app. Multiple launcher entries may point to one package.
 - The system picker is a technical possibility, not proof of Google Play compliance. Google Play also restricts alternative methods that approximate broad app visibility. Document why selecting and managing each app is part of Quran First's promoted core user-facing functionality and obtain an appropriate policy review before store distribution.
 
@@ -98,7 +100,7 @@ Validation must include:
 - Confirm the system picker is available and returns a component on the Samsung Galaxy A52 / Android 14 device previously used for overlay tests.
 - Test Android 14, 15 and 16 AOSP/emulator builds plus representative Samsung, Xiaomi/Redmi, OPPO, vivo and realme devices.
 - Add multiple different apps, cancel selection, select an app with multiple launcher activities, uninstall a selected app, and verify package deduplication.
-- Verify friendly label/icon resolution for a user-selected package without broad package visibility.
+- Verify friendly label/icon resolution for a user-selected package with the bounded `LauncherApps.getActivityList(null, currentUser)` diagnostic probe; confirm the exact selected component is matched and the temporary list is discarded.
 - Verify only selected packages are forwarded to the focus session and an unselected app never triggers the overlay.
 - Recheck Google Play policy and any required declaration before claiming that the experience is distributable.
 

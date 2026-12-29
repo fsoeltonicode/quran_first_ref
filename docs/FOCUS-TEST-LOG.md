@@ -56,6 +56,7 @@ To locate the APK, open the successful **Android CI** run in GitHub Actions and 
 | FOCUS-PICKER-01 | System picker | User can choose one launcher app and return to Quran First | NOT_RUN for current build/device matrix | Verify OEM/API support |
 | FOCUS-PICKER-02 | App identity | The exact app chosen in Android remains a target when metadata cannot be read; permit a local display alias and show neutral initials instead of an app logo | Source updated; CI validation pending | Verify alias editing, initial generation, component identity retention and no alias data in diagnostics on a physical device |
 | FOCUS-PICKER-03 | Selection handling | Duplicate, cancellation and removal are safe | Source implemented; automated coverage pending | Check JVM evidence in GitHub Actions; use the optional hosted-emulator job for instrumentation and record physical-device scenarios separately |
+| FOCUS-PICKER-04 | LauncherApps metadata probe | After explicit selection, one `getActivityList(null, currentUser)` call finds only the exact component and returns readable label/icon metadata; temporary list is discarded | NOT_RUN | Install the new CI APK on Galaxy A52 / Android 14, reselect the test apps, inspect the sanitized local diagnostic summary, and record the actual result |
 | FOCUS-PERM-01 | Usage Access | Granted/denied/revoked states are reported truthfully; foreground probe returns only the latest selected target | Reworked source; pure event-selection unit coverage added; device validation pending | Check automated evidence in GitHub Actions; owner to validate permission lifecycle, Home/Recent Apps and Settings detours on the physical device |
 | FOCUS-PERM-02 | Overlay permission | Granted/denied/revoked states are reported truthfully | NOT_RUN for expanded matrix | Test permission lifecycle |
 | FOCUS-PERM-03 | Notifications | Notification permission and global notification setting are reflected | NOT_RUN | Test Android 13+ and earlier OS behavior |
@@ -98,7 +99,7 @@ This checklist covers the unrestricted user-mediated launcher picker: any app of
 - **Compose instrumentation:** verify selected-app rendering, partial-metadata warning, disabled-action blocker text and eligibility gates. This job is optional/manual in the current GitHub Actions workflow; record its actual run and result.
 - **Physical-device matrix:** on Samsung Galaxy A52 / Android 14 and representative OEM/API devices, select varied user-chosen launcher apps (including activity aliases and unusual icons); verify only selected packages trigger the overlay. Treat all scenarios as pending until recorded.
 - **Permission lifecycle:** repeat at least one single-selection case after revoking and restoring a required permission.
-- **Privacy checks:** verify there is no full installed-app enumeration, no `QUERY_ALL_PACKAGES`, and no selected package IDs in diagnostic exports or uploaded CI artifacts.
+- **Privacy checks:** verify the one-shot launcher-list result is used only for exact selected-component matching and discarded immediately; no inventory is retained or presented, no `QUERY_ALL_PACKAGES` or manifest `<queries>` is added, and no selected package IDs/names enter diagnostics or CI artifacts.
 
 A passing unit or Compose CI run does not replace the physical-device selection matrix or the independent Google Play policy review. Record results in the test matrix/per-cycle record above, and keep package identifiers and raw diagnostics off GitHub.
 
@@ -111,3 +112,13 @@ A passing unit or Compose CI run does not replace the physical-device selection 
 - Result: implementation updated; CI and physical-device retest NOT_RUN at documentation time
 - Evidence: sanitized local report from version 0.2.8 / commit `688fe33c97716a1879211ad7035bd6cdf3823b44`
 - Follow-up: verify user-entered display alias and generated initials in the next CI APK; retain all identifiers and aliases locally only
+
+
+### Test cycle — one-shot LauncherApps metadata probe (29 December 2026)
+
+- App version / source commit: 0.2.9 / pending CI commit
+- Test scope: FOCUS-PICKER-04
+- Environment class: Samsung Galaxy A52 / Android 14
+- Result: NOT_RUN — requires owner installation and physical-device retest
+- Evidence: upcoming Android CI build; sanitized local diagnostic report only
+- Follow-up: reselect one common app and one app that previously returned no label/icon; inspect `L_ALL_LIST`, `L_ALL_COUNT`, `L_ALL_MATCH`, selected activity label, icon and encoding outcomes. Do not share raw app identifiers or names.
