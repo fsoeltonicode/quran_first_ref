@@ -40,7 +40,7 @@ If a file is unavailable, state that fact. Do not reconstruct an absent decision
 
 ## 3. Current decision status
 
-The product owner recorded DEC-027: Tilawa must initialize and evaluate recitation offline from first launch. Model/reference assets must be locally provisioned; no first-run network download, telemetry, or report upload is allowed. The source audit is in [Tilawa v6 Android Offline Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). ADR-0012 proposes a local `file://` asset base and remains PROPOSED; do not integrate the SDK until it is accepted and the offline/cache-integrity gates are met.
+The product owner recorded DEC-027: Tilawa inference must run on-device, and audio/user-derived data must remain local; the entire app need not be permanently offline. DEC-028 selects bundling the stream model, verifier and Quran reference in the Android app package, with no runtime model download. The source audit is in [Tilawa v6 Android On-Device Integration Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). ADR-0012 records the bundling direction but its SDK integration details remain PROPOSED; do not integrate the SDK until technical review and cache-integrity gates are met.
 
 The product owner approved DEC-026 on 31 December 2026: Tilawa v6 is the primary Stage A feasibility candidate and Abdou Quran-ASR Small is the independent comparator. This is not production selection or approval of exact artifacts, an SDK/runtime, licensing, or feature enablement. DEC-010 remains OPEN. Tilawa SDK telemetry/network behavior and both candidates' exact revisions, hashes, licenses, and provenance must be reviewed before inference.
 
@@ -60,7 +60,7 @@ No production model, runtime, numerical threshold, or automatic qualification po
 
 Complete Phase 0 using `docs/AI-EVALUATION-PHASE-0.md` first. After its approval gates are met, follow the staged protocol in `docs/PROTOTYPE-AI-VERIFICATION.md`:
 
-- **Stage A — Offline smoke and packaging:** pin exact model/runtime/asset revisions and checksums; audit rights and provenance; confirm repeatable local loading and no inference-time network activity.
+- **Stage A — On-device smoke and packaging:** pin exact model/runtime/asset revisions and checksums; audit rights and provenance; package assets in the app; confirm repeatable local loading and no inference-time network activity.
 - **Stage B — Comparative baseline:** compare candidates on the same development and held-out partitions; report content coverage, sequence/error types, uncertainty, latency, memory, and quantization effects.
 - **Stage C — Real-world recording validation:** use only recordings collected under the approved consent, governance, access, and retention process; include realistic devices and recording conditions; obtain qualified adjudication where required.
 - **Stage D — Calibration and challenge evaluation:** keep speaker-disjoint partitions, lock the final held-out and critical challenge manifests, pre-register thresholds and statistical methods, then report confidence intervals and subgroup limits.
