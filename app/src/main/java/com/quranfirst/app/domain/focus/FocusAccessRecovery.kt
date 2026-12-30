@@ -85,7 +85,7 @@ object FocusAccessRecovery {
         }
 
         val remainingSeconds =
-            (remainingMillis + MILLIS_PER_SECOND - 1L) / MILLIS_PER_SECOND
+            ((remainingMillis - 1L) / MILLIS_PER_SECOND) + 1L
         return FocusAccessRecoveryResult(
             status = FocusAccessRecoveryStatus.RESTORE_ACTIVE,
             remainingSeconds = remainingSeconds.coerceAtMost(
