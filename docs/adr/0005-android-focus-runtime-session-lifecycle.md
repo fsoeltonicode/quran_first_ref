@@ -51,6 +51,10 @@ The current prototype only proves user-triggered UsageStats event lookup and man
 - **Device reboot:** recovery policy remains blocked pending an approved persistence/timer design and Android 14+ boot-start policy review. No automatic restart is authorized by this ADR.
 - **Overlay attach/remove failure or stale foreground observation:** preserve UNKNOWN/FAILED; no timer/access release based on an unconfirmed operation.
 
+## Proposed lifecycle amendment — not yet accepted
+
+The product owner subsequently requested automatic same-boot process recovery and automatic Focus-service start after reboot. This is a proposed extension tracked by [ADR-0010](0010-focus-session-persistence-and-recovery.md) and DEC-028; it does **not** silently change the approved scope above. Until ADR-0010 and its privacy, Android lifecycle, OEM, and distribution gates are closed, the currently implemented `START_NOT_STICKY` / no-boot-receiver behavior remains the only authorized behavior. The proposal is deliberately best-effort and must not bypass force-stop, explicit Stop, Android Task Manager stop, or system/OEM controls. A reboot interrupts any temporary-access grant; it does not restore or create a fresh grant.
+
 ## Security, privacy, and user experience constraints
 
 - No AccessibilityService, exact-alarm workaround, repeated service restarts, hidden polling, or overlay behavior intended to evade Android controls.
