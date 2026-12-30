@@ -74,7 +74,7 @@ class TilawaLocalRecitationVerifier(
                         toAyah = request.passage.endInclusive.ayahNumber,
                     ),
                     // Pronunciation Mode is intentionally not enabled in Stage A.
-                    SessionPolicy(pronunciation = null),
+                    SessionPolicy(countSelfCorrections = false, pronunciation = null),
                 )
                 session = activeSession
 

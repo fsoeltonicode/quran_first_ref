@@ -16,7 +16,7 @@ import java.security.MessageDigest
 internal class TilawaLocalAssetBundle(
     private val context: Context,
 ) {
-    private val sourceRoot = File(context.filesDir, "tilawa-v6-assets")
+    private val sourceRoot = File(context.noBackupFilesDir, "tilawa-v6-assets")
     private val sdkCacheRoot = File(context.noBackupFilesDir, "tilawa")
 
     fun prepare(): String {
