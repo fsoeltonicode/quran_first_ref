@@ -67,6 +67,8 @@ class FocusSessionService : Service() {
 
     @Volatile
     private var sessionRunning: Boolean = false
+    @Volatile private var recoveryInProgress: Boolean = false
+    @Volatile private var recoveryGeneration: Int = 0
 
     private val pollTask = object : Runnable {
         override fun run() {
@@ -166,6 +168,10 @@ class FocusSessionService : Service() {
 
         if (sessionRunning) {
             updateNotification("Sesi uji aktif. Pemantauan lokal tetap berjalan.")
+            return
+        }
+        if (recoveryInProgress) {
+            updateNotification("Pemulihan sesi sebelumnya sedang berlangsung. Tunggu hingga pemeriksaan selesai.")
             return
         }
 
@@ -336,21 +342,21 @@ class FocusSessionService : Service() {
      * controller run on the monitor worker; overlay reconciliation runs on main.
      */
     private fun recoverActiveSession() {
+        val generation = ++recoveryGeneration
+        recoveryInProgress = true
         val app = application as QuranFirstApplication
         val suppressed = runCatching {
             runBlocking { app.focusPreferencesStore.recoverySuppressed.first() }
         }.getOrElse { true }
         if (suppressed) {
-            updateNotification("Pemulihan dibatalkan: sesi sebelumnya dihentikan pengguna. Mulai sesi baru secara manual.")
-            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            finishRecoveryFailure(generation, "Pemulihan dibatalkan: sesi sebelumnya dihentikan pengguna. Mulai sesi baru secara manual.")
             return
         }
         if (!FocusAccess.hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
             runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
             controller.markRuntimeLimited()
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
-            updateNotification("Sesi tidak dipulihkan: izin Usage Access atau overlay belum tersedia.")
-            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            finishRecoveryFailure(generation, "Sesi tidak dipulihkan: izin Usage Access atau overlay belum tersedia.")
             return
         }
 
@@ -360,43 +366,42 @@ class FocusSessionService : Service() {
             currentBootCount = currentBootCount() ?: run {
                 runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
                 controller.markRuntimeLimited()
-                updateNotification("Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
-                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                finishRecoveryFailure(generation, "Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
                 return
             },
         )
         when (outcome) {
             FocusSessionRestoreOutcome.NO_SESSION -> {
-                updateNotification("Tidak ada sesi Focus aktif yang dapat dipulihkan.")
-                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                finishRecoveryFailure(generation, "Tidak ada sesi Focus aktif yang dapat dipulihkan.")
             }
             FocusSessionRestoreOutcome.FAIL_CLOSED -> {
                 runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
-                updateNotification("Sesi tidak dipulihkan: checkpoint tidak valid atau penyimpanan tidak tersedia. Tidak ada grant baru dibuat.")
-                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                finishRecoveryFailure(generation, "Sesi tidak dipulihkan: checkpoint tidak valid atau penyimpanan tidak tersedia. Tidak ada grant baru dibuat.")
             }
             FocusSessionRestoreOutcome.RESTORED,
             FocusSessionRestoreOutcome.EXPIRED_GRANT -> {
                 // Remove any orphaned overlay before trusting the restored state.
                 mainHandler.post {
+                    if (generation != recoveryGeneration) return@post
                     val overlayResult = runCatching { overlayHost.hide() }
                         .getOrElse { OverlayOperationResult.FAILED }
                     monitorHandler.post monitor@{
+                        if (generation != recoveryGeneration) return@monitor
                         if (overlayResult != OverlayOperationResult.REMOVED &&
                             overlayResult != OverlayOperationResult.ALREADY_REMOVED
                         ) {
                             runCatching {
                                 runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) }
                             }
-                            runCatching {
-                                runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) }
-                            }
                             controller.markRuntimeLimited()
                             stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
-                            updateNotification("Sesi dipulihkan secara terbatas: status overlay lama tidak dapat dipastikan.")
-                            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                            finishRecoveryFailure(
+                                generation,
+                                "Sesi dipulihkan secara terbatas: status overlay lama tidak dapat dipastikan.",
+                            )
                             return@monitor
                         }
+                        recoveryInProgress = false
                         stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
                         targetPackages = controller.current().targetPackages
                         targetDisplayNames = targetPackages.associateWith { "Aplikasi pilihan" }
@@ -417,6 +422,16 @@ class FocusSessionService : Service() {
                     }
                 }
             }
+        }
+    }
+
+    private fun finishRecoveryFailure(generation: Int, message: String) {
+        if (generation != recoveryGeneration) return
+        recoveryInProgress = false
+        updateNotification(message)
+        mainHandler.post {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
     }
 
