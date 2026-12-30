@@ -15,6 +15,7 @@ data class FocusSessionEntity(
     val startedAtWallClockMillis: Long,
     val startedAtElapsedRealtimeMillis: Long,
     val bootCount: Int,
+    val sessionStatus: String,
     val accessDurationMinutes: Int,
     val timerStatus: String,
     val grantId: String?,
@@ -41,4 +42,15 @@ data class FocusSessionEntity(
 data class FocusSessionTargetEntity(
     val sessionId: String,
     val packageName: String,
+)
+
+ 
+@androidx.room.Transaction
+data class FocusSessionWithTargets(
+    @androidx.room.Embedded val session: FocusSessionEntity,
+    @androidx.room.Relation(
+        parentColumn = "sessionId",
+        entityColumn = "sessionId",
+    )
+    val targets: List<FocusSessionTargetEntity>,
 )
