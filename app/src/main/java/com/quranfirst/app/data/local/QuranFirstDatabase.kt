@@ -29,16 +29,16 @@ abstract class QuranFirstDatabase : RoomDatabase() {
         ): QuranFirstDatabase {
             val appContext = context.applicationContext
             val databaseFile: File = appContext.getDatabasePath(DATABASE_NAME)
+            if (nativeLibraryLoaded.compareAndSet(false, true)) {
+                try {
+                    System.loadLibrary("sqlcipher")
+                } catch (failure: Throwable) {
+                    nativeLibraryLoaded.set(false)
+                    throw failure
+                }
+            }
             val passphrase = passphraseProvider.loadOrCreate(databaseFile)
             try {
-                if (nativeLibraryLoaded.compareAndSet(false, true)) {
-                    try {
-                        System.loadLibrary("sqlcipher")
-                    } catch (failure: Throwable) {
-                        nativeLibraryLoaded.set(false)
-                        throw failure
-                    }
-                }
                 val factory = SupportOpenHelperFactory(passphrase.copyOf(), null, true)
                 return Room.databaseBuilder(
                     appContext,
@@ -46,7 +46,7 @@ abstract class QuranFirstDatabase : RoomDatabase() {
                     databaseFile.absolutePath,
                 )
                     .openHelperFactory(factory)
-                    .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                    .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
             } finally {
                 passphrase.fill(0)
