@@ -296,7 +296,7 @@ Current code added on the feature branch:
 - `FocusSessionService.kt`: user-started, notification-backed foreground-service prototype declared as `specialUse` for this feasibility build only.
 - Monitoring polls UsageEvents on a dedicated HandlerThread for only the validated in-session package selection from the finite supported catalog. The current catalog is WhatsApp (`com.whatsapp`) and Shopee (`com.shopee.id`).
 - Selected package identifiers are used transiently in memory only; no usage timeline, persistence, logs, network upload, or server telemetry.
-- Service uses `START_NOT_STICKY`; it does not silently recreate session state after process death.
+- Service uses `START_STICKY` only after an active session checkpoint is durably saved; system process recreation attempts to restore the same session/grant. A guarded post-unlock `BOOT_COMPLETED` receiver attempts reboot recovery when Android permits.
 - `onTaskRemoved` does not stop the service.
 - Runtime controls request POST_NOTIFICATIONS where required and provide in-app/notification stop actions.
 - `FocusEngine` includes task-removal no-op and LIMITED handling, with unit tests.
@@ -305,7 +305,7 @@ Current code added on the feature branch:
 Important limits:
 - The prototype now includes a finite user-selectable catalog and automatic overlay for selected targets, but only WhatsApp and Shopee are currently supported and owner-tested on one physical device.
 - It still does not present the Quran reading gate, qualify Quran activity, grant temporary access, or implement the focus timer.
-- Focus session state is in memory only. Process recreation/reboot recovery is not implemented because persistence ADR-0002 remains PROPOSED.
+- Active Focus session and grant checkpoints are stored through a Room repository encrypted with SQLCipher and an Android Keystore-wrapped key. DataStore stores only non-sensitive preferences and the recovery-suppression marker. Same-boot/reboot restoration keeps the same grant ID and original deadline. Force Stop/Task Manager/explicit Stop suppress and invalidate the old grant. CI and physical-device/OEM validation remain pending.
 - `specialUse` is not a Play approval. Google Play use-case declaration and policy acceptance remain outstanding; see DEC-003 / ADR-0005.
 - Manual Activity-owned overlay remains separate and is still removed when the Activity is destroyed. Automatic overlay remains owned by the started service.
 
