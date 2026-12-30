@@ -8,6 +8,7 @@ import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
+import com.quranfirst.app.application.focus.FocusRecoveryAdmissionPolicy
 import com.quranfirst.app.data.local.FocusPreferencesStore
 import com.quranfirst.app.data.local.QuranFirstDatabase
 import com.quranfirst.app.data.local.RoomFocusSessionRepository
@@ -99,7 +100,12 @@ class QuranFirstApplication : Application() {
                 .maxByOrNull { it.timestamp }
         }.getOrNull() ?: return
 
-        if (latestExit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return
+        if (FocusRecoveryAdmissionPolicy.mayResume(
+                recoverySuppressed = false,
+                lastExitReason = latestExit.reason,
+                userRequestedStopReason = ApplicationExitInfo.REASON_USER_REQUESTED,
+            )
+        ) return
 
         val handledTimestamp = runBlocking {
             focusPreferencesStore.handledUserStopExitTimestamp.first()
