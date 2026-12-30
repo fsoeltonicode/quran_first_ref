@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import com.quranfirst.app.BuildConfig
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
@@ -66,6 +67,9 @@ class MainActivity : ComponentActivity() {
                     onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
                     onStartFocusSession = ::requestStartFocusSession,
                     onStopFocusSession = coordinator::stopFocusSession,
+                    onAccessDurationChanged = coordinator::setAccessDurationMinutes,
+                    onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
+                    showTimerTestControls = BuildConfig.DEBUG,
                     onExport = coordinator::exportDiagnostic,
                 )
             }
