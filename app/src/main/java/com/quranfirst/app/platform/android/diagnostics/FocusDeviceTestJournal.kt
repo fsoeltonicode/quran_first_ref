@@ -27,7 +27,7 @@ internal class FocusDeviceTestJournal(context: Context) {
             val safeStatus = status.takeIf { TOKEN.matches(it) } ?: "UNCLASSIFIED"
             val safeDetail = detail
                 .replace(Regex("[A-Za-z0-9_]+\\.[A-Za-z0-9_.]+"), "[identifier]")
-                .filter { it == '\\n' || it == '\\t' || it.code >= 0x20 }
+                .filter { it == '\n' || it == '\t' || it.code >= 0x20 }
                 .take(180)
             val events = (prior.events + FocusDiagnosticEvent(
                 occurredAtUtc = Instant.now().toString(),
