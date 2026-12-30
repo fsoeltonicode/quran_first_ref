@@ -69,18 +69,6 @@ Compare Tilawa v6 and Abdou Quran-ASR Small on the same approved development and
 
 
 
-Pilot Abdou/quran-asr-tiny and compare with Abdou/quran-asr-small, subject to exact revision and artifact review. A declared permissive model license is a useful lead, not complete clearance.
-
-These candidates are ASR/content-matching baselines. Their model cards describe bare Uthmani-letter outputs without full diacritics; therefore they must not be treated as stand-alone tajwid or fine-grained pronunciation assessors.
-
-Evaluate with sherpa-onnx or another reviewed local runtime only after exact code, native binary, model-weight, tokenizer, vocabulary, conversion, quantization, and dataset rights have been pinned.
-
-### 4.2 Stage B — independent Arabic/Quran ASR baseline
-
-Compare one independent architecture, such as an appropriately licensed Tarteel Whisper tiny/base derivative, only after exact model and training-data provenance and redistribution rights are cleared.
-
-A general Arabic model is a benchmark comparator, not a Quran/Hafs verifier by assumption. Generative ASR output can normalize or hallucinate expected words; evaluate against raw acoustic evidence and challenge samples.
-
 ### 4.3 Stage C — pronunciation assessment
 
 Treat pronunciation/phoneme/tajwid assessment as a separate research workstream. Do not enable categories merely because a research paper or model card reports high aggregate accuracy.
