@@ -31,12 +31,15 @@
 
 This section will be updated only after the exact final commit has completed its GitHub Actions run.
 
-- Architecture quality script: PENDING
-- Whitespace check: PENDING
-- `clean lintDebug testDebugUnitTest assembleDebug`: PENDING
-- Optional Compose instrumentation: PENDING / NOT RUN unless a workflow is dispatched with `run_instrumented_ui=true`.
+- Architecture quality script: PASS in [Actions run #108](https://github.com/fsoeltonicode/quran_first/actions/runs/52766406859).
+- Committed whitespace check: PASS in Actions run #108.
+- `gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug`: PASS in Actions run #108.
+- Optional Compose instrumentation: SKIPPED in run #108; the push workflow does not execute the manual emulator job.
 - Physical-device/OEM tests: NOT RUN in this stage; no physical device was available.
-- APK build metadata and checksum: PENDING exact-run verification.
+- APK metadata: `0.3.0` / version code `12`; metadata commit matches the tested source SHA.
+- APK checksum: `5eee10f2a198f3be42bfffe09bd11c6017ec0e2f94e90f87ebcc4eacb07e3934`; independently matched against the APK bytes inside the uploaded artifact.
+- Tested commit: `d2d457b12eabd15f754edc9c5bed018b9f3cfe2a`.
+- Artifact: [quran-first-debug-108](https://github.com/fsoeltonicode/quran_first/actions/runs/52766406859/artifacts/18247536816).
 
 ## Explicitly not changed
 
@@ -50,5 +53,6 @@ This section will be updated only after the exact final commit has completed its
 
 - Compose instrumentation and service/overlay lifecycle instrumentation are not part of the automatic push job unless the optional emulator job is explicitly run.
 - Physical-device validation remains required for labels/icons, overlay visibility/touch/navigation, Usage Access, notifications, lifecycle, permission revocation, and OEM behavior.
+- The legacy system-picker resolver/API remains as a compatibility/regression path; the active UI uses the ADR-0008 in-app catalog. Retire that legacy path only after its regression coverage has been deliberately replaced.
 - Google Play review for package visibility and the `specialUse` foreground service remains open.
 - The feature branch remains a device-feasibility prototype, not a production-ready application.

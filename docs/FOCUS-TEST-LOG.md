@@ -1,6 +1,6 @@
 # Android Focus — Project Test Log
 
-**Purpose:** Record project-level progress for the Android Focus feasibility prototype.  
+**Purpose:** Record project-level progress for the Android Focus feasibility prototype.
 **Scope:** Non-identifying test matrix only. This file is not a repository for individual-device diagnostic exports.
 
 ## Evidence and privacy rules
@@ -142,3 +142,16 @@ A passing unit or Compose CI run does not replace the physical-device selection 
 - Result: `clean lintDebug testDebugUnitTest assembleDebug` PASS in Actions #103; `:app:testDebugUnitTest` succeeded; optional Compose instrumentation SKIPPED; physical service/overlay validation NOT_RUN.
 - Evidence: [Actions run #103](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623); [debug artifact and checksum](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623/artifacts/18243611872).
 - Follow-up: validate overlay visibility/touch/navigation, notification Stop retry, permission revocation and service lifecycle on representative physical devices; retain ADR-0005's no automatic process/reboot recovery boundary.
+
+
+### Test cycle — Architecture Cleanup & Quality Gate (30 December 2026)
+
+- App version / source commit: 0.3.0 / `d2d457b12eabd15f754edc9c5bed018b9f3cfe2a` (version code 12; debug build).
+- Test scope: architecture/privacy static gate, committed whitespace gate, lint, full JVM unit-test task, debug APK assembly and artifact metadata/checksum.
+- Environment class: GitHub-hosted Actions runner; no physical device used.
+- Result: architecture/privacy gate PASS; whitespace check PASS; `lintDebug`, `testDebugUnitTest` and `assembleDebug` PASS in Actions #108. The APK checksum matched the uploaded APK bytes.
+- Instrumentation: optional Compose instrumentation job SKIPPED by the push workflow; no emulator instrumentation result is claimed.
+- Physical-device/OEM validation: NOT_RUN.
+- Evidence: [Actions run #108](https://github.com/fsoeltonicode/quran_first/actions/runs/52766406859); [artifact quran-first-debug-108](https://github.com/fsoeltonicode/quran_first/actions/runs/52766406859/artifacts/18247536816).
+- APK SHA-256: `5eee10f2a198f3be42bfffe09bd11c6017ec0e2f94e90f87ebcc4eacb07e3934`.
+- Follow-up: run the manual Compose emulator job and resume physical-device/OEM validation when devices are available. Google Play policy gates remain open.
