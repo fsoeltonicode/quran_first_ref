@@ -1,6 +1,8 @@
 # ADR-0004: On-Device Speech Runtime — sherpa-onnx / ONNX Runtime Evaluation Path
 
-- **Status:** PROPOSED — runtime candidate for evaluation only; not a production approval
+> **Current authority:** This document preserves the earlier sherpa-onnx / Abdou-first evaluation proposal for history only. On 31 December 2026, the product owner set Tilawa v6 as the primary Stage A feasibility candidate and Abdou Quran-ASR Small as an independent comparator (DEC-025). The exact Tilawa Android SDK/runtime and model package remain unapproved pending a separate technical review. Do not implement this historical proposal as the current primary path.
+
+- **Status:** HISTORICAL PROPOSAL — superseded as the Stage A primary candidate by DEC-025 (Tilawa v6). Do not treat this ADR as implementation approval.
 - **Date:** 27 December 2026
 - **Decision owner:** Product owner + ML/Android lead + qualified Quran reviewers for acceptance policy
 - **Scope:** Android on-device Quran recitation content-ASR prototype
