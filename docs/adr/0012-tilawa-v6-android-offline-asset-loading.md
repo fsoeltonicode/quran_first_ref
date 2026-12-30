@@ -61,6 +61,10 @@ DEC-028 approves only the distribution direction (bundled model assets). This AD
 - Network capture shows no Tilawa asset download, telemetry, report upload, or user/voice-derived data egress. Other separately approved app network features are assessed independently.
 - Representative physical Android performance, memory, package size, battery and thermal measurements.
 
+## Packaging, licensing and commercial release gate
+
+The source-level rights and packaging audit is in [Tilawa v6 Packaging and Commercial Redistribution Audit](../TILAWA-V6-PACKAGING-LICENSE-AUDIT.md). DEC-028 approves the bundled distribution direction only. DEC-029 remains BLOCKED: do not ship or commercially distribute the assets until actual AAB/APK size and install-time asset tests, exact hashes, full SBOM/notices, Tanzil derivative permission, training-data consent-chain evidence and legal/IP sign-off are complete.
+
 ## Approval
 
 **Product-owner decision:** DEC-028 ACCEPTED for bundled model distribution only. **ADR technical implementation:** PROPOSED.  
