@@ -74,7 +74,13 @@ internal object ForegroundRecoveryReconciler {
                 }
                 lastTimestampMillis = event.timestampMillis
 
-                val observedPackage = event.packageName?.takeIf { it.isNotBlank() } ?: continue
+                val observedPackage = event.packageName?.takeIf { it.isNotBlank() }
+                if (observedPackage == null) {
+                    if (event.transition != ForegroundEventTransition.OTHER) {
+                        return ForegroundRecoveryObservation.unknown()
+                    }
+                    continue
+                }
                 when (event.transition) {
                     ForegroundEventTransition.FOREGROUND -> {
                         latestForegroundPackage = observedPackage
