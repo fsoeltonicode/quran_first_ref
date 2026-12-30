@@ -221,7 +221,7 @@ Android's app-specific internal storage and private databases are the preferred 
 - Define behavior when a key becomes invalid, the user changes device security settings, or encrypted data cannot be recovered.
 - Do not claim end-to-end encryption; the first-release baseline has no user-to-user or cloud synchronization design.
 
-The exact database, cryptographic library, key lifecycle, and recovery behavior remain implementation decisions and must be security-reviewed before production.
+The proposed database encryption and key lifecycle are documented in [ADR-0011](adr/0011-local-data-encryption-key-lifecycle-and-backup.md). The ADR remains PROPOSED; no encryption dependency or persistent confidential database may be implemented until product-owner and privacy/security approval plus key-loss/corruption validation.
 
 ### 9.3 Access control and application components
 
@@ -238,15 +238,16 @@ Backup behavior is a privacy decision, not an assumed Android default.
 
 Android Auto Backup can include app-private files and databases by default, and device-to-device transfer behavior can differ from cloud backup configuration. Therefore:
 
-- The initial proposal is to **exclude user activity history, focus configuration, consent records, and all audio/temporary data from automatic cloud backup and device-to-device transfer** until a deliberate backup design is approved.
-- Configure backup rules explicitly for all supported Android versions and transfer modes. Do not rely only on a cache-directory convention.
+- The interim prototype rule is to **exclude all app data** from automatic cloud backup, device-to-device transfer and supported cross-platform transfer until a deliberate backup/export design is approved.
+- The Android manifest keeps `android:allowBackup=false` and `android:fullBackupContent=false`, and references explicit data-extraction rules that exclude every app-data domain for cloud, device-to-device and cross-platform transfer. This is a defensive configuration, not proof of identical OEM behavior; verify on supported Android versions and representative manufacturers.
+- Do not rely only on `allowBackup=false` or a cache-directory convention.
 - Verify the behavior of the Android allow-backup setting, cloud backup rules, and device-transfer rules on the target Android/API versions and representative manufacturers.
 - If users need export or migration, design an explicit user-initiated export/restore feature with clear warnings, integrity validation, and appropriate protection.
 - Do not upload a database to a developer-controlled cloud service as an undocumented workaround.
 - Explain that, without approved backup/export, progress may not follow the user to a new device and may be lost after uninstall or device failure.
 - If backup is later enabled, document the provider, data fields, encryption, retention, deletion behavior, data location, and applicable cross-border transfer requirements before release.
 
-This proposal is intentionally conservative. The final backup policy is an open product decision and must be consistent with the product's local-first promise.
+This proposal is intentionally conservative. The interim no-backup configuration is implemented on the Android prototype; the final backup policy remains open and must be consistent with the product's local-first promise. Any future export/backup/restore requires a new explicit product decision, privacy/security review and user-facing disclosure. Focus-specific retention/deletion is proposed in ADR-0011; global Quran history, consent and diagnostics retention remain OPEN.
 
 ## 11. Logs, diagnostics, analytics, and crash reporting
 
@@ -316,8 +317,8 @@ Do not build an account system merely to support progress history that can remai
 | Raw audio buffers | Only for the active verification attempt | Release after verification/cancellation/failure; clean abandoned temporary files on startup. |
 | Temporary audio files | Only when required by the approved pipeline | Store privately, exclude from backup, delete at terminal state and during crash recovery. |
 | Activity history and progress | Until the user deletes it or clears local app data; no indefinite server copy exists in the baseline | Delete through the approved local data-control flow. Recalculate or remove derived progress consistently. |
-| Focus configuration and selected package identifiers | While needed for the configured focus feature | Delete when user resets focus settings or clears local app data. |
-| Session deadline and focus state | Only as long as needed to operate and recover the current/last focus session | Clear or transition according to session lifecycle and reset behavior. |
+| Focus configuration and selected package identifiers | Selected package identifiers only while needed by the active user-started Focus session | Delete the active selection on explicit Stop/session reset. Never persist the full launcher catalog, labels/icons, unselected package IDs or app-usage history. |
+| Session deadline and focus state | Only while needed to operate and recover the active Focus session, including the pending-focus period after temporary access expires | Delete the active session/grant/operation records atomically on explicit Stop/session reset. Ordinary process death/reboot may preserve the same active record for approved recovery. Force Stop and Android Task Manager stop are never bypassed; after manual launch require a fresh explicit Focus start and do not resume the old grant. |
 | Consent/disclosure evidence | While needed to demonstrate the applicable notice and user action | Delete with local data reset unless a documented legal obligation requires limited retention. |
 | Diagnostics | Minimal local-only records, if needed | Rotate or clear under a defined implementation policy; do not retain sensitive user content. |
 | Downloaded model/content packages | While needed for the installed feature/version | Remove when no longer needed or during app data reset, subject to integrity/update behavior. |
