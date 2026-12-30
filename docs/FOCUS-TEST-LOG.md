@@ -25,7 +25,7 @@
 | Focus service | User-started foreground service and Stop notification | Service build and JVM regression tests PASS in #103; LIMITED/cleanup state synchronized; unconfirmed overlay cleanup retains the foreground notification | Verify notification/Stop retry behavior, process and OEM lifecycle tests on devices |
 | Automatic overlay | Selected packages trigger gate; non-target events use a generic transition marker to dismiss the gate | Controller/service source build and JVM regression tests PASS in #103; physical runtime NOT_RUN | Selected vs unselected apps, leave-target behavior, latency, false/missed events and overlay visibility on devices |
 | Privacy | No app identifiers or usage history in report | Report schema excludes app identities by design; CI does not validate device traffic/data flows | Review exported JSON and inspect data flow on device |
-| Focus timer | Release duration and expiry | Not implemented | Separate product decision and state-machine implementation |
+| Focus timer | Configure 5/10/15/30-minute access duration (default 15), guarded start, monotonic countdown, expiry and interruption | Implemented for Android debug feasibility prototype; DEC-005 / ADR-0009 accepted; domain/controller/state-store tests PASS; Android CI #148 lint/unit/build and architecture gate PASS | Physical timer countdown, background elapsed time, expiry with target foreground / no target, and interruption still need Samsung Galaxy A52 and broader OEM validation. Timer/setting are process-local; no reboot/process recovery. Quran flow is absent; access start is exercised only by a debug-only simulation. |
 | Session persistence | Recovery after process death/reboot | Not implemented | ADR and recovery policy required |
 | Quran reading/verification | Reading activity and qualification gate | Not implemented in Focus prototype | Separate feature and AI validation |
 | Google Play distribution | Special permissions, package visibility and foreground service | Review required | Written policy/distribution assessment |
@@ -34,6 +34,14 @@
 
 The product owner previously reported a limited overlay test on a Samsung Galaxy A52 / Android 14 using the earlier WhatsApp/Shopee target setup: overlay appearance, Recent Apps swipe and Stop from the notification were observed. Those observations are historical and must not be interpreted as validation of the new all-launcher-app picker, every target app, or every OEM.
 
+### Current owner-reported device validation — 30 December 2026
+
+- Device class: Samsung Galaxy A52 / Android 14.
+- The product owner reports that these four Focus scenarios work as expected: a selected target opens and the overlay appears; closing the target removes the overlay; reopening the target shows the overlay again; moving between selected target apps continues to gate correctly.
+- The sanitized local diagnostic export confirms the app build identity (0.3.0 / code 12 at that earlier test), three selected apps, Usage Access and overlay permission granted, notifications enabled, a foreground event found, manual overlay removal, and a running Focus service. It does not contain selected/foreground package identities.
+- The diagnostic snapshot reported NOT_ATTACHED at export time. The product owner clarified that this is expected when the target app is closed; it is not treated as an overlay defect.
+- This owner-reported validation applies to the described Samsung device/scenarios only. It does not establish every target app, OEM, Android version, Google Play approval, or timer behavior.
+- The new timer code was not yet present in that diagnostic report. Physical-device timer testing remains pending.
 ## GitHub Actions test execution and APK artifact
 
 All routine Android source validation, automated tests, builds, and APK assembly are executed by GitHub Actions. Do not use workstation Gradle/ADB commands as a substitute for the repository CI result.
@@ -67,6 +75,18 @@ To locate the APK, open the successful **Android CI** run in GitHub Actions and 
 | FOCUS-PRIV-01 | Report privacy | No app IDs, labels, foreground identifiers, usage history or hardware IDs | Schema designed; export review pending | Inspect a locally generated report |
 | FOCUS-POLICY-01 | Distribution | Android and Play declarations are assessed | REVIEW_REQUIRED | Obtain a dedicated policy review |
 
+### Focus timer test cases — implementation cycle 30 December 2026
+
+| Test ID | Feature | Expected behavior | Current result | Next step |
+|---|---|---|---|---|
+| FOCUS-TIMER-01 | Duration configuration | Only 5, 10, 15 and 30 minutes are accepted; default is 15; setting changes only while stopped | JVM state-store tests PASS in Actions #148 | Confirm selection and default in Samsung A52 UI |
+| FOCUS-TIMER-02 | Timer start guard | Timer starts only when the Focus service is RUNNING, controller is FOCUSING, overlay is confirmed NOT_ATTACHED, and required capabilities are available | Controller tests PASS in Actions #148; service rechecks Usage Access and overlay permission | Validate the release sequence on a physical device |
+| FOCUS-TIMER-03 | Monotonic countdown | Deadline uses elapsed realtime; elapsed time continues while target apps are not actively used; late polling does not extend access | Pure domain timer tests PASS in Actions #148 | Check visible countdown against a physical stopwatch and background elapsed time |
+| FOCUS-TIMER-04 | Expiry | At expiry, gate is requested over a target already foregrounded or on the next target foreground event | Focus Engine/controller tests PASS in Actions #148 | Test expiry with target open and with no target open |
+| FOCUS-TIMER-05 | Interruption | LIMITED runtime interrupts the timer; no fresh duration is granted automatically | Domain/controller tests PASS in Actions #148 | Validate service interruption and process/permission-loss behavior on device |
+| FOCUS-TIMER-06 | Debug simulation boundary | Simulation exists only in debug; it does not represent Quran verification or change Quran progress | Source quality gate PASS in Actions #148 | Confirm the UI entry exists in debug APK only; no release variant was built in this run |
+
+Automated evidence: [Android CI run #148](https://github.com/fsoeltonicode/quran_first/actions/runs/52789588243), source SHA 93556cd8bac5d1964af72514a59c5655e502947c. The normal job passed architecture/privacy quality checks, committed whitespace check, clean lintDebug testDebugUnitTest assembleDebug, APK metadata and upload. Optional Compose instrumentation was SKIPPED. Physical timer/OEM validation has NOT_RUN.
 ## Per-cycle project record
 
 Duplicate this section for each test cycle. Do not include personal identifiers or raw event logs.
@@ -80,6 +100,15 @@ Duplicate this section for each test cycle. Do not include personal identifiers 
 - Evidence: [CI run or sanitized engineering artifact]
 - Follow-up: [next engineering action]
 
+### Test cycle — Android Focus timer implementation (30 December 2026)
+
+- App version / source commit: 0.3.1 / 93556cd8bac5d1964af72514a59c5655e502947c
+- Test scope: DEC-005, FOCUS-TIMER-01 through FOCUS-TIMER-06, architecture/privacy quality gate
+- Environment class: GitHub-hosted Android build / JVM unit tests; physical-device timer test pending
+- Result: automated quality gate, whitespace, lint, JVM unit tests, debug APK assembly and artifact upload PASS in Actions #148; optional Compose instrumentation SKIPPED
+- Evidence: [Actions run #148](https://github.com/fsoeltonicode/quran_first/actions/runs/52789588243), artifact [quran-first-debug-148](https://github.com/fsoeltonicode/quran_first/actions/runs/52789588243/artifacts/18256789747)
+- APK SHA-256: b5c8fe7326a05e191354988f730855a73838cdc0c51eeb6847a26f422650e80b
+- Follow-up: install debug APK 0.3.1 on Samsung Galaxy A52 and test duration selection, 5-minute simulated access, countdown, target foreground at expiry, next-target expiry, interruption and no-resume behavior. Do not treat the debug simulation as a Quran qualification result.
 ## Exit decision
 
 The Focus feasibility stage is complete only when the agreed technical, privacy and distribution gates have sufficient evidence across the approved Android/OEM matrix. Choose one documented outcome:
