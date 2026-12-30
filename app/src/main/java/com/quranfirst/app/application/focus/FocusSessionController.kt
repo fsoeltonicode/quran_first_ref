@@ -431,6 +431,34 @@ class FocusSessionController(
         }
     }
 
+    /**
+     * Persistently invalidate an existing checkpoint when required Android
+     * capabilities cannot be re-established. This never creates a new grant.
+     */
+    @Synchronized
+    fun invalidateActiveSession() {
+        val current = persistedCheckpoint ?: runCatching {
+            repository?.loadActiveSession()
+        }.getOrNull() ?: return
+        val limited = current.copy(
+            sessionStatus = SESSION_LIMITED,
+            timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
+            deadlineElapsedRealtimeMillis = null,
+            lastObservedWallClockMillis = maxOf(
+                current.lastObservedWallClockMillis,
+                System.currentTimeMillis(),
+            ),
+            overlayStatus = BlockingOverlayRuntimeStatus.UNKNOWN.name,
+        )
+        runCatching { repository?.saveActiveSession(limited) }
+        persistedCheckpoint = limited
+        accessTimer.restoreInterrupted(current.accessDurationMinutes)
+        engine.markRuntimeLimited()
+        runtimeStateStore.updateAccessTimer(accessTimer.current().toRuntimeSnapshot())
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
+        runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+    }
+
     @Synchronized
     fun current(): FocusSnapshot = engine.current()
 
