@@ -21,13 +21,13 @@
 - AI branch synchronized with the current `main` ancestry by merge commit `01a6e8a4a7dd4da8dfbf42d532aa199a602e7149`; the AI-specific tree was preserved and shared baseline file blobs were already identical.
 - AI branch tree at audit: documentation only; no Android source, model assets, runnable evaluation harness, or AI workflow.
 - Android Focus branch has a separate Android prototype and CI workflow. It is not copied into this branch and its build results are not AI model-evaluation evidence.
-- Product owner selected the staged direction: passage/content matching first; pronunciation/tajwid as a separate later capability. ADR-0011 is PROPOSED and requires explicit acceptance before implementation of unresolved choices.
+- Product owner selected the staged direction: passage/content matching first; pronunciation/tajwid as a separate later capability. ADR-0011 is ACCEPTED for architecture direction only.
 - No model was downloaded, no recording was collected, no inference was run, and no benchmark or privacy/network test was performed.
 
 | Area | Required evidence | Current status | Notes |
 |---|---|---|---|
 | Evaluation harness | Reproducible offline runner and versioned run output | NOT_RUN | No verified benchmark result recorded in this log |
-| Candidate model | Exact revision, artifact hashes, tokenizer/vocabulary, output contract | NOT_RUN | No production model selected |
+| Candidate model | Exact revision, artifact hashes, tokenizer/vocabulary, output contract | NOT_RUN | DEC-026 shortlist: Tilawa v6 primary; Abdou Quran-ASR Small comparator. No production model selected |
 | Runtime and native assets | Exact version/ABI, binaries, dependencies, build provenance, checksum | NOT_RUN | DEC-010 remains OPEN |
 | Licensing and provenance | Model, code, tokenizer, runtime, data, conversion, and derived-asset rights | NOT_RUN | Public availability is not commercial clearance |
 | Dataset governance | Consent/rights, purpose, access, retention, deletion owner | NOT_RUN | Keep recordings outside GitHub |
@@ -139,3 +139,13 @@ Use the outcomes defined in `docs/PROTOTYPE-AI-VERIFICATION.md`:
 - **NO_GO_FOR_AUTOMATIC_QUALIFICATION:** current evidence does not support automatic qualification; do not enable access release based on this model.
 
 Any outcome must identify evidence, versions, test scope, limitations, owners, and date. A positive prototype outcome is not production approval and does not enable Focus control or verified progress.
+
+
+## 9. Owner decision update — 31 December 2026 (DEC-026)
+
+- Approved Stage A shortlist: **Tilawa v6 primary**; **Abdou Quran-ASR Small independent comparator**.
+- Approval scope: candidate selection for feasibility planning only. DEC-010 remains OPEN; no production model/runtime, exact artifact, SDK, license, dataset, threshold, or feature is approved.
+- Tilawa-specific blockers: pin the exact v6/Android SDK revision; review experimental SDK status, telemetry defaults and opt-out behavior, INTERNET permission, asset hosting/downloads, transitive/native dependencies, local cache and backup behavior; then verify network traffic at the exact build. Telemetry must be disabled and no user/device-linked egress is permitted.
+- Abdou-specific blockers: pin exact checkpoint/tokenizer/preprocessing artifacts and hashes; review code, model, training-data provenance, license, conversion terms and runtime compatibility.
+- No inference, download, build, benchmark, dataset collection, device measurement, or network test was performed as part of this decision update. All such evidence remains NOT_RUN.
+- Stage A remains gated by Phase 0 exit requirements and separate approval for any unresolved SDK/runtime/dependency choice. Human recordings remain blocked pending dataset governance.
