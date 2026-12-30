@@ -50,7 +50,7 @@ The real Quran activity orchestrator will call the same controller/service path 
 The current prototype does **not** persist timer deadlines. ADR-0002 remains PROPOSED and ADR-0005 does not authorize Room, DataStore, another persistence library, boot receivers, or automatic service restart.
 
 Consequently:
-- the timer exists only in the current app process and user-started service;
+- the timer deadline and configured duration preference exist only in the current app process and user-started service; after process recreation the duration returns to the 15-minute default unless the user changes it again;
 - process termination, force-stop or reboot does not restore a timer or silently create a new duration;
 - after process loss, Quran First must not claim that the old temporary access is still active or that focus restriction has been restored;
 - a new session requires an explicit user action and fresh capability/overlay reconciliation; and
