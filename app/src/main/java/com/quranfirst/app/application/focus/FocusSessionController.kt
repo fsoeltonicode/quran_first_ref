@@ -1,11 +1,15 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessRecovery
+import com.quranfirst.app.domain.focus.FocusAccessRecoveryCheckpoint
+import com.quranfirst.app.domain.focus.FocusAccessRecoveryStatus
 import com.quranfirst.app.domain.focus.FocusAccessTimer
 import com.quranfirst.app.domain.focus.FocusAccessTimerReconciliation
 import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.domain.focus.FocusEngine
 import com.quranfirst.app.domain.focus.FocusPhase
 import com.quranfirst.app.domain.focus.FocusSnapshot
+import java.util.UUID
 
 sealed interface FocusOverlayCommand {
     data class Show(val targetPackage: String) : FocusOverlayCommand
@@ -24,32 +28,193 @@ enum class TemporaryAccessStartOutcome {
     FOCUS_GATE_ACTIVE,
     OVERLAY_NOT_CONFIRMED_REMOVED,
     TIMER_ALREADY_ACTIVE,
+    STORAGE_FAILURE,
 }
 
 data class FocusAccessTimerTick(
     val snapshot: FocusTimerRuntimeSnapshot,
     val expiredNow: Boolean,
     val overlayCommand: FocusOverlayCommand = FocusOverlayCommand.None,
+    val storageFailure: Boolean = false,
 )
 
 /**
- * Application-layer owner of focus decisions for the bounded Android prototype.
- * Platform services execute the returned overlay command; they do not decide
- * whether a foreground observation requires a gate or whether access is released.
+ * Application-layer owner of focus transitions and durable session/grant state.
+ * Repository methods are synchronous and therefore every production caller
+ * must execute this controller on the Focus monitor worker, never the main thread.
  */
 class FocusSessionController(
     ownPackageName: String,
     private val runtimeStateStore: FocusSessionStateStore = FocusSessionStateStore(),
+    private val repository: FocusSessionRepository? = null,
 ) {
     private val engine = FocusEngine(ownPackageName)
     private val accessTimer = FocusAccessTimer()
+    private var persistedCheckpoint: FocusSessionCheckpoint? = null
 
     @Synchronized
-    fun start(targetPackages: Set<String>): FocusSnapshot {
+    fun start(
+        targetPackages: Set<String>,
+        context: FocusSessionStartContext? = null,
+    ): FocusSnapshot {
         val configuredMinutes = runtimeStateStore.snapshot().accessDurationMinutes
+        val checkpoint = if (repository != null) {
+            val start = requireNotNull(context) { "Konteks waktu sesi wajib tersedia." }
+            FocusSessionCheckpoint(
+                sessionId = start.sessionId,
+                startedAtWallClockMillis = start.startedAtWallClockMillis,
+                startedAtElapsedRealtimeMillis = start.startedAtElapsedRealtimeMillis,
+                bootCount = start.bootCount,
+                sessionStatus = SESSION_RUNNING,
+                accessDurationMinutes = configuredMinutes,
+                timerStatus = FocusAccessTimerStatus.IDLE.name,
+                grantId = null,
+                deadlineElapsedRealtimeMillis = null,
+                grantStartedAtWallClockMillis = null,
+                grantDeadlineWallClockMillis = null,
+                lastObservedWallClockMillis = start.startedAtWallClockMillis,
+                overlayStatus = BlockingOverlayRuntimeStatus.UNKNOWN.name,
+                selectedTargetPackageIds = targetPackages.toSet(),
+            ).also(repository::saveActiveSession)
+        } else {
+            null
+        }
+
         val snapshot = engine.start(targetPackages)
+        persistedCheckpoint = checkpoint
         runtimeStateStore.updateAccessTimer(accessTimer.reset(configuredMinutes).toRuntimeSnapshot())
         return snapshot
+    }
+
+    @Synchronized
+    fun restoreSession(
+        checkpoint: FocusSessionCheckpoint,
+        nowElapsedRealtimeMillis: Long,
+        nowWallClockMillis: Long,
+        currentBootCount: Int,
+    ): FocusSessionRestoreOutcome {
+        if (checkpoint.sessionStatus != SESSION_RUNNING ||
+            checkpoint.sessionId.isBlank() ||
+            checkpoint.selectedTargetPackageIds.isEmpty() ||
+            checkpoint.selectedTargetPackageIds.any(String::isBlank) ||
+            checkpoint.selectedTargetPackageIds.size != checkpoint.selectedTargetPackageIds.distinct().size ||
+            checkpoint.accessDurationMinutes !in FocusAccessTimer.AVAILABLE_DURATION_MINUTES ||
+            checkpoint.bootCount < 0 ||
+            checkpoint.startedAtWallClockMillis < 0L ||
+            checkpoint.startedAtElapsedRealtimeMillis < 0L ||
+            nowElapsedRealtimeMillis < 0L ||
+            nowWallClockMillis < 0L ||
+            currentBootCount < 0
+        ) {
+            failClosed(checkpoint)
+            return FocusSessionRestoreOutcome.FAIL_CLOSED
+        }
+
+        var restored = checkpoint.copy(
+            overlayStatus = BlockingOverlayRuntimeStatus.UNKNOWN.name,
+            lastObservedWallClockMillis = nowWallClockMillis,
+        )
+        var temporaryAccessActive = false
+        var outcome = FocusSessionRestoreOutcome.RESTORED
+
+        when (checkpoint.timerStatus) {
+            FocusAccessTimerStatus.IDLE.name -> {
+                if (checkpoint.grantId != null ||
+                    checkpoint.deadlineElapsedRealtimeMillis != null ||
+                    checkpoint.grantStartedAtWallClockMillis != null ||
+                    checkpoint.grantDeadlineWallClockMillis != null
+                ) {
+                    failClosed(checkpoint)
+                    return FocusSessionRestoreOutcome.FAIL_CLOSED
+                }
+                accessTimer.reset(checkpoint.accessDurationMinutes)
+            }
+
+            FocusAccessTimerStatus.ACTIVE.name -> {
+                val grantId = checkpoint.grantId
+                val elapsedDeadline = checkpoint.deadlineElapsedRealtimeMillis
+                val wallStart = checkpoint.grantStartedAtWallClockMillis
+                val wallDeadline = checkpoint.grantDeadlineWallClockMillis
+                if (grantId.isNullOrBlank() || elapsedDeadline == null ||
+                    wallStart == null || wallDeadline == null
+                ) {
+                    failClosed(checkpoint)
+                    return FocusSessionRestoreOutcome.FAIL_CLOSED
+                }
+                val recovery = FocusAccessRecovery.recover(
+                    checkpoint = FocusAccessRecoveryCheckpoint(
+                        grantId = grantId,
+                        durationMinutes = checkpoint.accessDurationMinutes,
+                        deadlineElapsedRealtimeMillis = elapsedDeadline,
+                        startedAtWallClockMillis = wallStart,
+                        deadlineWallClockMillis = wallDeadline,
+                        lastObservedWallClockMillis = checkpoint.lastObservedWallClockMillis,
+                        bootCount = checkpoint.bootCount,
+                    ),
+                    nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
+                    nowWallClockMillis = nowWallClockMillis,
+                    currentBootCount = currentBootCount,
+                )
+                when (recovery.status) {
+                    FocusAccessRecoveryStatus.RESTORE_ACTIVE -> {
+                        val remainingMillis = requireNotNull(recovery.remainingMillis)
+                        val restoredElapsedDeadline = if (currentBootCount == checkpoint.bootCount) {
+                            elapsedDeadline
+                        } else {
+                            Math.addExact(nowElapsedRealtimeMillis, remainingMillis)
+                        }
+                        accessTimer.restoreActive(
+                            durationMinutes = checkpoint.accessDurationMinutes,
+                            originalDeadlineElapsedRealtimeMillis = restoredElapsedDeadline,
+                            nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
+                        )
+                        temporaryAccessActive = true
+                        restored = restored.copy(
+                            bootCount = currentBootCount,
+                            deadlineElapsedRealtimeMillis = restoredElapsedDeadline,
+                        )
+                    }
+                    FocusAccessRecoveryStatus.EXPIRED -> {
+                        accessTimer.restoreExpired(checkpoint.accessDurationMinutes)
+                        restored = restored.copy(timerStatus = FocusAccessTimerStatus.EXPIRED.name)
+                        outcome = FocusSessionRestoreOutcome.EXPIRED_GRANT
+                    }
+                    FocusAccessRecoveryStatus.FAIL_CLOSED -> {
+                        failClosed(checkpoint)
+                        return FocusSessionRestoreOutcome.FAIL_CLOSED
+                    }
+                }
+            }
+
+            FocusAccessTimerStatus.EXPIRED.name -> {
+                accessTimer.restoreExpired(checkpoint.accessDurationMinutes)
+                outcome = FocusSessionRestoreOutcome.EXPIRED_GRANT
+            }
+
+            FocusAccessTimerStatus.INTERRUPTED.name -> {
+                failClosed(checkpoint)
+                return FocusSessionRestoreOutcome.FAIL_CLOSED
+            }
+
+            else -> {
+                failClosed(checkpoint)
+                return FocusSessionRestoreOutcome.FAIL_CLOSED
+            }
+        }
+
+        try {
+            repository?.saveActiveSession(restored)
+        } catch (_: Exception) {
+            failClosed(checkpoint)
+            return FocusSessionRestoreOutcome.FAIL_CLOSED
+        }
+
+        persistedCheckpoint = restored
+        engine.restoreSession(checkpoint.selectedTargetPackageIds, temporaryAccessActive)
+        runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
+        runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+        return outcome
     }
 
     @Synchronized
@@ -79,18 +244,32 @@ class FocusSessionController(
     fun markRuntimeLimited(): FocusSnapshot {
         val timerSnapshot = accessTimer.interrupt()
         runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
+        persistedCheckpoint?.let { current ->
+            val limited = current.copy(
+                sessionStatus = SESSION_LIMITED,
+                timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
+                deadlineElapsedRealtimeMillis = null,
+                overlayStatus = runtimeStateStore.snapshot().overlayStatus.name,
+                lastObservedWallClockMillis = System.currentTimeMillis(),
+            )
+            runCatching { repository?.saveActiveSession(limited) }
+            persistedCheckpoint = limited
+        }
         return engine.markRuntimeLimited().also {
             runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         }
     }
 
     /**
-     * Start temporary access only after the platform release condition is
-     * confirmed. This controller checks the app-owned state; the Android
-     * adapter separately rechecks required system capabilities before calling.
+     * The durable grant is committed before the controller publishes ACTIVE.
+     * If persistence fails, the timer is reset and no new grant is exposed.
      */
     @Synchronized
-    fun startTemporaryAccess(nowElapsedRealtimeMillis: Long): TemporaryAccessStartOutcome {
+    fun startTemporaryAccess(
+        nowElapsedRealtimeMillis: Long,
+        nowWallClockMillis: Long = System.currentTimeMillis(),
+        currentBootCount: Int = persistedCheckpoint?.bootCount ?: 0,
+    ): TemporaryAccessStartOutcome {
         val runtime = runtimeStateStore.snapshot()
         if (runtime.sessionStatus != FocusSessionRuntimeStatus.RUNNING) {
             return TemporaryAccessStartOutcome.SESSION_NOT_RUNNING
@@ -109,17 +288,45 @@ class FocusSessionController(
             durationMinutes = runtime.accessDurationMinutes,
             nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
         )
+        val current = persistedCheckpoint
+        if (repository != null && current == null) {
+            accessTimer.reset(runtime.accessDurationMinutes)
+            return TemporaryAccessStartOutcome.STORAGE_FAILURE
+        }
+        if (current != null) {
+            val durationMillis = runtime.accessDurationMinutes.toLong() * 60_000L
+            val updated = current.copy(
+                timerStatus = FocusAccessTimerStatus.ACTIVE.name,
+                grantId = UUID.randomUUID().toString(),
+                deadlineElapsedRealtimeMillis = requireNotNull(timerSnapshot.deadlineElapsedRealtimeMillis),
+                grantStartedAtWallClockMillis = nowWallClockMillis,
+                grantDeadlineWallClockMillis = Math.addExact(nowWallClockMillis, durationMillis),
+                lastObservedWallClockMillis = nowWallClockMillis,
+                bootCount = currentBootCount,
+            )
+            try {
+                repository?.saveActiveSession(updated)
+            } catch (_: Exception) {
+                accessTimer.reset(runtime.accessDurationMinutes)
+                return TemporaryAccessStartOutcome.STORAGE_FAILURE
+            }
+            persistedCheckpoint = updated
+        }
+
         engine.beginTemporaryAccess()
         runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
         return TemporaryAccessStartOutcome.STARTED
     }
 
     /**
-     * Reconciles against the monotonic clock. Delayed service polling cannot
-     * extend access because the controller compares the actual deadline.
+     * Reconcile against elapsedRealtime and durably advance the checkpoint.
+     * Expiry is committed before an overlay-restoration command is returned.
      */
     @Synchronized
-    fun reconcileAccessTimer(nowElapsedRealtimeMillis: Long): FocusAccessTimerTick {
+    fun reconcileAccessTimer(
+        nowElapsedRealtimeMillis: Long,
+        nowWallClockMillis: Long = System.currentTimeMillis(),
+    ): FocusAccessTimerTick {
         val before = accessTimer.snapshot()
         if (before.status != FocusAccessTimerStatus.ACTIVE) {
             return FocusAccessTimerTick(before.toRuntimeSnapshot(), expiredNow = false)
@@ -136,6 +343,28 @@ class FocusSessionController(
 
         val reconciliation: FocusAccessTimerReconciliation =
             accessTimer.reconcile(nowElapsedRealtimeMillis)
+        val current = persistedCheckpoint
+        if (repository != null && current == null) {
+            return storageFailure(reconciliation.snapshot.durationMinutes)
+        }
+        if (current != null) {
+            val updated = if (reconciliation.expiredNow) {
+                current.copy(
+                    timerStatus = FocusAccessTimerStatus.EXPIRED.name,
+                    deadlineElapsedRealtimeMillis = null,
+                    lastObservedWallClockMillis = nowWallClockMillis,
+                )
+            } else {
+                current.copy(lastObservedWallClockMillis = nowWallClockMillis)
+            }
+            try {
+                repository?.saveActiveSession(updated)
+            } catch (_: Exception) {
+                return storageFailure(reconciliation.snapshot.durationMinutes)
+            }
+            persistedCheckpoint = updated
+        }
+
         runtimeStateStore.updateAccessTimer(reconciliation.snapshot.toRuntimeSnapshot())
         if (!reconciliation.expiredNow) {
             return FocusAccessTimerTick(reconciliation.snapshot.toRuntimeSnapshot(), expiredNow = false)
@@ -172,8 +401,16 @@ class FocusSessionController(
     @Synchronized
     fun current(): FocusSnapshot = engine.current()
 
+    /**
+     * Persisted state is deleted only for an explicit Stop action. Service
+     * destruction after system process death must leave the checkpoint intact.
+     */
     @Synchronized
-    fun stop(): FocusSnapshot {
+    fun stop(clearPersistedSession: Boolean = false): FocusSnapshot {
+        if (clearPersistedSession) {
+            repository?.deleteActiveSession()
+            persistedCheckpoint = null
+        }
         val runtimeStatus = runtimeStateStore.snapshot().sessionStatus
         val timerSnapshot = accessTimer.snapshot()
         if (runtimeStatus == FocusSessionRuntimeStatus.LIMITED &&
@@ -187,17 +424,59 @@ class FocusSessionController(
         }
         return engine.stop()
     }
+
+    private fun failClosed(checkpoint: FocusSessionCheckpoint) {
+        accessTimer.interrupt()
+        engine.markRuntimeLimited()
+        runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
+        runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+        val limited = checkpoint.copy(
+            sessionStatus = SESSION_LIMITED,
+            timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
+            deadlineElapsedRealtimeMillis = null,
+            overlayStatus = BlockingOverlayRuntimeStatus.UNKNOWN.name,
+        )
+        runCatching { repository?.saveActiveSession(limited) }
+        persistedCheckpoint = limited
+    }
+
+    private fun storageFailure(durationMinutes: Int): FocusAccessTimerTick {
+        val interrupted = accessTimer.interrupt()
+        engine.markRuntimeLimited()
+        runtimeStateStore.updateAccessTimer(interrupted.toRuntimeSnapshot())
+        runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+        persistedCheckpoint?.let { current ->
+            val limited = current.copy(
+                sessionStatus = SESSION_LIMITED,
+                timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
+                deadlineElapsedRealtimeMillis = null,
+                lastObservedWallClockMillis = System.currentTimeMillis(),
+            )
+            runCatching { repository?.saveActiveSession(limited) }
+            persistedCheckpoint = limited
+        }
+        return FocusAccessTimerTick(
+            snapshot = interrupted.toRuntimeSnapshot().copy(durationMinutes = durationMinutes),
+            expiredNow = false,
+            storageFailure = true,
+        )
+    }
+
+    private fun com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot.toRuntimeSnapshot() =
+        FocusTimerRuntimeSnapshot(
+            status = when (status) {
+                FocusAccessTimerStatus.IDLE -> FocusTimerRuntimeStatus.IDLE
+                FocusAccessTimerStatus.ACTIVE -> FocusTimerRuntimeStatus.ACTIVE
+                FocusAccessTimerStatus.EXPIRED -> FocusTimerRuntimeStatus.EXPIRED
+                FocusAccessTimerStatus.INTERRUPTED -> FocusTimerRuntimeStatus.INTERRUPTED
+            },
+            durationMinutes = durationMinutes,
+            remainingSeconds = remainingSeconds,
+        )
+
+    companion object {
+        private const val SESSION_RUNNING = "RUNNING"
+        private const val SESSION_LIMITED = "LIMITED"
+    }
 }
-
-
-private fun com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot.toRuntimeSnapshot() =
-    FocusTimerRuntimeSnapshot(
-        status = when (status) {
-            FocusAccessTimerStatus.IDLE -> FocusTimerRuntimeStatus.IDLE
-            FocusAccessTimerStatus.ACTIVE -> FocusTimerRuntimeStatus.ACTIVE
-            FocusAccessTimerStatus.EXPIRED -> FocusTimerRuntimeStatus.EXPIRED
-            FocusAccessTimerStatus.INTERRUPTED -> FocusTimerRuntimeStatus.INTERRUPTED
-        },
-        durationMinutes = durationMinutes,
-        remainingSeconds = remainingSeconds,
-    )
