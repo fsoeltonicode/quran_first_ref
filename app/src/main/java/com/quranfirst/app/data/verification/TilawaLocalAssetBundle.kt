@@ -1,4 +1,4 @@
-package com.quranfirst.app.platform.android.verification
+package com.quranfirst.app.data.verification
 
 import android.content.Context
 import java.io.File
@@ -105,7 +105,7 @@ internal class TilawaLocalAssetBundle(
         val sha256: String,
     )
 
-    private companion object {
+    internal companion object {
         const val ASSET_DIRECTORY = "tilawa/v6"
         const val MODEL_SHA256 = "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0"
         const val VERIFIER_SHA256 = "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc9509799a2a"

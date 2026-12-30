@@ -1,4 +1,4 @@
-package com.quranfirst.app.platform.android.verification
+package com.quranfirst.app.data.verification
 
 import android.content.Context
 import com.quranfirst.app.domain.verification.AssessmentFinding
@@ -62,6 +62,7 @@ class TilawaLocalRecitationVerifier(
             val observedEvents = mutableListOf<TilawaEvent>()
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
             var terminalSent = false
+            var eventCollectionFailure: Exception? = null
 
             try {
                 validateRequest(request)
@@ -79,39 +80,47 @@ class TilawaLocalRecitationVerifier(
 
                 // Subscribe before the first push; the SDK documents this as required.
                 eventCollector = launch(start = CoroutineStart.UNDISPATCHED) {
-                    activeSession.events.collect { event ->
-                        observedEvents += event
-                        when (event) {
-                            is TilawaEvent.Position -> {
-                                send(positionFeedback(request, event, activeFindings.values.toList()))
-                            }
-                            is TilawaEvent.Checker -> {
-                                val category = TilawaStageAFindingMapper.category(event.errorClass)
-                                when (event.state) {
-                                    "resolved", "uncertain" -> activeFindings.remove(event.id)
-                                    "suspected", "confirmed" -> {
-                                        if (category != null) {
-                                            activeFindings[event.id] = ProvisionalFinding(
-                                                category = category,
-                                                location = event.location.toAyahCoordinate(),
-                                                audioOffsetMs = event.timeMs,
-                                            )
+                    try {
+                        activeSession.events.collect { event ->
+                            observedEvents += event
+                            when (event) {
+                                is TilawaEvent.Position -> {
+                                    send(positionFeedback(request, event, activeFindings.values.toList()))
+                                }
+                                is TilawaEvent.Checker -> {
+                                    val category = TilawaStageAFindingMapper.category(event.errorClass)
+                                    when (event.state) {
+                                        "resolved", "uncertain" -> activeFindings.remove(event.id)
+                                        "suspected", "confirmed" -> {
+                                            if (category != null) {
+                                                activeFindings[event.id] = ProvisionalFinding(
+                                                    category = category,
+                                                    location = event.location.toAyahCoordinate(),
+                                                    audioOffsetMs = event.timeMs,
+                                                )
+                                            }
                                         }
                                     }
+                                    send(
+                                        VerificationEvent.LiveFeedback(
+                                            activityId = request.activityId,
+                                            elapsedMs = event.timeMs,
+                                            estimatedCoverage = null,
+                                            currentAyah = event.location.toAyahCoordinate(),
+                                            findings = activeFindings.values.toList(),
+                                        ),
+                                    )
                                 }
-                                send(
-                                    VerificationEvent.LiveFeedback(
-                                        activityId = request.activityId,
-                                        elapsedMs = event.timeMs,
-                                        estimatedCoverage = null,
-                                        currentAyah = event.location.toAyahCoordinate(),
-                                        findings = activeFindings.values.toList(),
-                                    ),
-                                )
+                                is TilawaEvent.Capabilities -> Unit
+                                is TilawaEvent.Other -> Unit
                             }
-                            is TilawaEvent.Capabilities -> Unit
-                            is TilawaEvent.Other -> Unit
                         }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        // Keep a failed SDK event stream from cancelling the outer Flow;
+                        // it becomes one explicit technical terminal assessment below.
+                        eventCollectionFailure = failure
                     }
                 }
 
@@ -132,6 +141,7 @@ class TilawaLocalRecitationVerifier(
                 // also arrive through session.events, so merge by raw JSON after collection.
                 val endEvents = activeSession.end()
                 eventCollector.join()
+                eventCollectionFailure?.let { throw it }
                 val knownJson = observedEvents.mapTo(hashSetOf()) { it.json }
                 endEvents.filterNot { it.json in knownJson }.forEach(observedEvents::add)
 

@@ -1,4 +1,4 @@
-package com.quranfirst.app.platform.android.verification
+package com.quranfirst.app.data.verification
 
 import com.quranfirst.app.domain.verification.StageAFindingCategory
 import org.junit.Assert.assertEquals
