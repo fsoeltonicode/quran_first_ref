@@ -33,6 +33,7 @@ import com.quranfirst.app.platform.android.QuranFirstApplication
 class DeviceTestReportActivity : ComponentActivity() {
     private var events by mutableStateOf<List<FocusDiagnosticEvent>>(emptyList())
     private var storageStatus by mutableStateOf("MEMUAT")
+    private var droppedEventCount by mutableStateOf(0)
 
     private val createDocument = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -48,6 +49,7 @@ class DeviceTestReportActivity : ComponentActivity() {
                 DeviceTestReportScreen(
                     events = events,
                     storageStatus = storageStatus,
+                    droppedEventCount = droppedEventCount,
                     onRefresh = ::refreshJournal,
                     onExport = { createDocument.launch("quran-first-device-test-report.json") },
                     onBack = ::finish,
@@ -65,6 +67,7 @@ class DeviceTestReportActivity : ComponentActivity() {
         val snapshot = (application as QuranFirstApplication).focusDeviceTestJournal.snapshot()
         events = snapshot.events.reversed()
         storageStatus = snapshot.storageStatus
+        droppedEventCount = snapshot.droppedEventCount
     }
 }
 
@@ -73,6 +76,7 @@ class DeviceTestReportActivity : ComponentActivity() {
 private fun DeviceTestReportScreen(
     events: List<FocusDiagnosticEvent>,
     storageStatus: String,
+    droppedEventCount: Int,
     onRefresh: () -> Unit,
     onExport: () -> Unit,
     onBack: () -> Unit,
@@ -94,6 +98,7 @@ private fun DeviceTestReportScreen(
                         Text("Security patch: ${Build.VERSION.SECURITY_PATCH}")
                         Text("Penyimpanan log: $storageStatus")
                         Text("Kejadian tersimpan: ${events.size}")
+                        Text("Kejadian lama tergeser: $droppedEventCount")
                         Text("Maksimum 300 kejadian terbaru; kejadian yang tergeser dihitung dalam laporan ekspor.")
                     }
                 }
