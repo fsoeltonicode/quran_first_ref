@@ -242,9 +242,11 @@ class TilawaLocalRecitationVerifier(
         check(model.backend == "onnxruntime-android") { "Unexpected Tilawa backend." }
         check(capabilities.sdkVersion == SDK_VERSION) { "Unexpected Tilawa SDK version." }
         check(capabilities.modelVersion == MODEL_ID) { "Capability model id does not match." }
+        check(capabilities.modelRelease == MODEL_VERSION) { "Capability model release does not match." }
         check(capabilities.modelSha256 == MODEL_SHA256) { "Capability model checksum does not match." }
         check(capabilities.referenceVersion == REFERENCE_VERSION) { "Unexpected Tilawa reference version." }
         check(capabilities.tier == "lite") { "Capability tier does not match." }
+        check(capabilities.backend == "onnxruntime-android") { "Capability backend does not match." }
         check(REQUIRED_STAGE_A_CLASSES.all { it in capabilities.supported }) {
             "The SDK does not expose the expected Stage A checker classes."
         }
@@ -325,7 +327,7 @@ class TilawaLocalRecitationVerifier(
                 position.observed.firstOrNull { request.containsWord(it.word) }?.word
                     ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
             }
-            latestCheckers.filter { it.state == "uncertain" || it.state == "suspected" }
+            latestCheckers.filter { it.state in setOf("resolved", "uncertain", "suspected") }
                 .forEach { add(it.location.toAyahCoordinate()) }
         }.distinct()
 
