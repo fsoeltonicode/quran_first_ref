@@ -53,7 +53,7 @@ Earlier owner-reported device observations cover selected-app overlay behavior o
 
 ## ADR-0010 lifecycle amendment — accepted for device prototype
 
-The product owner approved automatic same-boot process recovery and automatic Focus-service start after reboot under [ADR-0010](0010-focus-session-persistence-and-recovery.md) and DEC-028. The prototype now uses `START_STICKY` and a guarded post-unlock boot receiver. Recovery is best-effort and must not bypass Force Stop, explicit Stop, Android Task Manager stop, or system/OEM controls. Independent privacy/security review, Android/OEM lifecycle evidence, and distribution gates remain open. The revised DEC-028 product behavior now requires restoring the same unexpired grant from its original deadline after reboot; never reset the duration or create a new grant. This remains a proposal under ADR-0010 until its technical/privacy/policy gates are closed.
+The product owner approved automatic same-boot process recovery and automatic Focus-service start after reboot under [ADR-0010](0010-focus-session-persistence-and-recovery.md) and DEC-028. The prototype now uses `START_STICKY` and a guarded post-unlock boot receiver. Recovery is best-effort and must not bypass Force Stop, explicit Stop, Android Task Manager stop, or system/OEM controls. Independent privacy/security review, Android/OEM lifecycle evidence, and distribution gates remain open. The revised DEC-028 product behavior and ADR-0010 recovery design are accepted for the Android device-feasibility prototype: restore the same unexpired grant from its original deadline after reboot; never reset the duration or create a new grant. Prototype implementation is present, while CI, device/OEM, independent privacy/security, and distribution validation remain open. The accepted prototype decision is not production approval.
 
 ## Security, privacy, and user experience constraints
 
@@ -76,7 +76,7 @@ The product owner approved automatic same-boot process recovery and automatic Fo
 
 ## Owner approval record
 
-**27 December 2026 — Product owner approved** the bounded device-prototype direction: user-started session, launcher Activity-independent runtime, a clear ongoing notification with Stop action, Recent Apps task removal does not issue Stop Session, and Android/system stop controls remain available. Approval covers side-loaded feasibility testing only. It does not approve Play distribution, continuous monitoring in production, a reboot receiver, persistence technology, or an unbypassable restriction.
+**27 December 2026 — Product owner approved** the original bounded device-prototype direction: user-started session, launcher Activity-independent runtime, a clear ongoing notification with Stop action, Recent Apps task removal does not issue Stop Session, and Android/system stop controls remain available. At that date, reboot recovery and persistence technology were not approved. The later, narrower ADR-0010 amendment recorded above supersedes that original limitation only for same-grant process/reboot recovery in the device-feasibility prototype; it does not approve production use or an unbypassable restriction.
 
 ## Consequences
 
