@@ -1,6 +1,6 @@
 # ADR-0010: Focus Session Persistence and Recovery
 
-- **Status:** PROPOSED — revised product behavior approved 31 December 2026; implementation remains gated by privacy/storage, Android lifecycle, and distribution evidence
+- **Status:** ACCEPTED FOR ANDROID DEVICE-FEASIBILITY PROTOTYPE — product behavior approved 31 December 2026; implementation added, CI/device validation and production gates remain open
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner + Android/data lead; privacy/security review for persisted selected-app identifiers
 - **Scope:** Durable Focus-session state, temporary-access deadline recovery after process death, and safe behavior after reboot/force-stop, including restoration of the same in-flight temporary-access grant using its original deadline.
@@ -8,7 +8,7 @@
 
 ## Context
 
-The current Android Focus prototype keeps the configured duration, active timer deadline, selected target packages, controller state, and service runtime in process memory. The timer uses `SystemClock.elapsedRealtime()`. Process recreation therefore loses the timer and selected targets. The current service is user-started and `START_NOT_STICKY`; ADR-0005 does not authorize boot auto-start or automatic service restart. On 31 December 2026 the product owner approved best-effort automatic recovery after same-boot process death and automatic service start after reboot, without bypassing force-stop or user/system stop controls. This is a proposed extension to ADR-0005, not yet implemented.
+The Android prototype now writes the active Focus session, selected target package IDs, timer status, grant ID, original wall-clock deadline, monotonic deadline and boot identity through a Room-backed repository encrypted by SQLCipher and keyed through Android Keystore. The foreground service uses `START_STICKY` for best-effort same-boot process-death recovery, and a post-unlock `BOOT_COMPLETED` receiver attempts reboot recovery when Android permits it. Force Stop and Task Manager Stop are suppressed using `ApplicationExitInfo.REASON_USER_REQUESTED` and a durable DataStore suppression marker; older API levels use a conservative manual-launch fallback. This is a device-feasibility implementation, not proof of OEM behavior or production readiness.
 
 A correct process-recovery design must not treat a stored session record as proof that Android permissions, foreground observation, or an overlay are still valid. It must also avoid creating a new full-duration grant when the prior grant's state is uncertain.
 
@@ -48,9 +48,9 @@ Adopt the existing ADR-0002 candidate split only after the product owner accepts
 - Do not persist the full launcher catalog, app labels/icons, foreground event history, or diagnostic event log.
 - Persist selected package identifiers only for the active user-started session; delete them on explicit Stop or session reset. This is authorized only within the narrow active-session amendment to DEC-026. Delete the identifiers on explicit Stop/session reset.
 
-The product owner approved Room for the durable Focus-session record, DataStore for small preferences, and the narrowly scoped persistence of selected package identifiers for the active session on 31 December 2026. The repository decision records this direction; DEC-014/015 security, encryption, backup, retention and deletion requirements remain unresolved and block implementation.
+The product owner approved Room for the durable Focus-session record, DataStore for small preferences, and the narrowly scoped persistence of selected package identifiers for the active session on 31 December 2026. ADR-0011 subsequently approved SQLCipher + Android Keystore and no-backup safeguards for prototype implementation. The repository, transaction, and lifecycle wiring is now present; independent security review, device validation, global retention/export decisions and production distribution gates remain open.
 
-## Proposed recovery policy
+## Accepted prototype recovery policy
 
 ### 1. Timer clock and reboot identity
 
@@ -73,7 +73,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 
 ### 3. Reboot and automatic service start
 
-- Add a narrowly scoped `BOOT_COMPLETED` receiver only after the persistence and Android policy gates are closed. It may start the existing `specialUse` foreground service only when a durable record proves that the user had started Focus and automatic recovery remains enabled. It must not launch an Activity, bypass user controls, or start an idle session. Use `ACTION_BOOT_COMPLETED` after the user's first unlock; do not add `LOCKED_BOOT_COMPLETED` or Direct Boot support.
+- The prototype includes a narrowly scoped `BOOT_COMPLETED` receiver. It may start the existing `specialUse` foreground service only when a durable record proves that the user had started Focus and recovery is not suppressed. Android may reject the background start; the receiver makes one best-effort attempt and does not use alarms, WorkManager or retry loops. It must not launch an Activity, bypass user controls, or start an idle session. Use `ACTION_BOOT_COMPLETED` after the user's first unlock; do not add `LOCKED_BOOT_COMPLETED` or Direct Boot support.
 - The service must immediately publish its ongoing notification, validate its declared `specialUse` type/subtype and required permissions, then reconcile Usage Access, overlay permission, selected targets, foreground observation, and actual overlay state. If any prerequisite fails, publish LIMITED/UNKNOWN and do not claim restriction is active.
 - A reboot resets the `elapsedRealtime()` time base. Never compare a prior-boot elapsed-realtime deadline with the new boot. Persist the same grant ID, original duration, wall-clock start/deadline, last observed wall-clock time, prior boot count, and prior elapsed-realtime deadline atomically with the active grant. After reboot, restore only that same grant and calculate remaining time from its original wall-clock deadline; never create a new grant or reset to the configured duration. If the deadline has passed, mark it EXPIRED and request restriction restoration only after fresh platform reconciliation.
 - If wall-clock time is earlier than the last durably observed wall-clock value, or the checkpoint is missing, corrupt, inconsistent, or cannot be associated with the same active grant, fail closed: mark the grant INTERRUPTED/UNKNOWN, do not restore temporary access, and return the session to restriction-pending after platform reconciliation. Wall-clock time is not a tamper-proof clock; a clock adjustment that remains later than the last saved observation may not be detectable. Therefore this is best-effort continuity, not a cryptographic guarantee of exact elapsed time. A forward clock jump can expire access early; uncertainty must never create a fresh full-duration grant.
@@ -111,7 +111,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 
 ## Product-owner approval record
 
-**31 December 2026 — Product owner approval, revised:** automatic recovery after same-boot process death; automatic Focus service start after reboot when Android permits it; and restoration of the same in-flight temporary-access grant with the accurate remaining time derived from its original deadline. The grant ID and deadline must never be regenerated. A reboot must not reset the timer to its full configured duration. If the original deadline has passed, the grant expires. If persisted state is corrupt or wall-clock rollback is detected, fail closed and do not restore temporary access. This approval does not authorize bypassing Force Stop, explicit Stop, Android Task Manager stop, permission controls, OEM restrictions, or Play policy. The reboot wall-clock method is best-effort because Android does not expose a universally trustworthy offline clock across reboot; undetectable clock changes remain a documented limitation. Implementation remains gated by DEC-014/015, storage/migration validation, Android/OEM testing, and distribution review.
+**31 December 2026 — Product owner approval, revised:** automatic recovery after same-boot process death; automatic Focus service start after reboot when Android permits it; and restoration of the same in-flight temporary-access grant with the accurate remaining time derived from its original deadline. The grant ID and deadline must never be regenerated. A reboot must not reset the timer to its full configured duration. If the original deadline has passed, the grant expires. If persisted state is corrupt or wall-clock rollback is detected, fail closed and do not restore temporary access. This approval does not authorize bypassing Force Stop, explicit Stop, Android Task Manager stop, permission controls, OEM restrictions, or Play policy. The reboot wall-clock method is best-effort because Android does not expose a universally trustworthy offline clock across reboot; undetectable clock changes remain a documented limitation. Prototype implementation is present; CI, encrypted Room instrumentation, storage/migration validation, Android/OEM lifecycle testing, and distribution review remain required before any production claim.
 
 ## Sources
 
