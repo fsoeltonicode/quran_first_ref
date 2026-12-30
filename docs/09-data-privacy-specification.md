@@ -221,7 +221,7 @@ Android's app-specific internal storage and private databases are the preferred 
 - Define behavior when a key becomes invalid, the user changes device security settings, or encrypted data cannot be recovered.
 - Do not claim end-to-end encryption; the first-release baseline has no user-to-user or cloud synchronization design.
 
-The proposed database encryption and key lifecycle are documented in [ADR-0011](adr/0011-local-data-encryption-key-lifecycle-and-backup.md). The ADR remains PROPOSED; no encryption dependency or persistent confidential database may be implemented until product-owner and privacy/security approval plus key-loss/corruption validation.
+The product-owner-approved prototype database encryption and key lifecycle are documented in [ADR-0011](adr/0011-local-data-encryption-key-lifecycle-and-backup.md). Room/SQLCipher and Android Keystore key wrapping are implemented on the Android feature branch; independent privacy/security review, key-loss/corruption validation, device backup tests and production approval remain open.
 
 ### 9.3 Access control and application components
 
