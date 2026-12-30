@@ -188,6 +188,8 @@ def main() -> int:
         fail("Android service must reconcile the domain deadline using elapsed realtime.")
     if "ACTION_START_ACCESS_TIMER_TEST" not in service:
         fail("Debug timer exercise must be routed through the existing Focus service.")
+    if "if (!BuildConfig.DEBUG)" not in service or "check(BuildConfig.DEBUG)" not in service:
+        fail("Android Focus service entry points must reject timer simulation in non-debug builds.")
 
     coordinator_source = (application / "focus" / "FocusPrototypeCoordinator.kt").read_text(encoding="utf-8")
     if "private val allowTimerTest: Boolean = false" not in coordinator_source:
