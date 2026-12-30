@@ -15,6 +15,14 @@
 
 ## 2. Current checkpoint
 
+### Phase 0 architecture audit — 31 December 2026
+
+- Repository and normative documents reviewed: `AGENTS.md`, `README.md`, Documents 01–10 as relevant, `DECISION-REGISTER.md`, AI prototype plan, AI handoff/start instructions, research references, and ADR-0004 on the separate Android Focus branch.
+- AI branch synchronized with the current `main` ancestry by merge commit `01a6e8a4a7dd4da8dfbf42d532aa199a602e7149`; the AI-specific tree was preserved and shared baseline file blobs were already identical.
+- AI branch tree at audit: documentation only; no Android source, model assets, runnable evaluation harness, or AI workflow.
+- Android Focus branch has a separate Android prototype and CI workflow. It is not copied into this branch and its build results are not AI model-evaluation evidence.
+- Product owner selected the staged direction: passage/content matching first; pronunciation/tajwid as a separate later capability. ADR-0011 is PROPOSED and requires explicit acceptance before implementation of unresolved choices.
+- No model was downloaded, no recording was collected, no inference was run, and no benchmark or privacy/network test was performed.
 
 | Area | Required evidence | Current status | Notes |
 |---|---|---|---|
