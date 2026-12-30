@@ -98,6 +98,10 @@ class AndroidKeystoreDatabasePassphraseProvider(
         try {
             val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
                 ?: throw DatabaseKeyUnavailableException("Kunci Keystore tidak ditemukan.")
+            val fileLength = wrappedKeyFile.length()
+            if (fileLength !in MIN_WRAPPED_FILE_BYTES..MAX_WRAPPED_FILE_BYTES) {
+                throw DatabaseKeyUnavailableException("Ukuran file kunci database tidak valid.")
+            }
             val bytes = wrappedKeyFile.readBytes()
             val input = DataInputStream(ByteArrayInputStream(bytes))
             val magic = ByteArray(MAGIC.size).also(input::readFully)
@@ -194,6 +198,8 @@ class AndroidKeystoreDatabasePassphraseProvider(
         private const val GCM_TAG_BITS = 128
         private const val GCM_TAG_BYTES = 16
         private const val MAX_CIPHERTEXT_BYTES = 64
+        private const val MIN_WRAPPED_FILE_BYTES = 76L
+        private const val MAX_WRAPPED_FILE_BYTES = 128L
         private val MAGIC = byteArrayOf(0x51, 0x46, 0x44, 0x42)
     }
 }
