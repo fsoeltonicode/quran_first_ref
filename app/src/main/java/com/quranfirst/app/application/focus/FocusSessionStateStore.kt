@@ -67,6 +67,19 @@ class FocusSessionStateStore {
         }
     }
 
+    /** Restore the duration belonging to an already-persisted active session. */
+    fun restoreAccessDurationMinutes(minutes: Int) {
+        require(minutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
+            "Durasi akses tidak didukung."
+        }
+        update { current ->
+            current.copy(
+                accessDurationMinutes = minutes,
+                accessTimerSnapshot = current.accessTimerSnapshot.copy(durationMinutes = minutes),
+            )
+        }
+    }
+
     /**
      * The feasibility prototype keeps this preference in process memory only.
      * It can be changed only when the user-started Focus service is stopped.
