@@ -46,6 +46,10 @@ class FocusPrototypeCoordinatorTest {
         )
         val coordinator = FocusPrototypeCoordinator(gateway, store)
         coordinator.addSelectedTargetApp("com.sample.reader", "com.sample.reader.Launcher")
+        coordinator.refreshSpecialAccess()
+
+        assertFalse(coordinator.state().canStartFocusSession)
+        assertTrue(coordinator.state().focusSessionEligibilityMessage.contains("belum dapat dipastikan berhenti"))
 
         val outcome = coordinator.startFocusSession()
 
@@ -65,7 +69,9 @@ class FocusPrototypeCoordinatorTest {
         )
         val coordinator = FocusPrototypeCoordinator(gateway, store)
         coordinator.addSelectedTargetApp("com.sample.reader", "com.sample.reader.Launcher")
+        coordinator.refreshSpecialAccess()
 
+        assertTrue(coordinator.state().canStartFocusSession)
         val outcome = coordinator.startFocusSession()
 
         assertEquals(FocusSessionStartOutcome.Started, outcome)

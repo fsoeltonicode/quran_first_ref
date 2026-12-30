@@ -30,8 +30,8 @@ import com.quranfirst.app.platform.android.QuranFirstApplication
  * Device-feasibility runtime only.
  *
  * A user explicitly starts this service while the Activity is visible. It
- * observes only packages explicitly selected by the user in Android's system
- * picker and executes overlay commands
+ * observes only packages explicitly selected by the user in the in-app
+ * launcher catalog and executes overlay commands
  * returned by the application-layer focus controller. This is an overlay
  * feasibility probe only; it does not grant temporary app access or verify
  * Quran reading.

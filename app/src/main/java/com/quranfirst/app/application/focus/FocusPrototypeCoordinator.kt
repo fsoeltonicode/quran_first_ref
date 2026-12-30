@@ -92,6 +92,7 @@ data class FocusPrototypeUiState(
     val launchableTargetApps: List<SelectableTargetApp> = emptyList(),
     val targetAppPickerOpen: Boolean = false,
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
+    val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
     val focusProbeMessage: String = "Belum ada pengujian deteksi aplikasi.",
@@ -124,12 +125,17 @@ data class FocusPrototypeUiState(
             overlayPermissionGranted &&
             selectedTargetPackages.isNotEmpty() &&
             focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
-            focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING
+            focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING &&
+            !(focusSessionRuntimeStatus == FocusSessionRuntimeStatus.LIMITED &&
+                focusOverlayRuntimeStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED)
 
     val focusSessionEligibilityMessage: String
         get() = when {
             targetAppPickerOpen -> "Tutup daftar aplikasi sebelum memulai sesi fokus uji."
             targetAppsLoading -> "Sedang memuat daftar aplikasi pilihan. Sesi dapat dimulai setelah selesai."
+            focusSessionRuntimeStatus == FocusSessionRuntimeStatus.LIMITED &&
+                focusOverlayRuntimeStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED ->
+                "Sesi sebelumnya belum dapat dipastikan berhenti. Gunakan Hentikan sesi pada notifikasi sebelum memulai kembali."
             selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
             !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi fokus uji."
             !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi fokus uji."
@@ -160,6 +166,7 @@ class FocusPrototypeCoordinator(
     private var currentState = FocusPrototypeUiState(
         focusSessionMessage = sessionMessage(sessionStateStore.snapshot()),
         focusSessionRuntimeStatus = sessionStateStore.snapshot().sessionStatus,
+        focusOverlayRuntimeStatus = sessionStateStore.snapshot().overlayStatus,
     )
 
     @Suppress("unused")
@@ -173,6 +180,7 @@ class FocusPrototypeCoordinator(
             it.copy(
                 focusSessionMessage = sessionMessage(runtime),
                 focusSessionRuntimeStatus = runtime.sessionStatus,
+                focusOverlayRuntimeStatus = runtime.overlayStatus,
             )
         }
     }
