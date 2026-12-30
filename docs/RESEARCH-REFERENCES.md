@@ -40,6 +40,15 @@
 | [Abdou Quran-ASR small model card](https://huggingface.co/Abdou/quran-asr-small) | Larger accuracy/size comparator. | Compare on identical local partitions and target Android devices. |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Local inference runtime candidate with mobile support. | Pin exact runtime release/native binaries and inspect for network behaviour. |
 
+### Quran-specific recitation tracking candidate — Tilawa v6
+
+| Source | Why it matters | Application to Quran First |
+|---|---|---|
+| [Tilawa project and v6 documentation](https://github.com/yazinsai/tilawa) | Quran-specific streaming recitation tracker/verifier with word-position and checker events; published self-evaluation and stated limitations. | Primary Stage A feasibility candidate only. Treat vendor-reported metrics as claims to reproduce, not independent proof or head-to-head comparison. |
+| [Tilawa Android SDK](https://github.com/yazinsai/tilawa/tree/main/packages/tilawa-android) | Android integration path and runtime/asset behavior. | Inspect exact pinned release, experimental status, Android API floor, INTERNET permission, telemetry defaults/opt-out, asset download and local cache behavior, transitive dependencies, and network traffic before approval. |
+
+Tilawa v6 supports a Quran-specific event-oriented output rather than the same transcript contract as Abdou Quran-ASR Small. Define comparable passage/content tasks without equating their native outputs. Its published evaluation is self-reported and is not a substitute for controlled, speaker-disjoint evaluation on Indonesian Android recordings. The Android SDK must satisfy DEC-017: telemetry disabled and verified absent; no user-linked or voice-derived data egress.
+
 ## Indonesian privacy law and compliance
 
 | Source | Why it matters | Application to Quran First |
