@@ -97,7 +97,7 @@ internal class AndroidDiagnosticExporter(
             events = (journalEvents.ifEmpty { focusSnapshot.events }).map {
                 DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail)
             },
-            droppedEventCount = journalSnapshot.droppedEventCount + focusSnapshot.droppedEventCount,
+            droppedEventCount = if (journalEvents.isNotEmpty()) journalSnapshot.droppedEventCount else focusSnapshot.droppedEventCount,
             checks = checks,
         )
 
