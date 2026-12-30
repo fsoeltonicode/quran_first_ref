@@ -142,6 +142,10 @@ Store two distinct progression concepts for each activity type: (1) the most rec
 
 ### 5.6 Local recitation verification
 
+**Stage A normative contract:** [Stage A Tilawa Contract](08-stage-a-tilawa-contract.md) defines the frozen SDK-neutral Kotlin boundary. The verifier streams provisional live feedback during capture and emits one terminal content/sequence assessment after normal completion. Live feedback is never a qualification result and cannot mutate progress or Focus state. The application qualification policy consumes only a terminal assessment. Verifier assessment outcomes (MATCHED, MISMATCHED, UNCERTAIN, TECHNICAL_FAILURE) are distinct from application qualification outcomes (QUALIFIED, NOT_QUALIFIED, UNCERTAIN, TECHNICAL_FAILURE). Cancellation is an activity lifecycle status, not a verifier outcome.
+
+
+
 The verifier receives a submitted recitation and the relevant passage context. It returns a structured result; it does not control focus state, permissions, or overlays.
 
 Proposed stages:
@@ -153,7 +157,7 @@ Proposed stages:
 5. Return a structured outcome with limited supporting diagnostics.
 6. Release temporary audio buffers according to the approved retention policy.
 
-Proposed verifier outcomes: QUALIFIED, NOT_QUALIFIED, UNCERTAIN, and TECHNICAL_FAILURE. User cancellation is recorded by the Quran activity/application layer as a CANCELLED activity attempt; it is not an AI model judgement. Exact meanings, confidence handling, error tolerance, retries, partial completion, and qualification thresholds belong in Document 7.
+For Stage A, verifier assessment outcomes are MATCHED, MISMATCHED, UNCERTAIN, and TECHNICAL_FAILURE. The application qualification policy separately returns QUALIFIED, NOT_QUALIFIED, UNCERTAIN, or TECHNICAL_FAILURE from a terminal assessment only. User cancellation is recorded by the Quran activity/application layer as a CANCELLED activity attempt; it is not a verifier outcome. See Document 8 for the frozen interface and event-stream invariants.
 
 The verifier must not depend directly on the focus controller or overlay adapter. The application orchestrator receives the result and applies the approved qualification policy.
 
