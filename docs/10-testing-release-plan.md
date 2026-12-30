@@ -54,7 +54,7 @@ Unit tests should focus on deterministic business logic that can be tested witho
 Required areas:
 
 - focus-session state machine and allowed transitions;
-- timer start, expiry, persistence, and recovery calculations;
+- timer start preconditions, monotonic deadline calculation, elapsed-time reconciliation, expiry, and interruption state;
 - qualification decision mapping;
 - mapping of verifier outcomes to application actions;
 - the rule that uncertain, cancelled, and technical-failure outcomes cannot grant temporary access;
