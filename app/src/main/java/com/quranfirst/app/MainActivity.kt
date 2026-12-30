@@ -17,6 +17,7 @@ import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.presentation.focus.QuranFirstHome
+import com.quranfirst.app.presentation.diagnostics.DeviceTestReportActivity
 import com.quranfirst.app.ui.theme.QuranFirstTheme
 
 /**
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
                     showTimerTestControls = BuildConfig.DEBUG,
                     onExport = coordinator::exportDiagnostic,
+                    onOpenDeviceTestReport = { startActivity(Intent(this@MainActivity, DeviceTestReportActivity::class.java)) },
                 )
             }
         }

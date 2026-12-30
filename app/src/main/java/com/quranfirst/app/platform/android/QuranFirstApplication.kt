@@ -13,6 +13,7 @@ import com.quranfirst.app.data.local.FocusPreferencesStore
 import com.quranfirst.app.data.local.QuranFirstDatabase
 import com.quranfirst.app.data.local.RoomFocusSessionRepository
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
+import com.quranfirst.app.platform.android.diagnostics.FocusDeviceTestJournal
 import com.quranfirst.app.platform.android.security.AndroidKeystoreDatabasePassphraseProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,6 +39,9 @@ class QuranFirstApplication : Application() {
     lateinit var focusPreferencesStore: FocusPreferencesStore
         private set
 
+    lateinit var focusDeviceTestJournal: FocusDeviceTestJournal
+        private set
+
     /**
      * Completes only after encrypted storage is opened and user-stop recovery
      * markers have been reconciled. Callers must fail closed on exceptional
@@ -52,6 +56,8 @@ class QuranFirstApplication : Application() {
         super.onCreate()
         focusSessionStateStore = FocusSessionStateStore()
         focusPreferencesStore = FocusPreferencesStore(this)
+        focusDeviceTestJournal = FocusDeviceTestJournal(this)
+        focusDeviceTestJournal.record("APP_PROCESS_STARTED", "OBSERVED", "Proses aplikasi dibuat oleh Android.")
         applicationWorker = Executors.newSingleThreadExecutor { task ->
             Thread(task, "QuranFirstApplicationWorker")
         }
@@ -78,12 +84,13 @@ class QuranFirstApplication : Application() {
             }
         }
 
-        val gateway = AndroidFocusPrototypeGateway(this, focusSessionStateStore, databaseReady)
+        val gateway = AndroidFocusPrototypeGateway(this, focusSessionStateStore, databaseReady, focusDeviceTestJournal)
         focusPrototypeCoordinator = FocusPrototypeCoordinator(
             gateway = gateway,
             sessionStateStore = focusSessionStateStore,
             worker = applicationWorker,
             allowTimerTest = BuildConfig.DEBUG,
+            diagnosticEventSink = focusDeviceTestJournal::record,
         )
     }
 
@@ -120,6 +127,17 @@ class QuranFirstApplication : Application() {
             activityManager.getHistoricalProcessExitReasons(packageName, 0, 8)
                 .maxByOrNull { it.timestamp }
         }.getOrNull() ?: return
+
+        val exitToken = when (latestExit.reason) {
+            ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED_STOP"
+            ApplicationExitInfo.REASON_CRASH -> "PROCESS_CRASH"
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "NATIVE_CRASH"
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+            ApplicationExitInfo.REASON_ANR -> "ANR"
+            ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+            else -> "OTHER_EXIT"
+        }
+        focusDeviceTestJournal.record("PREVIOUS_PROCESS_EXIT", exitToken, "Android melaporkan kategori penghentian proses sebelumnya.")
 
         if (FocusRecoveryAdmissionPolicy.mayResume(
                 recoverySuppressed = false,

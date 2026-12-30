@@ -176,6 +176,7 @@ class FocusPrototypeCoordinator(
     private val sessionStateStore: FocusSessionStateStore,
     private val worker: Executor = Executor { command -> command.run() },
     private val allowTimerTest: Boolean = false,
+    private val diagnosticEventSink: (FocusDiagnosticEvent) -> Unit = {},
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
@@ -650,6 +651,7 @@ class FocusPrototypeCoordinator(
 
     private fun recordDiagnosticEvent(code: String, status: String, detail: String) {
         diagnosticRecorder.record(code, status, detail)
+        diagnosticEventSink(FocusDiagnosticEvent(java.time.Instant.now().toString(), code.take(64), status.take(40), detail.take(180)))
     }
 
     fun exportDiagnostic(destination: String?) {

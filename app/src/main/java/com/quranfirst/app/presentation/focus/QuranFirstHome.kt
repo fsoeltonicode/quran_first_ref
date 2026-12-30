@@ -51,6 +51,7 @@ fun QuranFirstHome(
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onDismissTargetAppPicker: () -> Unit,
     onExport: (String?) -> Unit,
+    onOpenDeviceTestReport: () -> Unit,
 ) {
     val createDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -85,6 +86,7 @@ fun QuranFirstHome(
             onCatalogTargetAppSelectionChanged = onCatalogTargetAppSelectionChanged,
             onDismissTargetAppPicker = onDismissTargetAppPicker,
             onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
+            onOpenDeviceTestReport = onOpenDeviceTestReport,
         )
     }
 }
@@ -108,6 +110,7 @@ private fun QuranFirstContent(
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onDismissTargetAppPicker: () -> Unit,
     onExport: () -> Unit,
+    onOpenDeviceTestReport: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -268,14 +271,18 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Pemantauan lokal dan overlay otomatis berjalan selama service aktif. Overlay adalah penghalang layar tingkat aplikasi, bukan penangguhan aplikasi oleh Android. Alur tilawah dan verifikasi bacaan belum dibuat. Timer prototipe berjalan selama proses/service aktif dan tidak dipulihkan setelah proses berhenti atau perangkat restart.")
+                Text("Pemantauan lokal dan overlay otomatis berjalan selama service aktif. Overlay adalah penghalang layar tingkat aplikasi, bukan penangguhan aplikasi oleh Android. Penyebab penghentian yang tidak dilaporkan Android akan ditandai tidak diketahui.")
             }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Laporan pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Laporan pengujian perangkat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
+                Text("Aktivitas Focus direkam otomatis secara lokal, termasuk siklus proses dan hasil pemulihan yang benar-benar teramati.")
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onOpenDeviceTestReport, modifier = Modifier.fillMaxWidth()) { Text("Buka laporan pengujian") }
+                Spacer(Modifier.height(6.dp))
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
                     Text("Ekspor laporan diagnostik")
                 }

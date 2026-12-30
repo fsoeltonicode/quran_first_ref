@@ -17,6 +17,7 @@ class FocusBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
         val app = context.applicationContext as? QuranFirstApplication ?: return
+        app.focusDeviceTestJournal.record("BOOT_COMPLETED", "RECEIVED", "Android mengirim broadcast boot selesai.")
         val pendingResult = goAsync()
 
         app.executeOnWorker {
@@ -24,14 +25,20 @@ class FocusBootReceiver : BroadcastReceiver() {
                 val suppressed = runBlocking {
                     app.focusPreferencesStore.recoverySuppressed.first()
                 }
-                if (suppressed) return@executeOnWorker
-
+                if (suppressed) {
+                    app.focusDeviceTestJournal.record("BOOT_RECOVERY", "SUPPRESSED", "Pemulihan otomatis ditahan oleh penanda penghentian pengguna.")
+                    return@executeOnWorker
+                }
                 val database = app.databaseReady.get()
                 val saved = database.focusSessionDao().loadActiveSession()
-                if (saved?.session?.sessionStatus != SESSION_RUNNING) return@executeOnWorker
-
+                if (saved?.session?.sessionStatus != SESSION_RUNNING) {
+                    app.focusDeviceTestJournal.record("BOOT_RECOVERY", "NO_ACTIVE_CHECKPOINT", "Tidak ditemukan checkpoint sesi aktif untuk dipulihkan.")
+                    return@executeOnWorker
+                }
+                app.focusDeviceTestJournal.record("BOOT_RECOVERY", "REQUESTED", "Permintaan pemulihan sesi lama dikirim ke service.")
                 FocusSessionService.requestRecovery(context.applicationContext)
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                app.focusDeviceTestJournal.record("BOOT_RECOVERY", "FAILED", "Pemeriksaan boot gagal: " + failure.javaClass.simpleName + ".")
                 // Recovery is best-effort. Do not create a new grant or session.
             } finally {
                 pendingResult.finish()

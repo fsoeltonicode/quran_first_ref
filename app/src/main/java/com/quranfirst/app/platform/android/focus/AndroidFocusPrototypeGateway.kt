@@ -18,6 +18,7 @@ import com.quranfirst.app.application.focus.ForegroundAppObservation
 import com.quranfirst.app.application.focus.ManualOverlayTestOutcome
 import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.platform.android.diagnostics.AndroidDiagnosticExporter
+import com.quranfirst.app.platform.android.diagnostics.FocusDeviceTestJournal
 
 /**
  * Android adapter for permissions, package metadata, system Settings, service,
@@ -28,10 +29,11 @@ internal class AndroidFocusPrototypeGateway(
     context: Context,
     sessionStateStore: FocusSessionStateStore,
     private val databaseReady: CompletableFuture<QuranFirstDatabase>,
+    journal: FocusDeviceTestJournal,
 ) : FocusPrototypeGateway {
     private val appContext = context.applicationContext
     private val manualOverlayHost = ManualOverlayTestHost(appContext)
-    private val diagnosticExporter = AndroidDiagnosticExporter(appContext, sessionStateStore)
+    private val diagnosticExporter = AndroidDiagnosticExporter(appContext, sessionStateStore, journal)
 
     override fun readCapabilities(): FocusPrototypeCapabilities =
         FocusPrototypeCapabilities(

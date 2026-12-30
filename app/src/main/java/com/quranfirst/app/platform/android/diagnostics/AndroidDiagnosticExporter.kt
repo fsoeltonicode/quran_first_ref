@@ -24,6 +24,7 @@ import java.time.Instant
 internal class AndroidDiagnosticExporter(
     context: Context,
     private val sessionStateStore: FocusSessionStateStore,
+    private val journal: FocusDeviceTestJournal,
 ) {
     private val appContext = context.applicationContext
 
@@ -40,8 +41,11 @@ internal class AndroidDiagnosticExporter(
         val usageAccessStatus = if (FocusAccess.hasUsageAccess(appContext)) "GRANTED" else "NOT_GRANTED"
         val overlayPermissionStatus = if (Settings.canDrawOverlays(appContext)) "GRANTED" else "NOT_GRANTED"
 
+        val journalSnapshot = journal.snapshot()
+        val journalEvents = journalSnapshot.events
         val checks = listOf(
-            DiagnosticCheck("APP_LAUNCH", "AVAILABLE", "Quran First dapat dibuka dan membuat laporan."),
+            DiagnosticCheck("APP_LAUNCH", "OBSERVED", "Proses aplikasi membuat catatan lokal."),
+            DiagnosticCheck("DURABLE_EVENT_LOG", journalSnapshot.storageStatus, "Kejadian disimpan pada penyimpanan privat aplikasi."),
             DiagnosticCheck("SYSTEM_APP_PICKER", focusSnapshot.pickerOutcome, "Hasil picker Android; identitas pilihan tidak dicatat."),
             DiagnosticCheck(
                 "SELECTED_APP_COUNT",
@@ -56,9 +60,11 @@ internal class AndroidDiagnosticExporter(
             DiagnosticCheck("MANUAL_OVERLAY", focusSnapshot.manualOverlayOutcome, "Hasil operasi overlay manual pada Activity."),
             DiagnosticCheck("FOCUS_SESSION_SERVICE", runtime.sessionStatus.name, "Status runtime service pada saat laporan dibuat."),
             DiagnosticCheck("AUTOMATIC_OVERLAY_RUNTIME", runtime.overlayStatus.name, "Status overlay yang diamati aplikasi; bukan bukti penguncian Android."),
-            DiagnosticCheck("QURAN_READING_FLOW", "NOT_IMPLEMENTED", "Konten tilawah dan verifikasi bacaan belum tersedia."),
-            DiagnosticCheck("FOCUS_TIMER", "NOT_IMPLEMENTED", "Timer akses belum tersedia."),
-            DiagnosticCheck("SESSION_PERSISTENCE_RECOVERY", "NOT_IMPLEMENTED", "Pemulihan sesi setelah proses berhenti belum tersedia."),
+            DiagnosticCheck("QURAN_READING_FLOW", "NOT_IN_SCOPE", "Pengujian ini memvalidasi runtime Focus, bukan verifikasi bacaan."),
+            DiagnosticCheck("FOCUS_TIMER", if (journalEvents.any { it.code == "FOCUS_TIMER" }) "OBSERVED" else "NOT_RUN", "Timer hanya dinilai dari event yang benar-benar tercatat."),
+            DiagnosticCheck("SESSION_PERSISTENCE_RECOVERY", journalEvents.lastOrNull { it.code == "FOCUS_RECOVERY_RESULT" }?.status ?: "NOT_RUN", "Hasil pemulihan ditampilkan apa adanya; tidak ada kelulusan otomatis tanpa bukti skenario lengkap."),
+            DiagnosticCheck("BOOT_RECOVERY", journalEvents.lastOrNull { it.code == "BOOT_RECOVERY" }?.status ?: "NOT_RUN", "Broadcast boot dan keputusan pemulihan hanya tercatat bila Android mengirimkannya."),
+            DiagnosticCheck("USER_REQUESTED_STOP", if (journalEvents.any { it.code == "PREVIOUS_PROCESS_EXIT" && it.status == "USER_REQUESTED_STOP" }) "OBSERVED" else "NOT_OBSERVED", "Kategori penghentian pengguna hanya ditampilkan bila dilaporkan Android."),
             DiagnosticCheck("GOOGLE_PLAY_DISTRIBUTION", "REVIEW_REQUIRED", "Laporan ini bukan persetujuan Google Play."),
         )
 
@@ -88,10 +94,10 @@ internal class AndroidDiagnosticExporter(
             manualOverlayOutcome = focusSnapshot.manualOverlayOutcome,
             sessionStatus = runtime.sessionStatus.name,
             overlayStatus = runtime.overlayStatus.name,
-            events = focusSnapshot.events.map {
+            events = (journalEvents.ifEmpty { focusSnapshot.events }).map {
                 DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail)
             },
-            droppedEventCount = focusSnapshot.droppedEventCount,
+            droppedEventCount = journalSnapshot.droppedEventCount + focusSnapshot.droppedEventCount,
             checks = checks,
         )
 

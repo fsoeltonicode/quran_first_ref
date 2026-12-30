@@ -79,6 +79,7 @@ class FocusSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SERVICE", "CREATED", "Service Focus dibuat oleh Android.")
         val app = application as QuranFirstApplication
         stateStore = app.focusSessionStateStore
         controller = app.focusSessionController
@@ -90,6 +91,15 @@ class FocusSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val actionToken = when (intent?.action) {
+            ACTION_START -> "START"
+            ACTION_STOP -> "STOP"
+            ACTION_RECOVER_AFTER_REBOOT -> "RECOVER_AFTER_REBOOT"
+            ACTION_START_ACCESS_TIMER_TEST -> "TIMER_TEST"
+            null -> "SYSTEM_RESTART_OR_NULL_INTENT"
+            else -> "OTHER"
+        }
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SERVICE_COMMAND", actionToken, "Service menerima perintah; identitas aplikasi target tidak dicatat.")
         when (intent?.action) {
             ACTION_STOP -> stopSession()
             ACTION_START_ACCESS_TIMER_TEST -> monitorHandler.post {
@@ -285,6 +295,7 @@ class FocusSessionService : Service() {
         sessionStartMillis = startedAtWallClock
         synchronized(seenEventKeysLock) { seenEventKeys.clear() }
         sessionRunning = true
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SESSION", "STARTED", "Checkpoint sesi tersimpan dan service mulai memantau.")
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
         updateNotification("Sesi uji aktif. Memantau aplikasi pilihan secara lokal.")
         monitorHandler.removeCallbacks(pollTask)
@@ -322,6 +333,7 @@ class FocusSessionService : Service() {
             )
         ) {
             TemporaryAccessStartOutcome.STARTED -> {
+                (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_TIMER", "STARTED", "Timer akses sementara dimulai melalui jalur debug.")
                 lastTimerNotificationMinute = null
                 val timer = stateStore.snapshot().accessTimerSnapshot
                 updateNotification(
@@ -365,6 +377,7 @@ class FocusSessionService : Service() {
         }
 
         if (!tick.expiredNow) return
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_TIMER", "EXPIRED", "Deadline timer akses tercapai.")
         lastTimerNotificationMinute = null
         when (val command = tick.overlayCommand) {
             is FocusOverlayCommand.Show -> {
@@ -385,6 +398,7 @@ class FocusSessionService : Service() {
      * controller run on the monitor worker; overlay reconciliation runs on main.
      */
     private fun recoverActiveSession() {
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_RECOVERY", "STARTED", "Pemeriksaan checkpoint sesi lama dimulai.")
         val generation = ++recoveryGeneration
         recoveryInProgress = true
         val app = application as QuranFirstApplication
@@ -420,6 +434,7 @@ class FocusSessionService : Service() {
             controller.invalidateActiveSession()
             FocusSessionRestoreOutcome.FAIL_CLOSED
         }
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_RECOVERY_CHECKPOINT", outcome.name, "Hasil pemeriksaan checkpoint; tidak ada grant baru yang dibuat oleh pencatat.")
         when (outcome) {
             FocusSessionRestoreOutcome.NO_SESSION -> {
                 finishRecoveryFailure(generation, "Tidak ada sesi Focus aktif yang dapat dipulihkan.")
@@ -474,6 +489,7 @@ class FocusSessionService : Service() {
 
                         recoveryInProgress = false
                         sessionRunning = true
+                        app.focusDeviceTestJournal.record("FOCUS_RECOVERY_RESULT", if (outcome == FocusSessionRestoreOutcome.EXPIRED_GRANT) "EXPIRED" else "RESTORED", "Grant lama direkonsiliasi dan observasi foreground memenuhi syarat.")
                         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
                         when (foregroundObservation.result) {
                             ForegroundRecoveryResult.TARGET_FOREGROUND ->
@@ -499,6 +515,7 @@ class FocusSessionService : Service() {
 
     private fun finishRecoveryFailure(generation: Int, message: String) {
         if (generation != recoveryGeneration) return
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_RECOVERY_RESULT", "NOT_RESUMED", "Pemulihan tidak dilanjutkan; periksa status runtime pada laporan.")
         recoveryInProgress = false
         updateNotification(message)
         mainHandler.post {
@@ -796,6 +813,7 @@ class FocusSessionService : Service() {
     }
 
     private fun stopSession() {
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SESSION_STOP", "REQUESTED", "Perintah penghentian sesi diterima oleh service.")
         recoveryGeneration++
         recoveryInProgress = false
         overlayCleanupForStart = false
@@ -821,6 +839,7 @@ class FocusSessionService : Service() {
                 }
                 if (deletion.isSuccess) {
                     stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
+                    (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SESSION_STOP", "CONFIRMED", "Overlay tertutup dan checkpoint aktif berhasil dihapus.")
                     mainHandler.post {
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -851,6 +870,7 @@ class FocusSessionService : Service() {
 
     override fun onDestroy() {
         sessionRunning = false
+        (application as QuranFirstApplication).focusDeviceTestJournal.record("FOCUS_SERVICE", "DESTROYED", "Callback onDestroy dipanggil; ini bukan bukti penyebab proses berhenti.")
         monitorHandler.removeCallbacks(pollTask)
         val overlayResult = runCatching { overlayHost.hide() }
             .getOrElse { OverlayOperationResult.FAILED }
