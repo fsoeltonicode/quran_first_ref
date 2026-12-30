@@ -454,7 +454,7 @@ class FocusSessionController(
         persistedCheckpoint = limited
         accessTimer.restoreInterrupted(current.accessDurationMinutes)
         engine.markRuntimeLimited()
-        runtimeStateStore.updateAccessTimer(accessTimer.current().toRuntimeSnapshot())
+        runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
         runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
         runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
     }
