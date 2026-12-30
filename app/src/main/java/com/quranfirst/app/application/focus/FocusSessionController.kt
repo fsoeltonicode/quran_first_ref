@@ -159,7 +159,7 @@ class FocusSessionController(
                 val wallDeadline = checkpoint.grantDeadlineWallClockMillis
                 if (grantId.isNullOrBlank() || elapsedDeadline == null ||
                     wallStart == null || wallDeadline == null ||
-                    wallStart < checkpoint.startedAtWallClockMillis ||
+                    (currentBootCount != checkpoint.bootCount && wallStart < checkpoint.startedAtWallClockMillis) ||
                     checkpoint.lastObservedWallClockMillis < wallStart
                 ) {
                     failClosed(checkpoint)
