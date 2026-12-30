@@ -9,6 +9,7 @@ enum class FocusPhase {
     IDLE,
     FOCUSING,
     GATE_REQUIRED,
+    TEMP_ACCESS_ACTIVE,
     LIMITED,
 }
 
@@ -41,6 +42,17 @@ class FocusEngine(
     @Synchronized
     fun onForegroundPackage(packageName: String): FocusSnapshot {
         if (snapshot.phase == FocusPhase.IDLE || snapshot.phase == FocusPhase.LIMITED) return snapshot
+
+        if (snapshot.phase == FocusPhase.TEMP_ACCESS_ACTIVE) {
+            // Access is temporary while the deadline is active. Track only
+            // whether a selected target is currently foregrounded so expiry
+            // can request the gate immediately when appropriate.
+            snapshot = snapshot.copy(
+                lastTargetPackage = packageName.takeIf { it in snapshot.targetPackages },
+            )
+            return snapshot
+        }
+
         if (packageName in snapshot.targetPackages) {
             snapshot = snapshot.copy(
                 phase = FocusPhase.GATE_REQUIRED,
@@ -54,6 +66,36 @@ class FocusEngine(
                 lastTargetPackage = null,
             )
         }
+        return snapshot
+    }
+
+    /** Enter temporary access only after the application controller validates release. */
+    @Synchronized
+    fun beginTemporaryAccess(): FocusSnapshot {
+        check(snapshot.phase == FocusPhase.FOCUSING) {
+            "Akses sementara hanya dapat dimulai saat gerbang fokus tidak sedang aktif."
+        }
+        snapshot = snapshot.copy(
+            phase = FocusPhase.TEMP_ACCESS_ACTIVE,
+            lastTargetPackage = null,
+        )
+        return snapshot
+    }
+
+    /**
+     * Re-enter pending focus when the deadline expires. If a selected app is
+     * still foregrounded, return to GATE_REQUIRED so the adapter can show it.
+     */
+    @Synchronized
+    fun expireTemporaryAccess(): FocusSnapshot {
+        if (snapshot.phase != FocusPhase.TEMP_ACCESS_ACTIVE) return snapshot
+        snapshot = snapshot.copy(
+            phase = if (snapshot.lastTargetPackage != null) {
+                FocusPhase.GATE_REQUIRED
+            } else {
+                FocusPhase.FOCUSING
+            },
+        )
         return snapshot
     }
 
