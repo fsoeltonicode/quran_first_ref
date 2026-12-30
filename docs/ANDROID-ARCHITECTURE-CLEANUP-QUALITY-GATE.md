@@ -1,8 +1,8 @@
 # Android Architecture Cleanup & Quality Gate
 
-**Branch:** `feat/android-focus-prototype`  
-**Scope:** Android Focus prototype architecture and maintainability only.  
-**Baseline:** `AGENTS.md`, [Technical Architecture](05-technical-architecture.md), [Decision Register](DECISION-REGISTER.md), ADR-0005 and ADR-0008.  
+**Branch:** `feat/android-focus-prototype`
+**Scope:** Android Focus prototype architecture and maintainability only.
+**Baseline:** `AGENTS.md`, [Technical Architecture](05-technical-architecture.md), [Decision Register](DECISION-REGISTER.md), ADR-0005 and ADR-0008.
 **Product behavior:** No user-facing feature, Focus policy, permission, persistence, network, or AI/Quran behavior is added by this stage.
 
 ## Goals
