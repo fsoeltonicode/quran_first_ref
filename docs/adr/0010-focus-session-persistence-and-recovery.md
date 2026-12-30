@@ -4,7 +4,7 @@
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner + Android/data lead; privacy/security review for persisted selected-app identifiers
 - **Scope:** Durable Focus-session state, temporary-access deadline recovery after process death, and safe behavior after reboot/force-stop, including restoration of the same in-flight temporary-access grant using its original deadline.
-- **Related decisions:** DEC-003, DEC-005, DEC-014, DEC-015, DEC-026, DEC-028; ADR-0002, ADR-0005, ADR-0009
+- **Related decisions:** DEC-003, DEC-005, DEC-014, DEC-015, DEC-026, DEC-028; ADR-0002, ADR-0005, ADR-0009, ADR-0011
 
 ## Context
 
@@ -91,7 +91,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 
 ## Privacy, backup and lifecycle requirements
 
-- Persist only package identifiers explicitly selected for the active session if and only if the owner amends DEC-026. No full app inventory, labels, icons, app-usage history, or package-level diagnostics may be stored.
+- Persist only package identifiers explicitly selected for the active session under the approved narrow DEC-026 amendment. No full app inventory, labels, icons, app-usage history, or package-level diagnostics may be stored.
 - Keep all records app-private and local. No telemetry, analytics, crash reporting, backend, sync, or network transmission.
 - Decide backup exclusion, deletion, retention and encryption/key lifecycle under DEC-014 and DEC-015 before storing selected-app identifiers. Room is not encryption.
 - Explicit Stop/session reset must delete the active session record and selected target identifiers; preserve only the separately approved duration preference.
@@ -100,7 +100,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 ## Validation required before ACCEPTED
 
 1. Carry forward the product-owner-approved Room + DataStore direction in ADR-0002; resolve exact dependency versions, schema/migration and transaction strategy before implementation.
-2. Confirm the narrow DEC-026 amendment is honored: persist only active-session target identifiers and delete them on Stop/reset; never persist the full launcher catalog.
+2. Verify the approved narrow DEC-026 amendment is honored: persist only active-session target identifiers and delete them on Stop/reset; never persist the full launcher catalog.
 3. Resolve DEC-014/015 requirements for encryption, backup exclusion, retention and deletion before persisting selected targets.
 4. Unit-test same-boot restoration, deadline already expired, exact deadline boundary, duplicate resume, duplicate grant operation ID, corrupted/missing record, and storage write failure.
 5. Test process death at grant creation, after durable commit, during countdown, at expiry, and during overlay restoration.
