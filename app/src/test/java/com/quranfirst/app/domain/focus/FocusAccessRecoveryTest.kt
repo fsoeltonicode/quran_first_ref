@@ -2,6 +2,7 @@ package com.quranfirst.app.domain.focus
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusAccessRecoveryTest {
@@ -108,5 +109,56 @@ class FocusAccessRecoveryTest {
         )
 
         assertEquals(FocusAccessRecoveryStatus.EXPIRED, result.status)
+    }
+
+    @Test
+    fun negativeMonotonicDeadlineFailsClosed() {
+        val result = FocusAccessRecovery.recover(
+            checkpoint = checkpoint().copy(deadlineElapsedRealtimeMillis = -1L),
+            nowElapsedRealtimeMillis = 1_000_000L,
+            nowWallClockMillis = 1_100_000L,
+            currentBootCount = 10,
+        )
+        assertEquals(FocusAccessRecoveryStatus.FAIL_CLOSED, result.status)
+        assertNull(result.remainingMillis)
+    }
+
+    @Test
+    fun zeroMonotonicDeadlineFailsClosedAsInvalidCheckpoint() {
+        val result = FocusAccessRecovery.recover(
+            checkpoint = checkpoint().copy(deadlineElapsedRealtimeMillis = 0L),
+            nowElapsedRealtimeMillis = 0L,
+            nowWallClockMillis = 1_100_000L,
+            currentBootCount = 10,
+        )
+        assertEquals(FocusAccessRecoveryStatus.FAIL_CLOSED, result.status)
+        assertNull(result.remainingMillis)
+    }
+
+    @Test
+    fun maximumMonotonicDeadlineCannotOverflowIntoAdditionalAccess() {
+        val result = FocusAccessRecovery.recover(
+            checkpoint = checkpoint().copy(deadlineElapsedRealtimeMillis = Long.MAX_VALUE),
+            nowElapsedRealtimeMillis = 0L,
+            nowWallClockMillis = 1_000_000L,
+            currentBootCount = 10,
+        )
+        assertEquals(FocusAccessRecoveryStatus.FAIL_CLOSED, result.status)
+        assertNull(result.remainingMillis)
+    }
+
+    @Test
+    fun recoveredRemainingTimeNeverExceedsConfiguredGrantDuration() {
+        val result = FocusAccessRecovery.recover(
+            checkpoint = checkpoint(),
+            nowElapsedRealtimeMillis = 1_000_000L,
+            nowWallClockMillis = 1_000_000L,
+            currentBootCount = 10,
+        )
+        assertEquals(FocusAccessRecoveryStatus.RESTORE_ACTIVE, result.status)
+        assertEquals(900_000L, result.remainingMillis)
+        assertEquals(900L, result.remainingSeconds)
+        assertTrue(result.remainingMillis!! <= 15L * 60_000L)
+        assertTrue(result.remainingSeconds!! <= 15L * 60L)
     }
 }
