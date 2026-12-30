@@ -202,7 +202,12 @@ class FocusSessionService : Service() {
         } catch (_: Exception) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi tidak dimulai: checkpoint terenkripsi gagal disimpan.")
-            monitorHandler.post { controller.markRuntimeLimited() }
+            monitorHandler.post {
+                runCatching {
+                    runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true) }
+                }
+                controller.markRuntimeLimited()
+            }
             mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             return
         }
@@ -695,7 +700,12 @@ class FocusSessionService : Service() {
         } else {
             // Never report STOPPED while the overlay may still be attached.
             // Keep the foreground Stop action available for another attempt.
-            monitorHandler.post { controller.markRuntimeLimited() }
+            monitorHandler.post {
+                runCatching {
+                    runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true) }
+                }
+                controller.markRuntimeLimited()
+            }
             updateNotification(
                 "Sesi dibatasi: gerbang fokus belum dapat dipastikan tertutup. " +
                     "Gunakan Hentikan sesi kembali untuk mencoba penutupan ulang.",
