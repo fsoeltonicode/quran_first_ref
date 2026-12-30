@@ -43,6 +43,7 @@ class FocusAccessRecoveryTest {
 
         assertEquals(FocusAccessRecoveryStatus.RESTORE_ACTIVE, result.status)
         assertEquals(480L, result.remainingSeconds)
+        assertEquals(480_000L, result.remainingMillis)
     }
 
     @Test
@@ -83,6 +84,18 @@ class FocusAccessRecoveryTest {
 
         assertEquals(FocusAccessRecoveryStatus.FAIL_CLOSED, result.status)
         assertNull(result.remainingSeconds)
+    }
+
+    @Test
+    fun corruptedSameBootDeadlineLongerThanGrantFailsClosed() {
+        val result = FocusAccessRecovery.recover(
+            checkpoint = checkpoint().copy(deadlineElapsedRealtimeMillis = 1_000_000L + 1_800_000L),
+            nowElapsedRealtimeMillis = 1_000_000L,
+            nowWallClockMillis = 1_000_000L,
+            currentBootCount = 10,
+        )
+
+        assertEquals(FocusAccessRecoveryStatus.FAIL_CLOSED, result.status)
     }
 
     @Test
