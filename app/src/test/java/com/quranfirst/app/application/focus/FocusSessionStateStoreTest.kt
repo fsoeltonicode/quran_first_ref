@@ -72,7 +72,7 @@ class FocusSessionStateStoreTest {
         store.updateAccessTimer(
             store.snapshot().accessTimerSnapshot.copy(
                 status = FocusTimerRuntimeStatus.ACTIVE,
-                deadlineElapsedRealtimeMillis = 60_000L,
+                durationMinutes = 15,
                 remainingSeconds = 60L,
             ),
         )
