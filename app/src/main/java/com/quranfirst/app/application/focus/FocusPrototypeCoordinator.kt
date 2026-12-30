@@ -156,6 +156,9 @@ data class FocusPrototypeUiState(
         get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STOPPED &&
             accessTimerSnapshot.status != FocusTimerRuntimeStatus.ACTIVE
 
+    val accessDurationOptions: List<Int>
+        get() = FocusAccessTimer.AVAILABLE_DURATION_MINUTES
+
     /** Coarse UI eligibility; the controller performs the authoritative state/release checks. */
     val canSimulateTemporaryAccess: Boolean
         get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING &&
