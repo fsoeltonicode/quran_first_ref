@@ -28,7 +28,7 @@ Non-goals:
 - Evading force-stop, an explicit Stop action, Android Task Manager stop, permission revocation, or OEM/system lifecycle controls.
 - Guaranteeing automatic service restart; Android/OEM lifecycle behavior remains best-effort.
 - Using alarms, WorkManager, AccessibilityService, or repeated service starts as a near-real-time monitor or workaround.
-- Guaranteeing timer continuation across a reboot using the device wall clock.
+- Guaranteeing tamper-proof timer continuation across a reboot using the device wall clock; recovery is best-effort and fails closed on detectable inconsistency.
 
 ## Options considered
 
@@ -58,7 +58,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 - Persist the absolute `deadlineElapsedRealtimeMillis`, the configured duration, and the current `Settings.Global.BOOT_COUNT` value when the grant is created. The prototype minSdk is 26; BOOT_COUNT was added in API 24.
 - Persist the grant/operation ID and state in the same durable transaction as the deadline. Do not persist a decrementing `remainingSeconds` value as the source of truth.
 - Compare an elapsed-realtime deadline only when the saved boot count matches the current boot count. If the boot count cannot be read, differs, or the stored record is invalid, do not compare the two monotonic values.
-- Do not use `System.currentTimeMillis()` as the authoritative countdown clock: the wall clock can be changed forwards or backwards.
+- Do not use `System.currentTimeMillis()` for same-boot countdowns. Across reboot only, use the persisted wall-clock deadline because the monotonic time base resets; treat detectable rollback or inconsistent checkpoints as fail-closed.
 
 ### 2. Process death within the same boot
 
@@ -104,7 +104,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 3. Resolve DEC-014/015 requirements for encryption, backup exclusion, retention and deletion before persisting selected targets.
 4. Unit-test same-boot restoration, deadline already expired, exact deadline boundary, duplicate resume, duplicate grant operation ID, corrupted/missing record, and storage write failure.
 5. Test process death at grant creation, after durable commit, during countdown, at expiry, and during overlay restoration.
-6. Test same-boot sticky service recreation and reboot receiver behavior on Android 14+ and Android 15+; verify notification visibility, valid `specialUse` declaration, no Activity launch, no fresh grant, and automatic re-restriction after a reboot that interrupts a temporary grant.
+6. Test same-boot sticky service recreation and reboot receiver behavior on Android 14+ and Android 15+; verify notification visibility, valid `specialUse` declaration, no Activity launch, no fresh grant, and restoration of the same unexpired grant after reboot with no deadline reset.
 7. Test wall-clock changes, deep sleep, permission revocation, stale foreground observations, overlay attach failure and selected-target uninstallation.
 8. Run migration/corruption/backup tests and validate local-only data handling.
 9. Run GitHub Actions build/lint/unit tests and manual instrumentation where available; separately validate Samsung Galaxy A52 / Android 14 and representative Android/OEM devices. CI does not replace physical-device evidence.
