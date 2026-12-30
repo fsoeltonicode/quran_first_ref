@@ -247,7 +247,7 @@ Android Auto Backup can include app-private files and databases by default, and 
 - Explain that, without approved backup/export, progress may not follow the user to a new device and may be lost after uninstall or device failure.
 - If backup is later enabled, document the provider, data fields, encryption, retention, deletion behavior, data location, and applicable cross-border transfer requirements before release.
 
-This proposal is intentionally conservative. The interim no-backup configuration is implemented on the Android prototype; the final backup policy remains open and must be consistent with the product's local-first promise. Any future export/backup/restore requires a new explicit product decision, privacy/security review and user-facing disclosure. Focus-specific retention/deletion is proposed in ADR-0011; global Quran history, consent and diagnostics retention remain OPEN.
+This proposal is intentionally conservative. The interim no-backup configuration is implemented on the Android prototype; the final backup policy remains open and must be consistent with the product's local-first promise. Any future export/backup/restore requires a new explicit product decision, privacy/security review and user-facing disclosure. Focus-specific retention/deletion is approved for prototype implementation in ADR-0011; global Quran history, consent and diagnostics retention remain OPEN.
 
 ## 11. Logs, diagnostics, analytics, and crash reporting
 
