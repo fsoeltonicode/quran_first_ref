@@ -40,6 +40,8 @@ If a file is unavailable, state that fact. Do not reconstruct an absent decision
 
 ## 3. Current decision status
 
+The product owner recorded DEC-027: Tilawa must initialize and evaluate recitation offline from first launch. Model/reference assets must be locally provisioned; no first-run network download, telemetry, or report upload is allowed. The source audit is in [Tilawa v6 Android Offline Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). ADR-0012 proposes a local `file://` asset base and remains PROPOSED; do not integrate the SDK until it is accepted and the offline/cache-integrity gates are met.
+
 The product owner approved DEC-026 on 31 December 2026: Tilawa v6 is the primary Stage A feasibility candidate and Abdou Quran-ASR Small is the independent comparator. This is not production selection or approval of exact artifacts, an SDK/runtime, licensing, or feature enablement. DEC-010 remains OPEN. Tilawa SDK telemetry/network behavior and both candidates' exact revisions, hashes, licenses, and provenance must be reviewed before inference.
 
 The current Decision Register is authoritative. The AI-related entries presently state:
