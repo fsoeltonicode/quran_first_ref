@@ -1,5 +1,9 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessTimer
+import com.quranfirst.app.domain.focus.FocusAccessTimerReconciliation
+import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.domain.focus.FocusEngine
 import com.quranfirst.app.domain.focus.FocusPhase
 import com.quranfirst.app.domain.focus.FocusSnapshot
@@ -15,19 +19,39 @@ data class FocusSessionTransition(
     val overlayCommand: FocusOverlayCommand,
 )
 
+enum class TemporaryAccessStartOutcome {
+    STARTED,
+    SESSION_NOT_RUNNING,
+    FOCUS_GATE_ACTIVE,
+    OVERLAY_NOT_CONFIRMED_REMOVED,
+    TIMER_ALREADY_ACTIVE,
+}
+
+data class FocusAccessTimerTick(
+    val snapshot: FocusAccessTimerSnapshot,
+    val expiredNow: Boolean,
+    val overlayCommand: FocusOverlayCommand = FocusOverlayCommand.None,
+)
+
 /**
  * Application-layer owner of focus decisions for the bounded Android prototype.
  * Platform services execute the returned overlay command; they do not decide
- * whether a foreground observation requires a gate.
+ * whether a foreground observation requires a gate or whether access is released.
  */
 class FocusSessionController(
     ownPackageName: String,
     private val runtimeStateStore: FocusSessionStateStore = FocusSessionStateStore(),
 ) {
     private val engine = FocusEngine(ownPackageName)
+    private val accessTimer = FocusAccessTimer()
 
     @Synchronized
-    fun start(targetPackages: Set<String>): FocusSnapshot = engine.start(targetPackages)
+    fun start(targetPackages: Set<String>): FocusSnapshot {
+        val configuredMinutes = runtimeStateStore.snapshot().accessDurationMinutes
+        val snapshot = engine.start(targetPackages)
+        runtimeStateStore.updateAccessTimer(accessTimer.reset(configuredMinutes))
+        return snapshot
+    }
 
     @Synchronized
     fun observeForegroundPackage(packageName: String): FocusSessionTransition {
@@ -53,15 +77,87 @@ class FocusSessionController(
     fun onTaskRemoved(): FocusSnapshot = engine.onTaskRemoved()
 
     @Synchronized
-    fun markRuntimeLimited(): FocusSnapshot =
-        engine.markRuntimeLimited().also {
+    fun markRuntimeLimited(): FocusSnapshot {
+        val timerSnapshot = accessTimer.interrupt()
+        runtimeStateStore.updateAccessTimer(timerSnapshot)
+        return engine.markRuntimeLimited().also {
             runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         }
+    }
 
     /**
-     * Allows the Android adapter to reject queued commands that became stale
-     * without inspecting domain state directly.
+     * Start temporary access only after the platform release condition is
+     * confirmed. This controller checks the app-owned state; the Android
+     * adapter separately rechecks required system capabilities before calling.
      */
+    @Synchronized
+    fun startTemporaryAccess(nowElapsedRealtimeMillis: Long): TemporaryAccessStartOutcome {
+        val runtime = runtimeStateStore.snapshot()
+        if (runtime.sessionStatus != FocusSessionRuntimeStatus.RUNNING) {
+            return TemporaryAccessStartOutcome.SESSION_NOT_RUNNING
+        }
+        if (accessTimer.snapshot().status == FocusAccessTimerStatus.ACTIVE) {
+            return TemporaryAccessStartOutcome.TIMER_ALREADY_ACTIVE
+        }
+        if (engine.current().phase != FocusPhase.FOCUSING) {
+            return TemporaryAccessStartOutcome.FOCUS_GATE_ACTIVE
+        }
+        if (runtime.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED) {
+            return TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_REMOVED
+        }
+
+        val timerSnapshot = accessTimer.start(
+            durationMinutes = runtime.accessDurationMinutes,
+            nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
+        )
+        engine.beginTemporaryAccess()
+        runtimeStateStore.updateAccessTimer(timerSnapshot)
+        return TemporaryAccessStartOutcome.STARTED
+    }
+
+    /**
+     * Reconciles against the monotonic clock. Delayed service polling cannot
+     * extend access because the controller compares the actual deadline.
+     */
+    @Synchronized
+    fun reconcileAccessTimer(nowElapsedRealtimeMillis: Long): FocusAccessTimerTick {
+        val before = accessTimer.snapshot()
+        if (before.status != FocusAccessTimerStatus.ACTIVE) {
+            return FocusAccessTimerTick(before, expiredNow = false)
+        }
+
+        val runtime = runtimeStateStore.snapshot()
+        if (runtime.sessionStatus != FocusSessionRuntimeStatus.RUNNING ||
+            engine.current().phase != FocusPhase.TEMP_ACCESS_ACTIVE
+        ) {
+            val interrupted = accessTimer.interrupt()
+            runtimeStateStore.updateAccessTimer(interrupted)
+            return FocusAccessTimerTick(interrupted, expiredNow = false)
+        }
+
+        val reconciliation: FocusAccessTimerReconciliation =
+            accessTimer.reconcile(nowElapsedRealtimeMillis)
+        runtimeStateStore.updateAccessTimer(reconciliation.snapshot)
+        if (!reconciliation.expiredNow) {
+            return FocusAccessTimerTick(reconciliation.snapshot, expiredNow = false)
+        }
+
+        val focusSnapshot = engine.expireTemporaryAccess()
+        val overlayCommand = if (
+            focusSnapshot.phase == FocusPhase.GATE_REQUIRED &&
+            focusSnapshot.lastTargetPackage != null
+        ) {
+            FocusOverlayCommand.Show(focusSnapshot.lastTargetPackage)
+        } else {
+            FocusOverlayCommand.None
+        }
+        return FocusAccessTimerTick(
+            snapshot = reconciliation.snapshot,
+            expiredNow = true,
+            overlayCommand = overlayCommand,
+        )
+    }
+
     @Synchronized
     fun isOverlayCommandCurrent(command: FocusOverlayCommand): Boolean {
         val snapshot = engine.current()
@@ -78,5 +174,18 @@ class FocusSessionController(
     fun current(): FocusSnapshot = engine.current()
 
     @Synchronized
-    fun stop(): FocusSnapshot = engine.stop()
+    fun stop(): FocusSnapshot {
+        val runtimeStatus = runtimeStateStore.snapshot().sessionStatus
+        val timerSnapshot = accessTimer.snapshot()
+        if (runtimeStatus == FocusSessionRuntimeStatus.LIMITED &&
+            timerSnapshot.status == FocusAccessTimerStatus.INTERRUPTED
+        ) {
+            runtimeStateStore.updateAccessTimer(timerSnapshot)
+        } else {
+            runtimeStateStore.updateAccessTimer(
+                accessTimer.reset(runtimeStateStore.snapshot().accessDurationMinutes),
+            )
+        }
+        return engine.stop()
+    }
 }
