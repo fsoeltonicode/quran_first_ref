@@ -46,6 +46,12 @@ data class AudioChunk(
         require(sequenceNumber >= 0)
         require(offsetMs >= 0)
         require(samples.isNotEmpty())
+        require(
+            samples.all {
+                it.isFinite() &&
+                    it in VerificationAudioContract.MIN_SAMPLE_VALUE..VerificationAudioContract.MAX_SAMPLE_VALUE
+            },
+        ) { "Audio samples must be finite normalized Float32 values in [-1.0, 1.0]." }
     }
 }
 
