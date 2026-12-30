@@ -1,5 +1,7 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessTimer
+
 import java.util.concurrent.CopyOnWriteArraySet
 
 enum class FocusSessionRuntimeStatus {
