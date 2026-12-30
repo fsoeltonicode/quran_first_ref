@@ -2,7 +2,6 @@ package com.quranfirst.app.application.focus
 
 import com.quranfirst.app.domain.focus.FocusAccessTimer
 import com.quranfirst.app.domain.focus.FocusAccessTimerReconciliation
-import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
 import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.domain.focus.FocusEngine
 import com.quranfirst.app.domain.focus.FocusPhase
@@ -28,7 +27,7 @@ enum class TemporaryAccessStartOutcome {
 }
 
 data class FocusAccessTimerTick(
-    val snapshot: FocusAccessTimerSnapshot,
+    val snapshot: FocusTimerRuntimeSnapshot,
     val expiredNow: Boolean,
     val overlayCommand: FocusOverlayCommand = FocusOverlayCommand.None,
 )
@@ -49,7 +48,7 @@ class FocusSessionController(
     fun start(targetPackages: Set<String>): FocusSnapshot {
         val configuredMinutes = runtimeStateStore.snapshot().accessDurationMinutes
         val snapshot = engine.start(targetPackages)
-        runtimeStateStore.updateAccessTimer(accessTimer.reset(configuredMinutes))
+        runtimeStateStore.updateAccessTimer(accessTimer.reset(configuredMinutes).toRuntimeSnapshot())
         return snapshot
     }
 
@@ -79,7 +78,7 @@ class FocusSessionController(
     @Synchronized
     fun markRuntimeLimited(): FocusSnapshot {
         val timerSnapshot = accessTimer.interrupt()
-        runtimeStateStore.updateAccessTimer(timerSnapshot)
+        runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
         return engine.markRuntimeLimited().also {
             runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         }
@@ -111,7 +110,7 @@ class FocusSessionController(
             nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
         )
         engine.beginTemporaryAccess()
-        runtimeStateStore.updateAccessTimer(timerSnapshot)
+        runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
         return TemporaryAccessStartOutcome.STARTED
     }
 
@@ -123,7 +122,7 @@ class FocusSessionController(
     fun reconcileAccessTimer(nowElapsedRealtimeMillis: Long): FocusAccessTimerTick {
         val before = accessTimer.snapshot()
         if (before.status != FocusAccessTimerStatus.ACTIVE) {
-            return FocusAccessTimerTick(before, expiredNow = false)
+            return FocusAccessTimerTick(before.toRuntimeSnapshot(), expiredNow = false)
         }
 
         val runtime = runtimeStateStore.snapshot()
@@ -131,15 +130,15 @@ class FocusSessionController(
             engine.current().phase != FocusPhase.TEMP_ACCESS_ACTIVE
         ) {
             val interrupted = accessTimer.interrupt()
-            runtimeStateStore.updateAccessTimer(interrupted)
-            return FocusAccessTimerTick(interrupted, expiredNow = false)
+            runtimeStateStore.updateAccessTimer(interrupted.toRuntimeSnapshot())
+            return FocusAccessTimerTick(interrupted.toRuntimeSnapshot(), expiredNow = false)
         }
 
         val reconciliation: FocusAccessTimerReconciliation =
             accessTimer.reconcile(nowElapsedRealtimeMillis)
-        runtimeStateStore.updateAccessTimer(reconciliation.snapshot)
+        runtimeStateStore.updateAccessTimer(reconciliation.snapshot.toRuntimeSnapshot())
         if (!reconciliation.expiredNow) {
-            return FocusAccessTimerTick(reconciliation.snapshot, expiredNow = false)
+            return FocusAccessTimerTick(reconciliation.snapshot.toRuntimeSnapshot(), expiredNow = false)
         }
 
         val focusSnapshot = engine.expireTemporaryAccess()
@@ -152,7 +151,7 @@ class FocusSessionController(
             FocusOverlayCommand.None
         }
         return FocusAccessTimerTick(
-            snapshot = reconciliation.snapshot,
+            snapshot = reconciliation.snapshot.toRuntimeSnapshot(),
             expiredNow = true,
             overlayCommand = overlayCommand,
         )
@@ -180,12 +179,25 @@ class FocusSessionController(
         if (runtimeStatus == FocusSessionRuntimeStatus.LIMITED &&
             timerSnapshot.status == FocusAccessTimerStatus.INTERRUPTED
         ) {
-            runtimeStateStore.updateAccessTimer(timerSnapshot)
+            runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
         } else {
             runtimeStateStore.updateAccessTimer(
-                accessTimer.reset(runtimeStateStore.snapshot().accessDurationMinutes),
+                accessTimer.reset(runtimeStateStore.snapshot().accessDurationMinutes).toRuntimeSnapshot(),
             )
         }
         return engine.stop()
     }
 }
+
+
+private fun com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot.toRuntimeSnapshot() =
+    FocusTimerRuntimeSnapshot(
+        status = when (status) {
+            FocusAccessTimerStatus.IDLE -> FocusTimerRuntimeStatus.IDLE
+            FocusAccessTimerStatus.ACTIVE -> FocusTimerRuntimeStatus.ACTIVE
+            FocusAccessTimerStatus.EXPIRED -> FocusTimerRuntimeStatus.EXPIRED
+            FocusAccessTimerStatus.INTERRUPTED -> FocusTimerRuntimeStatus.INTERRUPTED
+        },
+        durationMinutes = durationMinutes,
+        remainingSeconds = remainingSeconds,
+    )
