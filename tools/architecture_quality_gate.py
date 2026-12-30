@@ -295,6 +295,19 @@ def main() -> int:
                 fail(f"Room Focus repository is missing operation: {required}")
         if "@Transaction" not in dao_text or "updateSession(session)" not in dao_text:
             fail("Room Focus checkpoint writes must be transactional and update existing rows.")
+        controller_source = (application / "focus" / "FocusSessionController.kt").read_text(encoding="utf-8")
+        for required in (
+            "repository?.saveActiveSession",
+            "repository?.deleteActiveSession",
+            "FocusAccessRecovery.recover(",
+            "grantId = UUID.randomUUID().toString()",
+            "engine.restoreSession(",
+            "restoreAccessDurationMinutes(",
+        ):
+            if required not in controller_source:
+                fail(f"Focus controller recovery invariant is missing: {required}")
+        if "recoveryGeneration++" not in service or "recoveryInProgress = false" not in service:
+            fail("Explicit Stop must cancel any in-flight asynchronous recovery callback.")
     recovery_tests = ROOT / "app" / "src" / "test" / "java" / "com" / "quranfirst" / "app" / "application" / "focus" / "FocusSessionRecoveryIntegrationTest.kt"
     room_tests = ROOT / "app" / "src" / "androidTest" / "java" / "com" / "quranfirst" / "app" / "data" / "local" / "RoomFocusSessionRepositoryTest.kt"
     if not recovery_tests.exists():
