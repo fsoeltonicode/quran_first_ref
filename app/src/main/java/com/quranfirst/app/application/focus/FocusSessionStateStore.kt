@@ -1,8 +1,5 @@
 package com.quranfirst.app.application.focus
 
-import com.quranfirst.app.domain.focus.FocusAccessTimer
-import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import java.util.concurrent.CopyOnWriteArraySet
 
 enum class FocusSessionRuntimeStatus {
@@ -19,11 +16,24 @@ enum class BlockingOverlayRuntimeStatus {
     UNKNOWN,
 }
 
+enum class FocusTimerRuntimeStatus {
+    IDLE,
+    ACTIVE,
+    EXPIRED,
+    INTERRUPTED,
+}
+
+data class FocusTimerRuntimeSnapshot(
+    val status: FocusTimerRuntimeStatus = FocusTimerRuntimeStatus.IDLE,
+    val durationMinutes: Int = 15,
+    val remainingSeconds: Long? = null,
+)
+
 data class FocusSessionRuntimeSnapshot(
     val sessionStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val overlayStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
-    val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
-    val accessTimerSnapshot: FocusAccessTimerSnapshot = FocusAccessTimerSnapshot(),
+    val accessDurationMinutes: Int = 15,
+    val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
 )
 
 /**
@@ -48,7 +58,7 @@ class FocusSessionStateStore {
         update { it.copy(overlayStatus = status) }
     }
 
-    fun updateAccessTimer(snapshot: FocusAccessTimerSnapshot) {
+    fun updateAccessTimer(snapshot: FocusTimerRuntimeSnapshot) {
         update { current ->
             if (current.accessTimerSnapshot == snapshot) current
             else current.copy(accessTimerSnapshot = snapshot)
@@ -66,7 +76,7 @@ class FocusSessionStateStore {
         var accepted = false
         update { current ->
             if (current.sessionStatus != FocusSessionRuntimeStatus.STOPPED ||
-                current.accessTimerSnapshot.status == FocusAccessTimerStatus.ACTIVE
+                current.accessTimerSnapshot.status == FocusTimerRuntimeStatus.ACTIVE
             ) {
                 current
             } else {
