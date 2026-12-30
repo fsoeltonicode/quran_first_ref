@@ -29,6 +29,7 @@ class FocusSessionRecoveryIntegrationTest {
 
         assertEquals(FocusSessionRestoreOutcome.RESTORED, result)
         assertEquals(FocusPhase.TEMP_ACCESS_ACTIVE, restoredController.current().phase)
+        assertEquals(5, restoredStore.snapshot().accessDurationMinutes)
         assertEquals(FocusTimerRuntimeStatus.ACTIVE, restoredStore.snapshot().accessTimerSnapshot.status)
         assertEquals(180L, restoredStore.snapshot().accessTimerSnapshot.remainingSeconds)
         val saved = requireNotNull(repository.active)
