@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 
 @Dao
 interface FocusSessionDao {
@@ -18,24 +19,36 @@ interface FocusSessionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertTargets(targets: List<FocusSessionTargetEntity>)
 
+    @Update
+    fun updateSession(session: FocusSessionEntity)
+
     @Query("DELETE FROM focus_sessions")
     fun deleteActiveSession()
 
     @Transaction
-    fun replaceActiveSession(
+    fun saveActiveSession(
         session: FocusSessionEntity,
         selectedPackageIds: List<String>,
     ) {
         require(selectedPackageIds.isNotEmpty())
         require(selectedPackageIds.all(String::isNotBlank))
         require(selectedPackageIds.distinct().size == selectedPackageIds.size)
-        deleteActiveSession()
-        insertSession(session)
-        insertTargets(
-            selectedPackageIds.map { packageName ->
-                FocusSessionTargetEntity(session.sessionId, packageName)
-            },
-        )
+        val existing = loadActiveSession()
+        if (existing == null || existing.session.sessionId != session.sessionId) {
+            deleteActiveSession()
+            insertSession(session)
+            insertTargets(
+                selectedPackageIds.map { packageName ->
+                    FocusSessionTargetEntity(session.sessionId, packageName)
+                },
+            )
+        } else {
+            val existingTargets = existing.targets.mapTo(linkedSetOf()) { it.packageName }
+            require(existingTargets == selectedPackageIds.toSet()) {
+                "Target aktif tidak boleh berubah di tengah sesi."
+            }
+            updateSession(session)
+        }
     }
 
     @Transaction
