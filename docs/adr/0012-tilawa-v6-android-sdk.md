@@ -18,7 +18,7 @@ The selected, version-matched assets are:
 | Asset | Exact identity | Bytes | SHA-256 |
 |---|---|---:|---|
 | Streaming encoder | `tilawa-v6-lite-int8@2` / `model.onnx` | 25,730,001 | `fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0` |
-| Acoustic verifier | `tilawa-v6-verifier-int8@2` / `verifier.onnx` | 13,692,713 | `292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc9509799a2a` |
+| Acoustic verifier | `tilawa-v6-verifier-int8@2` / `verifier.onnx` | 13,692,713 | `292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a` |
 | Quran reference | `ref-v6-45.json` (`tilawa-hafs-v6-45`) | 2,274,422 | `09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08` |
 
 Total model and reference payload: 41,697,136 bytes (~41.70 MB decimal), excluding the Android SDK, ONNX Runtime, native libraries, and app resources.

@@ -108,7 +108,7 @@ internal class TilawaLocalAssetBundle(
     internal companion object {
         const val ASSET_DIRECTORY = "tilawa/v6"
         const val MODEL_SHA256 = "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0"
-        const val VERIFIER_SHA256 = "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc9509799a2a"
+        const val VERIFIER_SHA256 = "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a"
         const val REFERENCE_SHA256 = "09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08"
 
         val PINNED_ASSETS = listOf(
