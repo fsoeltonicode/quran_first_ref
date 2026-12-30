@@ -1,6 +1,6 @@
 # ADR-0010: Focus Session Persistence and Recovery
 
-- **Status:** PROPOSED — requires explicit product-owner approval; no persistence or recovery code is authorized by this proposal
+- **Status:** PROPOSED — product behavior approved 31 December 2026; implementation remains gated by privacy/storage, Android lifecycle, and distribution evidence
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner + Android/data lead; privacy/security review for persisted selected-app identifiers
 - **Scope:** Durable Focus-session state, temporary-access deadline recovery after process death, and safe behavior after reboot/force-stop.
@@ -8,7 +8,7 @@
 
 ## Context
 
-The current Android Focus prototype keeps the configured duration, active timer deadline, selected target packages, controller state, and service runtime in process memory. The timer uses `SystemClock.elapsedRealtime()`. Process recreation therefore loses the timer and selected targets. The current service is user-started and `START_NOT_STICKY`; ADR-0005 does not authorize boot auto-start or automatic service restart.
+The current Android Focus prototype keeps the configured duration, active timer deadline, selected target packages, controller state, and service runtime in process memory. The timer uses `SystemClock.elapsedRealtime()`. Process recreation therefore loses the timer and selected targets. The current service is user-started and `START_NOT_STICKY`; ADR-0005 does not authorize boot auto-start or automatic service restart. On 31 December 2026 the product owner approved best-effort automatic recovery after same-boot process death and automatic service start after reboot, without bypassing force-stop or user/system stop controls. This is a proposed extension to ADR-0005, not yet implemented.
 
 A correct process-recovery design must not treat a stored session record as proof that Android permissions, foreground observation, or an overlay are still valid. It must also avoid creating a new full-duration grant when the prior grant's state is uncertain.
 
@@ -19,13 +19,14 @@ There is an additional product-policy conflict: DEC-026 currently requires selec
 Goals:
 - Preserve the original timer deadline across ordinary process death within the same device boot.
 - Never reset the remaining duration or create a fresh grant during recovery.
-- Resume monitoring only after a visible, explicit user action and fresh platform reconciliation.
+- Automatically attempt to resume the already user-started session after same-boot process recreation and after reboot, but only after fresh platform reconciliation and while honoring Android/user stop controls.
 - Treat missing, corrupt, stale, or inconsistent persisted state as LIMITED/UNKNOWN.
 - Keep all user-linked state on-device and minimize the persisted target set.
 
 Non-goals:
 - Making the overlay an OS-enforced or unbypassable app lock.
-- Automatically restarting a Focus service after reboot or force-stop.
+- Evading force-stop, an explicit Stop action, Android Task Manager stop, permission revocation, or OEM/system lifecycle controls.
+- Guaranteeing automatic service restart; Android/OEM lifecycle behavior remains best-effort.
 - Using alarms, WorkManager, AccessibilityService, or repeated service starts as a near-real-time monitor or workaround.
 - Guaranteeing timer continuation across a reboot using the device wall clock.
 
@@ -47,7 +48,7 @@ Adopt the existing ADR-0002 candidate split only after the product owner accepts
 - Do not persist the full launcher catalog, app labels/icons, foreground event history, or diagnostic event log.
 - Persist selected package identifiers only for the active user-started session; delete them on explicit Stop or session reset. This requires an explicit amendment to DEC-026. If the owner does not approve that amendment, full process-death session recovery is out of scope and the app must require the user to select targets again.
 
-This recommendation does not approve Room, DataStore, or a DEC-026 policy change. Those approvals must be recorded before implementation.
+The product owner approved Room for the durable Focus-session record, DataStore for small preferences, and the narrowly scoped persistence of selected package identifiers for the active session on 31 December 2026. The repository decision records this direction; DEC-014/015 security, encryption, backup, retention and deletion requirements remain unresolved and block implementation.
 
 ## Proposed recovery policy
 
@@ -61,19 +62,23 @@ This recommendation does not approve Room, DataStore, or a DEC-026 policy change
 
 ### 2. Process death within the same boot
 
-- Do not auto-restart the service. The app remains `START_NOT_STICKY`; the user must manually open Quran First and explicitly choose **Pulihkan sesi**.
-- After that explicit action, load the durable session and revalidate Usage Access, overlay permission, selected targets, and a fresh foreground observation. A stored overlay status is never proof that an overlay is currently attached or visible.
+- Proposed service behavior: use a system-restartable foreground-service lifecycle (`START_STICKY`) for an already user-started active session. This is best-effort only; Android may still delay or omit a restart. Do not create a retry loop, alarm workaround, or hidden restart mechanism.
+- When the service process is recreated, load the durable session and revalidate Usage Access, overlay permission, selected targets, foreground observation freshness, and actual overlay attachment/visibility. A stored overlay status is never proof that an overlay is currently attached or visible.
+- If the saved boot count matches, restore the original `elapsedRealtime()` deadline and derive remaining time from that same deadline. Never create a new deadline or reset the duration.
+- If the service cannot be restarted automatically, the next legitimate app/service start must reconcile the persisted session automatically without requiring a separate Restore button; the UI must show LIMITED/UNKNOWN until platform state is confirmed.
 - If the saved deadline is still in the future, restore the same deadline and derive the remaining time from the current elapsed-realtime clock. Never create a new deadline or reset the duration.
 - If the deadline has passed, transition the timer to EXPIRED. The controller may request restriction restoration only after a fresh observation and valid target set; the Android adapter must report the actual overlay result. A request is not confirmation.
 - If any required capability or observation is missing, stale, failed, or unknown, move to LIMITED/UNKNOWN and do not claim that the target apps are gated.
-- If the user declines recovery, leave the prior session interrupted and do not silently start a new timer.
+- If the persisted state is missing, corrupt, inconsistent, or capabilities cannot be re-established, move to LIMITED/UNKNOWN and do not create a fresh grant.
 
-### 3. Reboot and force-stop
+### 3. Reboot and automatic service start
 
-- A changed or unavailable boot count makes the old elapsed-realtime deadline incomparable. Mark the session INTERRUPTED and fail closed; do not grant fresh time.
-- Do not add a `BOOT_COMPLETED` receiver, automatic foreground-service start, or background restart. After reboot, the user must open Quran First and explicitly start/reconcile a new Focus session.
-- Force-stop and Android/OEM process termination must not be evaded. After a manual launch, require explicit user action and fresh capability/overlay reconciliation, consistent with ADR-0005.
-- Cross-reboot countdown continuation is intentionally not proposed: using wall-clock time would make access duration vulnerable to clock changes, while the monotonic clock resets at boot. A different trusted-time policy would require a separate decision and threat analysis.
+- Proposed: add a narrowly scoped `BOOT_COMPLETED` receiver that may start the existing `specialUse` foreground service only when a durable session explicitly records that the user had started Focus and that automatic recovery remains enabled. The receiver must not launch an Activity, bypass user controls, or start an idle session.
+- The service must immediately publish its ongoing notification, validate its declared `specialUse` type/subtype and required permissions, then reconcile current Usage Access, overlay permission, selected targets, foreground observation, and overlay state. If any prerequisite fails, publish LIMITED/UNKNOWN and do not claim restriction is active.
+- Android 15's documented boot-receiver prohibition list names `dataSync`, `camera`, `mediaPlayback`, `phoneCall`, `mediaProjection`, and `microphone`; it does not name `specialUse`. This is not a blanket guarantee: the service type must still be valid, correctly declared, and accepted by Google Play policy where Play distribution is intended. Recheck restrictions against the app's actual target SDK and each supported Android release before implementation.
+- A reboot resets the `elapsedRealtime()` time base. Do not compare a prior-boot elapsed-realtime deadline with the new boot. To avoid granting extra temporary access, mark any in-flight temporary-access grant INTERRUPTED/REVOKED on reboot and return the still-active Focus session to restriction-pending. The service may resume monitoring automatically, but it must not resume or recreate the old temporary grant or timer. This can shorten a temporary grant if the device rebooted during it; it must never extend it or create fresh access time.
+- The persisted Focus-session intent may survive reboot; the temporary-access grant does not. If no session was active, do not start the service.
+- Force-stop, an explicit in-app Stop, notification Stop, Android Task Manager stop, permission revocation, uninstall, and OEM/system restrictions must not be evaded. Android may withhold boot delivery for a force-stopped package until the user manually launches it. Never use a receiver, alarm, or loop to defeat this state.
 
 ### 4. Atomicity and controller ownership
 
@@ -98,10 +103,14 @@ This recommendation does not approve Room, DataStore, or a DEC-026 policy change
 3. Resolve DEC-014/015 requirements for encryption, backup exclusion, retention and deletion before persisting selected targets.
 4. Unit-test same-boot restoration, deadline already expired, exact deadline boundary, duplicate resume, duplicate grant operation ID, corrupted/missing record, and storage write failure.
 5. Test process death at grant creation, after durable commit, during countdown, at expiry, and during overlay restoration.
-6. Test reboot/boot-count change and unavailable boot count; verify no automatic service start and no fresh grant.
+6. Test same-boot sticky service recreation and reboot receiver behavior on Android 14+ and Android 15+; verify notification visibility, valid `specialUse` declaration, no Activity launch, no fresh grant, and automatic re-restriction after a reboot that interrupts a temporary grant.
 7. Test wall-clock changes, deep sleep, permission revocation, stale foreground observations, overlay attach failure and selected-target uninstallation.
 8. Run migration/corruption/backup tests and validate local-only data handling.
 9. Run GitHub Actions build/lint/unit tests and manual instrumentation where available; separately validate Samsung Galaxy A52 / Android 14 and representative Android/OEM devices. CI does not replace physical-device evidence.
+
+## Product-owner approval record
+
+**31 December 2026 — Product owner approved the intended behavior:** automatic recovery after same-boot process death; automatic Focus service start after device reboot; service-level auto-start rather than waiting for the user to open the app. The approval does not authorize bypassing force-stop, explicit stop controls, Android restrictions, or Play policy. It also does not authorize resuming an in-flight temporary-access grant across reboot; that grant is interrupted and Focus returns to restriction-pending. The proposed implementation remains subject to DEC-014/015 privacy and storage decisions, Android/OEM validation, and distribution review.
 
 ## Sources
 
