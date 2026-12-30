@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        coordinator = (application as QuranFirstApplication).focusPrototypeCoordinator
+        val app = application as QuranFirstApplication
+        app.reconcileLegacyManualLaunch()
+        coordinator = app.focusPrototypeCoordinator
         uiState = coordinator.state()
 
         setContent {
