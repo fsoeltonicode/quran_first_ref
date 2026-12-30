@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import com.quranfirst.app.application.focus.BlockingOverlayRuntimeStatus
 import com.quranfirst.app.application.focus.FocusOverlayCommand
@@ -22,6 +23,8 @@ import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.application.focus.SelectableTargetApp
+import com.quranfirst.app.application.focus.TemporaryAccessStartOutcome
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.platform.android.QuranFirstApplication
 
 /**
@@ -30,9 +33,9 @@ import com.quranfirst.app.platform.android.QuranFirstApplication
  * A user explicitly starts this service while the Activity is visible. It
  * observes only packages explicitly selected by the user in the in-app
  * launcher catalog and executes overlay commands
- * returned by the application-layer focus controller. This is an overlay
- * feasibility probe only; it does not grant temporary app access or verify
- * Quran reading.
+ * returned by the application-layer focus controller. The prototype also
+ * exercises a debug-only temporary-access timer through the same controller;
+ * it does not verify Quran reading or qualify production Quran activity.
  *
  * START_NOT_STICKY is intentional: if Android kills the process, this prototype
  * does not silently recreate a session whose state has not been persisted and
@@ -54,6 +57,7 @@ class FocusSessionService : Service() {
     private val seenEventKeys = LinkedHashSet<String>()
     private val seenEventKeysLock = Any()
     private var sessionStartMillis: Long = 0L
+    private var lastTimerNotificationMinute: Long? = null
 
     @Volatile
     private var sessionRunning: Boolean = false
@@ -79,6 +83,7 @@ class FocusSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSession()
+            ACTION_START_ACCESS_TIMER_TEST -> startTemporaryAccessTimerTest(startId)
             ACTION_START -> {
                 val packages = intent?.getStringArrayListExtra(EXTRA_TARGET_PACKAGES).orEmpty()
                 val labels = intent?.getStringArrayListExtra(EXTRA_TARGET_LABELS).orEmpty()
@@ -168,6 +173,77 @@ class FocusSessionService : Service() {
         monitorHandler.post(pollTask)
     }
 
+    /**
+     * Debug-only timer exercise. The application controller remains the sole
+     * authority for release eligibility; this service rechecks system access.
+     */
+    private fun startTemporaryAccessTimerTest(startId: Int) {
+        if (!sessionRunning) {
+            stopSelf(startId)
+            return
+        }
+        if (!FocusAccess.hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+            transitionToLimited("Izin Focus tidak lagi tersedia. Sesi masuk status terbatas.")
+            return
+        }
+
+        when (controller.startTemporaryAccess(SystemClock.elapsedRealtime())) {
+            TemporaryAccessStartOutcome.STARTED -> {
+                lastTimerNotificationMinute = null
+                val timer = stateStore.snapshot().accessTimerSnapshot
+                updateNotification(
+                    "Simulasi akses sementara aktif. Sisa waktu: " +
+                        formatRemaining(timer.remainingSeconds ?: 0L) + ".",
+                )
+            }
+            TemporaryAccessStartOutcome.SESSION_NOT_RUNNING ->
+                updateNotification("Timer tidak dimulai: sesi fokus tidak aktif.")
+            TemporaryAccessStartOutcome.FOCUS_GATE_ACTIVE ->
+                updateNotification("Timer tidak dimulai: gerbang fokus belum terlepas. Kembali ke Quran First setelah aplikasi target ditinggalkan.")
+            TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_REMOVED ->
+                updateNotification("Timer tidak dimulai: pelepasan overlay belum dapat dipastikan.")
+            TemporaryAccessStartOutcome.TIMER_ALREADY_ACTIVE ->
+                updateNotification("Timer akses sudah aktif. Timer tidak dapat dijeda atau diperpanjang.")
+        }
+    }
+
+    /** Reconcile on the existing monitor cycle; no separate scheduler is added. */
+    private fun reconcileTemporaryAccessTimer() {
+        val tick = controller.reconcileAccessTimer(SystemClock.elapsedRealtime())
+        if (tick.snapshot.status == FocusAccessTimerStatus.ACTIVE) {
+            val remainingSeconds = tick.snapshot.remainingSeconds ?: 0L
+            val remainingMinute = (remainingSeconds + 59L) / 60L
+            if (lastTimerNotificationMinute != remainingMinute) {
+                lastTimerNotificationMinute = remainingMinute
+                updateNotification(
+                    "Akses sementara aktif. Sisa waktu: " +
+                        formatRemaining(remainingSeconds) + ".",
+                )
+            }
+        }
+
+        if (!tick.expiredNow) return
+        lastTimerNotificationMinute = null
+        when (val command = tick.overlayCommand) {
+            is FocusOverlayCommand.Show -> {
+                updateNotification("Waktu akses habis. Gerbang fokus sedang diaktifkan kembali.")
+                mainHandler.post { applyOverlayShow(command.targetPackage) }
+            }
+            FocusOverlayCommand.Hide,
+            FocusOverlayCommand.None -> {
+                updateNotification(
+                    "Waktu akses habis. Focus kembali aktif dan menunggu aplikasi pilihan berikutnya.",
+                )
+            }
+        }
+    }
+
+    private fun formatRemaining(totalSeconds: Long): String {
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        return "%02d:%02d".format(minutes, seconds)
+    }
+
     private fun pollForegroundEvents() {
         if (!sessionRunning) return
 
@@ -179,6 +255,8 @@ class FocusSessionService : Service() {
             stopForCapabilityLoss("Izin overlay dicabut. Sesi dihentikan.")
             return
         }
+
+        reconcileTemporaryAccessTimer()
 
         val now = System.currentTimeMillis()
         val queryStart = maxOf(sessionStartMillis, now - EVENT_LOOKBACK_MILLIS)
@@ -498,6 +576,7 @@ class FocusSessionService : Service() {
     companion object {
         private const val ACTION_START = "com.quranfirst.app.focus.action.START"
         private const val ACTION_STOP = "com.quranfirst.app.focus.action.STOP"
+        private const val ACTION_START_ACCESS_TIMER_TEST = "com.quranfirst.app.focus.action.START_ACCESS_TIMER_TEST"
         private const val CHANNEL_ID = "quran_first_focus_session"
         private const val NOTIFICATION_ID = 4107
         private const val STOP_REQUEST_CODE = 4108
@@ -543,6 +622,14 @@ class FocusSessionService : Service() {
             context.startService(
                 Intent(context, FocusSessionService::class.java).apply {
                     action = ACTION_STOP
+                },
+            )
+        }
+
+        fun startTemporaryAccessTimerTest(context: Context) {
+            context.startService(
+                Intent(context, FocusSessionService::class.java).apply {
+                    action = ACTION_START_ACCESS_TIMER_TEST
                 },
             )
         }
