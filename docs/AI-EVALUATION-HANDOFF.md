@@ -11,7 +11,7 @@ This branch is an evidence-producing experiment, not the integrated production a
 
 The product owner's long-term direction is to support both passage/content evaluation and pronunciation/tajwid assistance, built in stages. Stage 1 evaluates passage/content and sequence matching. Stage 2 researches pronunciation/tajwid as a separate capability with its own feature definitions, qualified ground truth, calibration, and release gates. This direction does not enable tajwid in the initial release or change DEC-013's DEFERRED status.
 
-The immediate Phase 0 baseline and ADR are documented in [AI Evaluation Phase 0](AI-EVALUATION-PHASE-0.md) and [ADR-0011](adr/0011-staged-local-recitation-verification.md). ADR-0011 is PROPOSED; do not implement unresolved technology choices until it is explicitly accepted.
+The immediate Phase 0 baseline and ADR are documented in [AI Evaluation Phase 0](AI-EVALUATION-PHASE-0.md) and [ADR-0011](adr/0011-staged-local-recitation-verification.md). ADR-0011 is ACCEPTED as the staged architecture direction; it does not approve unresolved technology choices.
 
 The experiment must not:
 - implement or change Android Focus app selection, Usage Access, overlays, foreground detection, or Focus session behavior;
@@ -39,6 +39,8 @@ Read these live branch files before implementation or evaluation:
 If a file is unavailable, state that fact. Do not reconstruct an absent decision or test result from memory.
 
 ## 3. Current decision status
+
+The product owner approved DEC-026 on 31 December 2026: Tilawa v6 is the primary Stage A feasibility candidate and Abdou Quran-ASR Small is the independent comparator. This is not production selection or approval of exact artifacts, an SDK/runtime, licensing, or feature enablement. DEC-010 remains OPEN. Tilawa SDK telemetry/network behavior and both candidates' exact revisions, hashes, licenses, and provenance must be reviewed before inference.
 
 The current Decision Register is authoritative. The AI-related entries presently state:
 
