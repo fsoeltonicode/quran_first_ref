@@ -1,6 +1,5 @@
 package com.quranfirst.app.application.focus
 
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.domain.focus.FocusPhase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,7 +132,7 @@ class FocusSessionControllerTest {
 
         assertEquals(TemporaryAccessStartOutcome.STARTED, outcome)
         assertEquals(FocusPhase.TEMP_ACCESS_ACTIVE, controller.current().phase)
-        assertEquals(FocusAccessTimerStatus.ACTIVE, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.ACTIVE, store.snapshot().accessTimerSnapshot.status)
         assertEquals(301_000L, store.snapshot().accessTimerSnapshot.deadlineElapsedRealtimeMillis)
     }
 
