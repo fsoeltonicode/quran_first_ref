@@ -30,8 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
-import com.quranfirst.app.domain.focus.FocusAccessTimer
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
+import com.quranfirst.app.application.focus.FocusTimerRuntimeStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,7 +195,7 @@ private fun QuranFirstContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    FocusAccessTimer.AVAILABLE_DURATION_MINUTES.forEach { minutes ->
+                    state.accessDurationOptions.forEach { minutes ->
                         Button(
                             onClick = { onAccessDurationChanged(minutes) },
                             enabled = state.canChangeAccessDuration,
@@ -224,12 +223,12 @@ private fun QuranFirstContent(
                 )
                 Spacer(Modifier.height(8.dp))
                 val timerStatusText = when (state.accessTimerSnapshot.status) {
-                    FocusAccessTimerStatus.IDLE -> state.accessTimerMessage
-                    FocusAccessTimerStatus.ACTIVE ->
+                    FocusTimerRuntimeStatus.IDLE -> state.accessTimerMessage
+                    FocusTimerRuntimeStatus.ACTIVE ->
                         "Sisa waktu akses: ${formatTimer(state.accessTimerSnapshot.remainingSeconds ?: 0L)}"
-                    FocusAccessTimerStatus.EXPIRED ->
+                    FocusTimerRuntimeStatus.EXPIRED ->
                         "Waktu akses habis. Focus kembali ke kondisi pembatasan."
-                    FocusAccessTimerStatus.INTERRUPTED ->
+                    FocusTimerRuntimeStatus.INTERRUPTED ->
                         "Timer terputus. Jalankan sesi baru secara manual; timer lama tidak dipulihkan."
                 }
                 Text(timerStatusText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
