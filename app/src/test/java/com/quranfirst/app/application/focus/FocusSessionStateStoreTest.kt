@@ -1,6 +1,9 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusSessionStateStoreTest {
@@ -40,4 +43,43 @@ class FocusSessionStateStoreTest {
             store.snapshot(),
         )
     }
+
+    @Test
+    fun accessDurationCanChangeOnlyWhileSessionIsStopped() {
+        val store = FocusSessionStateStore()
+
+        assertTrue(store.updateAccessDurationMinutes(30))
+        assertEquals(30, store.snapshot().accessDurationMinutes)
+        assertEquals(30, store.snapshot().accessTimerSnapshot.durationMinutes)
+
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+        assertFalse(store.updateAccessDurationMinutes(5))
+        assertEquals(30, store.snapshot().accessDurationMinutes)
+    }
+
+    @Test
+    fun accessDurationOptionsAreValidated() {
+        val store = FocusSessionStateStore()
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            store.updateAccessDurationMinutes(7)
+        }
+        assertEquals(15, store.snapshot().accessDurationMinutes)
+    }
+
+    @Test
+    fun activeTimerPreventsDurationChangesEvenIfRuntimeHasStopped() {
+        val store = FocusSessionStateStore()
+        store.updateAccessTimer(
+            store.snapshot().accessTimerSnapshot.copy(
+                status = FocusAccessTimerStatus.ACTIVE,
+                deadlineElapsedRealtimeMillis = 60_000L,
+                remainingSeconds = 60L,
+            ),
+        )
+
+        assertFalse(store.updateAccessDurationMinutes(10))
+        assertEquals(15, store.snapshot().accessDurationMinutes)
+    }
+
 }
