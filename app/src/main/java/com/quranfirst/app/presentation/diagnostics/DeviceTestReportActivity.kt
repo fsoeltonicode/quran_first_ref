@@ -1,4 +1,4 @@
-package com.quranfirst.app.presentation.diagnostics
+package com.quranfirst.app.platform.android.diagnostics
 
 import android.os.Build
 import android.os.Bundle
@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.FocusDiagnosticEvent
 import com.quranfirst.app.platform.android.QuranFirstApplication
-import com.quranfirst.app.ui.theme.QuranFirstTheme
 
 class DeviceTestReportActivity : ComponentActivity() {
     private var events by mutableStateOf<List<FocusDiagnosticEvent>>(emptyList())
@@ -45,7 +44,7 @@ class DeviceTestReportActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         refreshJournal()
         setContent {
-            QuranFirstTheme {
+            MaterialTheme {
                 DeviceTestReportScreen(
                     events = events,
                     storageStatus = storageStatus,

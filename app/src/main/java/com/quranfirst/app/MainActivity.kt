@@ -17,7 +17,7 @@ import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.presentation.focus.QuranFirstHome
-import com.quranfirst.app.presentation.diagnostics.DeviceTestReportActivity
+import com.quranfirst.app.platform.android.diagnostics.DeviceTestReportActivity
 import com.quranfirst.app.ui.theme.QuranFirstTheme
 
 /**
