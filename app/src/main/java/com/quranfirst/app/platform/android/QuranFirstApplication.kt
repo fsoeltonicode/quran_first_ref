@@ -66,7 +66,7 @@ class QuranFirstApplication : Application() {
             }
         }
 
-        val gateway = AndroidFocusPrototypeGateway(this, focusSessionStateStore)
+        val gateway = AndroidFocusPrototypeGateway(this, focusSessionStateStore, databaseReady)
         focusPrototypeCoordinator = FocusPrototypeCoordinator(
             gateway = gateway,
             sessionStateStore = focusSessionStateStore,
