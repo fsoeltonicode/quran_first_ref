@@ -1,10 +1,14 @@
 # ADR-0011: Local Data Encryption, Key Lifecycle, Backup Exclusion and Retention
 
-- **Status:** PROPOSED — engineering recommendation only; product-owner and privacy/security approval required before adding encryption dependencies or opening persistent user data
+- **Status:** ACCEPTED FOR ANDROID DEVICE-FEASIBILITY PROTOTYPE — product-owner approval received 31 December 2026; independent privacy/security review and device validation remain required before production
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner + Android/data lead; privacy/security reviewer
 - **Scope:** Local Android user data, with the first implementation limited to the active Focus session and its selected target package identifiers
 - **Related decisions:** DEC-014, DEC-015, DEC-023, DEC-026, DEC-028; ADR-0002, ADR-0005, ADR-0010
+
+## Product-owner approval record
+
+**31 December 2026:** The product owner explicitly approved this ADR's proposed Room + SQLCipher Community Edition + Android Keystore AES-256-GCM key-wrapping design, DataStore restriction to non-sensitive preferences, and no-automatic-backup policy. This authorizes implementation on `feat/android-focus-prototype` for device-feasibility evaluation. It does not constitute an independent privacy/security review, legal approval, Google Play approval, or production release approval. DEC-014/015 closure and the validation checklist below remain required before production.
 
 ## Context
 
