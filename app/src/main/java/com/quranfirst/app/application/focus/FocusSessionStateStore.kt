@@ -1,5 +1,8 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessTimer
+import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import java.util.concurrent.CopyOnWriteArraySet
 
 enum class FocusSessionRuntimeStatus {
@@ -19,6 +22,8 @@ enum class BlockingOverlayRuntimeStatus {
 data class FocusSessionRuntimeSnapshot(
     val sessionStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val overlayStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
+    val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
+    val accessTimerSnapshot: FocusAccessTimerSnapshot = FocusAccessTimerSnapshot(),
 )
 
 /**
@@ -41,6 +46,40 @@ class FocusSessionStateStore {
 
     fun updateOverlayStatus(status: BlockingOverlayRuntimeStatus) {
         update { it.copy(overlayStatus = status) }
+    }
+
+    fun updateAccessTimer(snapshot: FocusAccessTimerSnapshot) {
+        update { current ->
+            if (current.accessTimerSnapshot == snapshot) current
+            else current.copy(accessTimerSnapshot = snapshot)
+        }
+    }
+
+    /**
+     * The feasibility prototype keeps this preference in process memory only.
+     * It can be changed only when the user-started Focus service is stopped.
+     */
+    fun updateAccessDurationMinutes(minutes: Int): Boolean {
+        require(minutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
+            "Durasi akses tidak didukung."
+        }
+        var accepted = false
+        update { current ->
+            if (current.sessionStatus != FocusSessionRuntimeStatus.STOPPED ||
+                current.accessTimerSnapshot.status == FocusAccessTimerStatus.ACTIVE
+            ) {
+                current
+            } else {
+                accepted = true
+                current.copy(
+                    accessDurationMinutes = minutes,
+                    accessTimerSnapshot = current.accessTimerSnapshot.copy(
+                        durationMinutes = minutes,
+                    ),
+                )
+            }
+        }
+        return accepted
     }
 
     fun observe(observer: (FocusSessionRuntimeSnapshot) -> Unit): AutoCloseable {
