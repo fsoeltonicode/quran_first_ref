@@ -36,7 +36,7 @@ Non-goals:
 |---|---|---|---|
 | Keep process-local state (current behavior) | No storage dependency or migration; simplest failure model | Timer, duration and active targets are lost on process death | Safe fallback, but does not meet process-recovery expectation |
 | DataStore for a compact Focus-session record | Atomic read-modify-write; suitable for a small typed state object; simpler than a relational store | Not suitable for multi-record relational queries; idempotent side-effect history and future session records need careful modeling | Viable if the prototype persists only one compact record |
-| Room for the durable Focus-session record, DataStore for small preferences | Transactional session/grant/operation state; aligns with the proposed split in ADR-0002 | Adds a persistence dependency, schema, migrations, backup/corruption policy and tests; ADR-0002 is approved in principle but implementation gates remain open | **Recommended**, conditional on ADR-0002 acceptance and DEC-014/015 review |
+| Room for the durable Focus-session record, DataStore for small preferences | Transactional session/grant/operation state; aligns with the proposed split in ADR-0002 | Adds a persistence dependency, schema, migrations, backup/corruption policy and tests; ADR-0002 is approved in principle; ADR-0011 authorizes prototype implementation while validation gates remain open | **Selected for prototype**, subject to DEC-014/015 validation and production review |
 
 ## Recommendation
 
@@ -62,7 +62,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 
 ### 2. Process death within the same boot
 
-- Proposed service behavior: use a system-restartable foreground-service lifecycle (`START_STICKY`) for an already user-started active session. This is best-effort only; Android may still delay or omit a restart. Do not create a retry loop, alarm workaround, or hidden restart mechanism.
+- Implemented prototype service behavior: use a system-restartable foreground-service lifecycle (`START_STICKY`) for an already user-started active session. This is best-effort only; Android may still delay or omit a restart. Do not create a retry loop, alarm workaround, or hidden restart mechanism.
 - When the service process is recreated, load the durable session and revalidate Usage Access, overlay permission, selected targets, foreground observation freshness, and actual overlay attachment/visibility. A stored overlay status is never proof that an overlay is currently attached or visible.
 - If the saved boot count matches, restore the original `elapsedRealtime()` deadline and derive remaining time from that same deadline. Never create a new deadline or reset the duration.
 - If the service cannot be restarted automatically, the next legitimate app/service start must reconcile the persisted session automatically without requiring a separate Restore button; the UI must show LIMITED/UNKNOWN until platform state is confirmed.
