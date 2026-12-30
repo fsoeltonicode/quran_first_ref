@@ -17,7 +17,7 @@ The product requirement is narrower than an unkillable lock:
 - Force-stop, OS process termination, permission revocation, uninstall, reboot, and OEM power management remain legitimate interruption paths. Quran First must not evade these controls or promise an unbypassable barrier.
 - If runtime or overlay state cannot be re-established after interruption, show LIMITED/UNKNOWN and do not issue a fresh access grant or claim that restriction is active.
 
-The current prototype only proves user-triggered UsageStats event lookup and manual overlay behavior on one Samsung device. It does not prove a continuous monitor, task-removal survival, process recovery, reboot recovery, or a valid Google Play foreground-service declaration.
+Earlier owner-reported device observations cover selected-app overlay behavior on one Samsung device. The current branch now implements a foreground service, same-boot sticky recovery and a best-effort post-unlock reboot receiver; these new lifecycle paths have not yet been validated on a physical device or across OEMs. Google Play foreground-service eligibility remains unapproved.
 
 ## Options considered
 
