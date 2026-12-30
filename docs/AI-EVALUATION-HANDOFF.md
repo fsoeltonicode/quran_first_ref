@@ -88,7 +88,7 @@ Never let an unconstrained language model rewrite an incorrect utterance into th
 - Preserve the shared layered architecture and the proposed staged boundaries in ADR-0011. Keep inference/runtime code behind a narrow interface; domain contracts must not depend on a specific model runtime.
 - The verifier returns a bounded structured result such as `PROTOTYPE_MATCH`, `PROTOTYPE_MISMATCH`, `PROTOTYPE_UNCERTAIN`, or `TECHNICAL_FAILURE`.
 - The prototype result is evaluation-only. It must not call Focus control, manipulate overlays, create access grants, start timers, or update production progress.
-- Do not introduce an SDK, model runtime, database, module, network path, or new permission until the relevant decision/ADR is approved. ADR-0011 is currently PROPOSED, not ACCEPTED.
+- Do not introduce an SDK, model runtime, database, module, network path, or new permission until the relevant decision/ADR is approved. ADR-0011 is ACCEPTED for staged architecture only; DEC-026 approves only the Stage A candidate shortlist. Any unresolved SDK/runtime/dependency still requires its own approval.
 - Do not copy Android Focus prototype source or Focus-specific documents into this branch.
 
 ## 7. Evidence and reporting requirements
