@@ -69,6 +69,19 @@ class FocusEngine(
         return snapshot
     }
 
+    /** Restore the existing persisted session without issuing a new grant. */
+    @Synchronized
+    fun restoreSession(targetPackages: Set<String>, temporaryAccessActive: Boolean): FocusSnapshot {
+        require(targetPackages.isNotEmpty()) { "Sesi tersimpan tidak memiliki target." }
+        require(targetPackages.none(String::isBlank)) { "Target tersimpan tidak valid." }
+        require(ownPackageName !in targetPackages) { "Quran First tidak dapat menjadi target." }
+        snapshot = FocusSnapshot(
+            phase = if (temporaryAccessActive) FocusPhase.TEMP_ACCESS_ACTIVE else FocusPhase.FOCUSING,
+            targetPackages = targetPackages.toSet(),
+        )
+        return snapshot
+    }
+
     /** Enter temporary access only after the application controller validates release. */
     @Synchronized
     fun beginTemporaryAccess(): FocusSnapshot {
