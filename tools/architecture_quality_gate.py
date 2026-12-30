@@ -186,6 +186,49 @@ def main() -> int:
         if token in gradle_text.lower():
             fail(f"Unapproved analytics/telemetry dependency detected: {token}")
 
+    required_storage_pins = (
+        'id("com.google.devtools.ksp") version "2.2.10-2.0.2"',
+        'androidx.room:room-runtime:2.8.5',
+        'androidx.room:room-ktx:2.8.5',
+        'androidx.room:room-compiler:2.8.5',
+        'androidx.datastore:datastore-preferences:1.3.0',
+        'net.zetetic:sqlcipher-android:4.22.0@aar',
+        'androidx.sqlite:sqlite:2.7.0',
+    )
+    for dependency in required_storage_pins:
+        if dependency not in gradle_text:
+            fail(f"Approved local encrypted-storage dependency pin is missing: {dependency}")
+    if "net.zetetic:android-database-sqlcipher" in gradle_text:
+        fail("The legacy SQLCipher Android artifact is prohibited.")
+    if "allowMainThreadQueries()" in source_text:
+        fail("Room main-thread queries are prohibited.")
+
+    key_provider = platform_android / "security" / "AndroidKeystoreDatabasePassphraseProvider.kt"
+    if not key_provider.exists():
+        fail("Android Keystore database passphrase provider is missing.")
+    else:
+        key_source = key_provider.read_text(encoding="utf-8")
+        for required_key_rule in (
+            "AndroidKeyStore",
+            'AES/GCM/NoPadding',
+            "noBackupFilesDir",
+            "setKeySize(256)",
+            "DatabaseKeyUnavailableException",
+            "databaseExists && !wrappedKeyExists",
+        ):
+            if required_key_rule not in key_source:
+                fail(f"Database key lifecycle is missing required control: {required_key_rule}")
+        if "SharedPreferences" in key_source or "DataStore" in key_source:
+            fail("Database passphrases must not be stored in preferences.")
+
+    database_source = (JAVA_ROOT / "data" / "local" / "QuranFirstDatabase.kt")
+    if not database_source.exists():
+        fail("Encrypted Room database adapter is missing.")
+    else:
+        database_text = database_source.read_text(encoding="utf-8")
+        if 'System.loadLibrary("sqlcipher")' not in database_text or "SupportOpenHelperFactory" not in database_text:
+            fail("Room must open through the SQLCipher native library and supported helper factory.")
+
     workflow = WORKFLOW.read_text(encoding="utf-8")
     if "app/build/outputs/apk/debug/output-metadata.json" not in workflow:
         fail("APK version metadata must come from Android Gradle Plugin output.")
