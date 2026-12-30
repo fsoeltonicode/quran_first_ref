@@ -198,6 +198,10 @@ def main() -> int:
     for dependency in required_storage_pins:
         if dependency not in gradle_text:
             fail(f"Approved local encrypted-storage dependency pin is missing: {dependency}")
+    gradle_properties = ROOT / "gradle.properties"
+    gradle_properties_text = gradle_properties.read_text(encoding="utf-8") if gradle_properties.exists() else ""
+    if "android.builtInKotlin=false" not in gradle_properties_text or "android.newDsl=false" not in gradle_properties_text:
+        fail("AGP 9 KSP compatibility opt-out must disable built-in Kotlin and the new DSL together.")
     if "net.zetetic:android-database-sqlcipher" in gradle_text:
         fail("The legacy SQLCipher Android artifact is prohibited.")
     if "allowMainThreadQueries()" in source_text:
