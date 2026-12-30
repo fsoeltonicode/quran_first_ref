@@ -87,6 +87,25 @@ class FocusSessionController(
     }
 
     @Synchronized
+    fun restoreActiveSession(
+        nowElapsedRealtimeMillis: Long,
+        nowWallClockMillis: Long,
+        currentBootCount: Int,
+    ): FocusSessionRestoreOutcome {
+        val checkpoint = try {
+            repository?.loadActiveSession()
+        } catch (_: Exception) {
+            null
+        } ?: return FocusSessionRestoreOutcome.NO_SESSION
+        return restoreSession(
+            checkpoint = checkpoint,
+            nowElapsedRealtimeMillis = nowElapsedRealtimeMillis,
+            nowWallClockMillis = nowWallClockMillis,
+            currentBootCount = currentBootCount,
+        )
+    }
+
+    @Synchronized
     fun restoreSession(
         checkpoint: FocusSessionCheckpoint,
         nowElapsedRealtimeMillis: Long,
