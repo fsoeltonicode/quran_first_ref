@@ -277,7 +277,7 @@ def main() -> int:
             if required not in reconciler_text:
                 fail(f"Foreground recovery reconciler is missing fail-closed rule: {required}")
         foreground_test_text = foreground_tests.read_text(encoding="utf-8")
-        for required in ("emptyEventStreamIsUnknown", "nullEventQueryIsUnknown", "exceptionWhileQueryingEventsIsUnknown", "unknownForegroundMustNeverPermitRunningRecovery"):
+        for required in ("emptyEventStreamIsUnknown", "nullEventQueryIsUnknown", "exceptionWhileQueryingEventsIsUnknown", "blankForegroundPackageAfterTargetEventIsUnknown", "unknownForegroundMustNeverPermitRunningRecovery"):
             if required not in foreground_test_text:
                 fail(f"Foreground recovery regression coverage is missing: {required}")
     if "START_NOT_STICKY" in service:
