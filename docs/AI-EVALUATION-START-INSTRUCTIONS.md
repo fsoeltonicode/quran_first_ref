@@ -61,10 +61,13 @@ At the time this instruction was written:
 - DEC-017 prohibits remote analytics/crash reporting/ads and outbound user-linked data.
 - ADR-0011 is ACCEPTED for staged architecture only; it does not approve a model/runtime or other dependency.
 - DEC-026 is DECIDED: Tilawa v6 is the primary Stage A feasibility candidate and Abdou Quran-ASR Small is the independent comparator. This is not production selection; DEC-010 remains OPEN.
+- DEC-027 is DECIDED: Tilawa must initialize and run recitation inference offline from first launch; assets must be locally provisioned, no first-run network download, telemetry or report upload. ADR-0012 is PROPOSED and requires owner approval before SDK integration.
 
 Re-read the live register before every decision. Do not silently change statuses or implement a proposed model/runtime/SDK without the required approval.
 
 ### 5. Follow the staged evaluation protocol
+
+Read `docs/TILAWA-V6-ANDROID-OFFLINE-AUDIT.md` and `docs/adr/0012-tilawa-v6-android-offline-asset-loading.md`. Do not use Tilawa's default hosted asset base or default telemetry. The offline path must use locally provisioned assets, `file://` `assetBase`, `telemetry = false`, no report upload, and first-launch airplane-mode proof. Resolve the cache-hit SHA-256 caveat before marking offline integrity PASS.
 
 Complete `docs/AI-EVALUATION-PHASE-0.md` and obtain the required technology ADR approvals first. The owner-approved Stage A shortlist is Tilawa v6 (primary) and Abdou Quran-ASR Small (comparator); pin exact revisions and audit SDK/runtime, licenses, telemetry/network behavior, and artifact hashes before inference. Then use `docs/PROTOTYPE-AI-VERIFICATION.md` as the detailed protocol:
 
