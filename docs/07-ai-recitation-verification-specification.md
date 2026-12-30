@@ -12,6 +12,8 @@ The system is intended to provide helpful, bounded feedback about a submitted re
 
 This document defines the verification pipeline, result types, privacy boundaries, quality evaluation, and release gates. It does not select a final model, establish numerical qualification thresholds, or approve any tajwid category that has not been validated for the intended users and devices.
 
+**Stage A contract authority:** The product-owner-frozen live-feedback, audio-boundary, event-stream, verifier-outcome, and qualification separation rules are specified in [Stage A Tilawa Contract](08-stage-a-tilawa-contract.md) and recorded under DEC-030. Where this document's earlier generic wording differs, the Stage A contract governs those interfaces and semantics. It does not close the qualification, model, rights, or release gates.
+
 ## 2. Confirmed direction and guardrails
 
 The verification system must preserve these current product decisions:
@@ -98,12 +100,12 @@ The following is a logical sequence. The implementation may combine or reorder i
 
 1. **User-initiated capture:** request microphone access when needed, show a recording indicator, and capture only for the active task.
 2. **Input validation:** detect silence, clipping, very low volume, severe noise, unsupported duration, and other conditions that prevent reliable evaluation.
-3. **Audio preparation:** convert the captured signal to the sample format required by the selected local model. Do not assume a fixed sample rate or channel format until the model is selected.
+3. **Audio preparation:** convert the captured signal to the Stage A domain boundary (mono 16 kHz Float32 PCM) defined in Document 8. The adapter must verify this against the exact pinned SDK/model input contract before implementation; model-specific preprocessing remains inside the adapter.
 4. **Voice/activity segmentation:** identify speech regions and suitable boundaries without silently discarding recited words or legal pauses.
 5. **Local acoustic/phonetic inference:** produce observable sound units, timing, confidence, or other outputs supported by the selected model.
 6. **Reference alignment:** compare those outputs with the expected sequence for the selected MSI Usmani passage, using approved pause/waqf variants and passage boundaries.
 7. **Error-signal analysis:** identify only those differences supported by a validated model head and an approved threshold/calibration policy.
-8. **Qualification policy:** determine whether the task qualifies, does not qualify, is uncertain, or failed technically.
+8. **Terminal assessment and qualification:** the verifier emits a content/sequence assessment only; the application qualification policy evaluates that terminal assessment under the approved activity rules. Live feedback remains provisional and cannot qualify the activity.
 9. **User feedback:** explain the outcome with bounded language and supported locations in the passage.
 10. **Temporary-data cleanup:** release in-memory audio buffers and temporary files according to the approved retention policy.
 
@@ -154,17 +156,20 @@ The minimum completion behavior for short pauses, breathing, interrupted recordi
 
 The system should separate raw model output, assessment findings, and the final application qualification decision.
 
-### 7.1 Activity outcome model and verifier assessment outcomes
+### 7.1 Verifier assessment and application qualification outcomes
 
-| Outcome | Meaning | Can initiate temporary access? |
-|---|---|---|
-| **QUALIFIED** | The activity meets the approved qualification policy with sufficient evidence. | May initiate access release only after application orchestration applies the approved policy and the focus controller establishes the applicable access-release condition defined in Documents 3–5. |
-| **NOT_QUALIFIED** | The available evidence shows that the activity did not meet the approved task policy. | No. |
-| **UNCERTAIN** | The system cannot reliably determine whether the activity qualifies. | No. |
-| **TECHNICAL_FAILURE** | Capture, audio quality, model execution, reference loading, or another technical step prevented a valid assessment. | No. |
-| **CANCELLED** | The user cancelled the activity before a qualifying result was produced. This is an activity/application-layer terminal status, not an AI verifier assessment outcome. | No. |
+The Stage A verifier emits one terminal assessment outcome:
 
-The verifier returns only QUALIFIED, NOT_QUALIFIED, UNCERTAIN, or TECHNICAL_FAILURE. The activity history may also contain CANCELLED as a terminal activity status. If the user cancels before a verifier result is produced, the activity/application layer records CANCELLED. The verifier must not return QUALIFIED solely because it recognized some of the selected passage. Passage completion and the approved qualification policy must also be satisfied.
+| Verifier assessment | Meaning |
+|---|---|
+| **MATCHED** | Evidence supports a match to the selected passage and sequence. This is not a product qualification. |
+| **MISMATCHED** | Evidence supports a content/sequence mismatch. This is not a religious judgement. |
+| **UNCERTAIN** | Evidence is incomplete, ambiguous, conflicting, or outside a validated operating range. |
+| **TECHNICAL_FAILURE** | Capture, audio quality, reference loading, model execution, or another technical step prevented a valid assessment. |
+
+The application qualification policy separately returns **QUALIFIED**, **NOT_QUALIFIED**, **UNCERTAIN**, or **TECHNICAL_FAILURE**. A MATCHED assessment does not automatically qualify. Only a completed terminal assessment may be passed to the qualification policy. Live feedback is provisional and cannot be used for qualification, progress updates, or Focus access.
+
+The activity/application layer may record **CANCELLED** when the user cancels before a terminal assessment. CANCELLED is not a verifier outcome. A stream that completes without a terminal assessment cannot be treated as success.
 
 ### 7.2 Supporting assessment fields
 
@@ -174,7 +179,7 @@ A structured assessment may include:
 |---|---|
 | Activity ID and type | Links the assessment to tilawah or memorization attempt. |
 | Passage reference | Identifies the exact Quran edition, surah, and ayah range. |
-| Outcome | One of the verifier assessment outcomes above; CANCELLED is recorded separately by the activity/application layer. |
+| Verifier assessment outcome | MATCHED, MISMATCHED, UNCERTAIN, or TECHNICAL_FAILURE; CANCELLED is recorded separately by the activity/application layer. |
 | Passage coverage | Indicates which expected portions were aligned, unclear, or not detected. |
 | Findings | List of supported observations, each linked to a passage location or time range. |
 | Confidence/calibration state | Indicates whether the result is within a validated operating range. |
