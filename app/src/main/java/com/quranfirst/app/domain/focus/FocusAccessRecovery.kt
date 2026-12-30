@@ -51,7 +51,7 @@ object FocusAccessRecovery {
     ): FocusAccessRecoveryResult {
         if (checkpoint.grantId.isBlank() ||
             checkpoint.durationMinutes !in FocusAccessTimer.AVAILABLE_DURATION_MINUTES ||
-            checkpoint.deadlineElapsedRealtimeMillis < 0L ||
+            checkpoint.deadlineElapsedRealtimeMillis <= 0L ||
             checkpoint.startedAtWallClockMillis < 0L ||
             checkpoint.deadlineWallClockMillis < checkpoint.startedAtWallClockMillis ||
             checkpoint.lastObservedWallClockMillis < checkpoint.startedAtWallClockMillis ||
