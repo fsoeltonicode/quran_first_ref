@@ -1,8 +1,6 @@
 package com.quranfirst.app.application.focus
 
 import com.quranfirst.app.domain.focus.FocusAccessTimer
-import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executor
 
@@ -100,7 +98,7 @@ data class FocusPrototypeUiState(
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
     val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
-    val accessTimerSnapshot: FocusAccessTimerSnapshot = FocusAccessTimerSnapshot(),
+    val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
     val accessTimerMessage: String = "Timer belum dimulai.",
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
@@ -156,13 +154,13 @@ data class FocusPrototypeUiState(
 
     val canChangeAccessDuration: Boolean
         get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STOPPED &&
-            accessTimerSnapshot.status != FocusAccessTimerStatus.ACTIVE
+            accessTimerSnapshot.status != FocusTimerRuntimeStatus.ACTIVE
 
     /** Coarse UI eligibility; the controller performs the authoritative state/release checks. */
     val canSimulateTemporaryAccess: Boolean
         get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING &&
             focusOverlayRuntimeStatus == BlockingOverlayRuntimeStatus.NOT_ATTACHED &&
-            accessTimerSnapshot.status != FocusAccessTimerStatus.ACTIVE
+            accessTimerSnapshot.status != FocusTimerRuntimeStatus.ACTIVE
 }
 
 /**
@@ -682,15 +680,15 @@ class FocusPrototypeCoordinator(
         observers.forEach { observer -> runCatching { observer(updated) } }
     }
 
-    private fun timerMessage(snapshot: FocusAccessTimerSnapshot): String =
+    private fun timerMessage(snapshot: FocusTimerRuntimeSnapshot): String =
         when (snapshot.status) {
-            FocusAccessTimerStatus.IDLE ->
+            FocusTimerRuntimeStatus.IDLE ->
                 "Timer belum aktif. Waktu akses dimulai setelah syarat pelepasan Focus terkonfirmasi."
             FocusAccessTimerStatus.ACTIVE ->
                 "Akses sementara aktif."
-            FocusAccessTimerStatus.EXPIRED ->
+            FocusTimerRuntimeStatus.EXPIRED ->
                 "Waktu akses habis. Focus kembali ke kondisi pembatasan."
-            FocusAccessTimerStatus.INTERRUPTED ->
+            FocusTimerRuntimeStatus.INTERRUPTED ->
                 "Timer terputus. Sesi berikutnya memerlukan tindakan mulai manual dan pemeriksaan ulang."
         }
 
