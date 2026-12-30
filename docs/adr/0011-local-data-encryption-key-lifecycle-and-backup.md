@@ -38,7 +38,8 @@ The current prototype already declares `android:allowBackup="false"` and `androi
 
 Pin exact versions; do not use dynamic versions:
 
-- Room: `androidx.room:room-runtime:2.8.5` and matching compiler/KSP integration. Android's release notes list 2.8.5 as stable (9 September 2026).
+- Room: `androidx.room:room-runtime:2.8.5`, `androidx.room:room-ktx:2.8.5`, and matching compiler. Android's release notes list 2.8.5 as stable (9 September 2026).
+- Kotlin Symbol Processing: `com.google.devtools.ksp` Gradle plugin `2.2.10-2.0.2`, aligned with the repository's Kotlin Gradle plugin 2.2.10 and Android Gradle Plugin 9.4.0.
 - SQLCipher Android Community Edition: `net.zetetic:sqlcipher-android:4.22.0`. This is the stable SQLCipher 4 release, not the 5.0.0 release candidate. Zetetic's current Android integration documentation describes Room 2 via `SupportOpenHelperFactory` and Room 3 via its driver API.
 - AndroidX SQLite: start with the exact SQLCipher-published compatible version `2.7.0`; evaluate `2.7.1` only as a separately tested dependency update.
 - Preferences DataStore: `androidx.datastore:datastore-preferences:1.3.0` only for non-sensitive preferences such as configured access duration. Do not store session records or selected package identifiers in DataStore.
@@ -84,7 +85,7 @@ For the first persistence increment only:
 - On uninstall or Android clear-data, app-private data and the device-bound Keystore alias are expected to be removed by the platform; do not claim secure erasure beyond documented platform behavior.
 - Do not invent a retention period for Quran activity history, consent evidence or diagnostics in this ADR. Those remain OPEN under DEC-015 and require product/privacy/legal review.
 
-## Required validation before ACCEPTED
+## Required validation before production readiness
 
 1. Verify dependency licenses and transitive dependency graph; no analytics, network or telemetry dependency may be introduced.
 2. Verify the exact database and sidecar files are encrypted at rest and no plaintext key/passphrase appears in files, logs, crash output or backups.
