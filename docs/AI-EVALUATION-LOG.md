@@ -167,6 +167,6 @@ Findings:
 
 Product-owner direction DEC-027: first-launch model initialization and recitation inference must work offline; local assets must be available before initialization; no first-run network download, telemetry, or report upload.
 
-Proposed implementation is in ADR-0012 (PROPOSED): bundle/provision local assets, pass a local `file://` `assetBase`, disable telemetry and report APIs, remove merged `INTERNET` permission if no other approved app feature needs it, and add cache integrity verification.
+Bundled distribution is approved by DEC-028. The remaining technical integration is in ADR-0012 (PROPOSED): load packaged assets through a local `file://` `assetBase`, disable telemetry and report APIs, review the merged `INTERNET` permission, and add cache integrity verification.
 
-**Not performed:** no SDK was added to Quran First; no model downloaded into Quran First; no app build or inference; no airplane-mode device test; no merged-manifest inspection; no network capture; no cache-tamper test; no commercial license clearance. All remain NOT_RUN/BLOCKED pending ADR approval and Stage A gates.
+**Not performed:** no SDK was added to Quran First; no bundled model package was assembled; no app build or inference; no network-disabled device test; no merged-manifest inspection; no network capture; no cache-tamper test; no commercial license clearance. All remain NOT_RUN/BLOCKED pending ADR approval and Stage A gates.
