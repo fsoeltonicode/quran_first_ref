@@ -709,6 +709,8 @@ class FocusSessionService : Service() {
     }
 
     private fun stopSession() {
+        recoveryGeneration++
+        recoveryInProgress = false
         sessionRunning = false
         monitorHandler.removeCallbacks(pollTask)
         clearSessionSelection()
