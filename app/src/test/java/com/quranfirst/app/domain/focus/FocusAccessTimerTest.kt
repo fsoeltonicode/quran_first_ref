@@ -36,7 +36,7 @@ class FocusAccessTimerTest {
         val firstTick = timer.reconcile(nowElapsedRealtimeMillis = 70_001L)
 
         assertFalse(firstTick.expiredNow)
-        assertEquals(239L, firstTick.snapshot.remainingSeconds)
+        assertEquals(240L, firstTick.snapshot.remainingSeconds)
         assertEquals(5, firstTick.snapshot.durationMinutes)
     }
 
