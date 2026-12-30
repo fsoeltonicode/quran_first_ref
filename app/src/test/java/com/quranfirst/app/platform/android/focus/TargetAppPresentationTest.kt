@@ -27,4 +27,23 @@ class TargetAppPresentationTest {
             TargetAppPresentation.notificationMessage(""),
         )
     }
+    @Test
+    fun packageIdentifierIsNotUsedAsMissingDisplayNameFallback() {
+        assertEquals(
+            "Aplikasi pilihan",
+            TargetAppPresentation.safeDisplayName(
+                displayName = "com.example.privateapp",
+                packageName = "com.example.privateapp",
+            ),
+        )
+    }
+
+    @Test
+    fun blankDisplayNameUsesNeutralFallback() {
+        assertEquals(
+            "Aplikasi pilihan",
+            TargetAppPresentation.safeDisplayName("", "com.example.privateapp"),
+        )
+    }
+
 }

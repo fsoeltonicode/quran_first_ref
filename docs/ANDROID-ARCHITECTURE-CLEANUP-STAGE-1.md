@@ -95,3 +95,10 @@ Do not label Stage 1 as fully production-complete. This update records prototype
 - The launcher catalog test now asserts the deterministic alphabetical ordering implemented by the coordinator.
 - CI evidence for these code changes: commit `5dd60a7eb6c9567614c7a8917aafb271657e0076`, Actions run #103 PASS, including lint, JVM unit tests and debug APK assembly. The APK artifact is linked in Section 6.
 - NOT_RUN: optional Compose instrumentation, physical-device/OEM matrix, actual overlay visibility/touch/navigation, permission revocation, force-stop/process-death and reboot scenarios. ADR-0005's `START_NOT_STICKY` behavior and no-persistence/no-automatic-restart decision remain unchanged. Google Play FGS, Usage Access, overlay and package-visibility policy review remains a separate release gate.
+
+
+## 9. Follow-on stage — Architecture Cleanup & Quality Gate
+
+The next focused Android-only stage is documented in [ANDROID-ARCHITECTURE-CLEANUP-QUALITY-GATE.md](ANDROID-ARCHITECTURE-CLEANUP-QUALITY-GATE.md). It is intentionally limited to internal structure, stale-command safety, truthful cleanup state, build metadata integrity, and dependency/privacy checks. It does not add Quran content, reading/verification behavior, permissions, libraries, persistence, network paths, or production claims.
+
+The completion record, exact commit, and GitHub Actions evidence are maintained in the follow-on quality-gate document and the latest cycle at the end of [FOCUS-TEST-LOG.md](FOCUS-TEST-LOG.md).

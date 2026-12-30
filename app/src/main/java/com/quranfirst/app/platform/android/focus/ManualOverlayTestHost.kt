@@ -71,8 +71,7 @@ internal class ManualOverlayTestHost(context: Context) {
             Button(appContext).apply {
                 text = "Tutup overlay uji"
                 setOnClickListener {
-                    remove()
-                    onDismiss()
+                    if (remove()) onDismiss()
                 }
             },
             LinearLayout.LayoutParams(
@@ -106,9 +105,11 @@ internal class ManualOverlayTestHost(context: Context) {
     }
 
     fun remove(): Boolean {
-        val view = overlayView ?: return false
-        val removed = runCatching { windowManager.removeView(view) }.isSuccess
-        overlayView = null
-        return removed
+        val view = overlayView ?: return true
+        return runCatching {
+            windowManager.removeViewImmediate(view)
+            overlayView = null
+            true
+        }.getOrDefault(false)
     }
 }

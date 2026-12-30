@@ -16,14 +16,12 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import com.quranfirst.app.MainActivity
 import com.quranfirst.app.application.focus.BlockingOverlayRuntimeStatus
 import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.application.focus.SelectableTargetApp
-import com.quranfirst.app.domain.focus.FocusPhase
 import com.quranfirst.app.platform.android.QuranFirstApplication
 
 /**
@@ -74,7 +72,6 @@ class FocusSessionService : Service() {
         monitorThread = HandlerThread("QuranFirstFocusMonitor").apply { start() }
         monitorHandler = Handler(monitorThread.looper)
         overlayHost = BlockingOverlayHost(applicationContext)
-        stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -159,7 +156,7 @@ class FocusSessionService : Service() {
 
         targetPackages = selectedPackages
         targetDisplayNames = selectedApps.associate { app ->
-            app.packageName to app.displayName.ifBlank { app.packageName }
+            app.packageName to TargetAppPresentation.safeDisplayName(app.displayName, app.packageName)
         }
         controller.start(targetPackages)
         sessionStartMillis = System.currentTimeMillis()
@@ -294,10 +291,8 @@ class FocusSessionService : Service() {
     }
 
     private fun applyOverlayShow(targetPackage: String) {
-        val snapshot = controller.current()
         if (!sessionRunning ||
-            snapshot.phase != FocusPhase.GATE_REQUIRED ||
-            snapshot.lastTargetPackage != targetPackage
+            !controller.isOverlayCommandCurrent(FocusOverlayCommand.Show(targetPackage))
         ) {
             return
         }
@@ -322,7 +317,7 @@ class FocusSessionService : Service() {
     }
 
     private fun applyOverlayHide() {
-        if (!sessionRunning || controller.current().phase != FocusPhase.FOCUSING) return
+        if (!sessionRunning || !controller.isOverlayCommandCurrent(FocusOverlayCommand.Hide)) return
 
         val result = runCatching { overlayHost.hide() }
             .getOrElse { OverlayOperationResult.FAILED }
@@ -466,13 +461,14 @@ class FocusSessionService : Service() {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val openIntent = Intent(this, MainActivity::class.java)
-        val openPendingIntent = PendingIntent.getActivity(
-            this,
-            OPEN_REQUEST_CODE,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val openPendingIntent = packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
+            PendingIntent.getActivity(
+                this,
+                OPEN_REQUEST_CODE,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)

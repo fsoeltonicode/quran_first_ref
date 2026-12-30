@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Dependency-free architecture and privacy checks for the Android prototype."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA_ROOT = ROOT / "app" / "src" / "main" / "java" / "com" / "quranfirst" / "app"
+MANIFEST = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+APP_GRADLE = ROOT / "app" / "build.gradle.kts"
+ROOT_GRADLE = ROOT / "build.gradle.kts"
+SETTINGS = ROOT / "settings.gradle.kts"
+WORKFLOW = ROOT / ".github" / "workflows" / "android-ci.yml"
+ERRORS: list[str] = []
+
+
+def fail(message: str) -> None:
+    ERRORS.append(message)
+
+
+def kotlin_files(directory: Path) -> list[Path]:
+    return sorted(directory.rglob("*.kt")) if directory.exists() else []
+
+
+def imports_in(path: Path) -> list[str]:
+    return re.findall(
+        r"^\s*import\s+([\w.]+)",
+        path.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+
+
+def check_import_boundary(
+    directory: Path,
+    forbidden_prefixes: tuple[str, ...],
+    layer_name: str,
+) -> None:
+    for path in kotlin_files(directory):
+        for imported in imports_in(path):
+            if any(
+                imported == prefix or imported.startswith(prefix + ".")
+                for prefix in forbidden_prefixes
+            ):
+                fail(
+                    f"{layer_name} dependency violation: "
+                    f"{path.relative_to(ROOT)} imports {imported}"
+                )
+
+
+def main() -> int:
+    domain = JAVA_ROOT / "domain"
+    application = JAVA_ROOT / "application"
+    presentation = JAVA_ROOT / "presentation"
+    platform_android = JAVA_ROOT / "platform" / "android"
+
+    # Domain is Kotlin-only and must not depend outward on Android or app layers.
+    check_import_boundary(
+        domain,
+        (
+            "android",
+            "androidx",
+            "com.quranfirst.app.application",
+            "com.quranfirst.app.data",
+            "com.quranfirst.app.diagnostics",
+            "com.quranfirst.app.platform",
+            "com.quranfirst.app.presentation",
+            "com.quranfirst.app.ui",
+        ),
+        "domain",
+    )
+    # Application may depend on domain contracts, but never on Android/UI/adapters.
+    check_import_boundary(
+        application,
+        (
+            "android",
+            "androidx",
+            "com.quranfirst.app.data",
+            "com.quranfirst.app.platform",
+            "com.quranfirst.app.presentation",
+            "com.quranfirst.app.ui",
+        ),
+        "application",
+    )
+    # Presentation renders application state; it must not reach platform adapters
+    # or call low-level package, usage-stat, or window APIs.
+    check_import_boundary(
+        presentation,
+        (
+            "com.quranfirst.app.platform",
+            "android.app.usage",
+            "android.content.pm",
+            "android.view.WindowManager",
+        ),
+        "presentation",
+    )
+    # Platform adapters execute Android operations; app and domain policies stay inward.
+    check_import_boundary(
+        platform_android,
+        (
+            "com.quranfirst.app.domain",
+            "com.quranfirst.app.presentation",
+            "com.quranfirst.app.ui",
+        ),
+        "Android platform adapter",
+    )
+
+    manifest = MANIFEST.read_text(encoding="utf-8")
+    for forbidden in (
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.INTERNET",
+    ):
+        if forbidden in manifest:
+            fail(f"Manifest contains prohibited prototype permission: {forbidden}")
+    if 'android:allowBackup="false"' not in manifest:
+        fail("Android backup must remain disabled for this prototype.")
+    if 'android:fullBackupContent="false"' not in manifest:
+        fail("Legacy full-backup content must remain disabled.")
+
+    source_text = "\n".join(
+        path.read_text(encoding="utf-8") for path in kotlin_files(JAVA_ROOT)
+    )
+    for forbidden_call in ("getInstalledApplications(", "getInstalledPackages("):
+        if forbidden_call in source_text:
+            fail(f"Broad installed-app enumeration is prohibited: {forbidden_call}")
+
+    gradle_text = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (APP_GRADLE, ROOT_GRADLE, SETTINGS)
+        if path.exists()
+    )
+    if re.search(r"""["'][^"']*:[^"']*\+["']""", gradle_text):
+        fail("Dynamic dependency versions ('+') are not permitted.")
+    forbidden_sdk_tokens = (
+        "firebase-analytics",
+        "firebase-crashlytics",
+        "com.google.android.gms:play-services-ads",
+        "sentry-android",
+        "bugsnag-android",
+        "mixpanel-android",
+        "amplitude-android",
+    )
+    for token in forbidden_sdk_tokens:
+        if token in gradle_text.lower():
+            fail(f"Unapproved analytics/telemetry dependency detected: {token}")
+
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    if "app/build/outputs/apk/debug/output-metadata.json" not in workflow:
+        fail("APK version metadata must come from Android Gradle Plugin output.")
+    if "version_name=0.2.9" in workflow or "version_code=11" in workflow:
+        fail("Workflow still contains stale hard-coded APK version metadata.")
+
+    service = (
+        platform_android / "focus" / "FocusSessionService.kt"
+    ).read_text(encoding="utf-8")
+    if "FocusPhase" in service or "com.quranfirst.app.domain" in service:
+        fail("Android Focus service must not inspect domain state directly.")
+    if "controller.isOverlayCommandCurrent(" not in service:
+        fail("Android Focus service must validate queued overlay commands through the controller.")
+
+    if ERRORS:
+        print("ARCHITECTURE QUALITY GATE: FAILED")
+        for error in ERRORS:
+            print(f"- {error}")
+        return 1
+
+    print("ARCHITECTURE QUALITY GATE: PASS")
+    print("- Domain/application dependency direction")
+    print("- Presentation/platform boundaries")
+    print("- Android platform/domain isolation")
+    print("- Local-only permissions and app-inventory restrictions")
+    print("- Pinned dependencies and telemetry SDK prohibition")
+    print("- APK version metadata derived from Android build output")
+    print("- Focus commands validated through the application controller")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

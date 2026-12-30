@@ -58,6 +58,22 @@ class FocusSessionController(
             runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         }
 
+    /**
+     * Allows the Android adapter to reject queued commands that became stale
+     * without inspecting domain state directly.
+     */
+    @Synchronized
+    fun isOverlayCommandCurrent(command: FocusOverlayCommand): Boolean {
+        val snapshot = engine.current()
+        return when (command) {
+            is FocusOverlayCommand.Show ->
+                snapshot.phase == FocusPhase.GATE_REQUIRED &&
+                    snapshot.lastTargetPackage == command.targetPackage
+            FocusOverlayCommand.Hide -> snapshot.phase == FocusPhase.FOCUSING
+            FocusOverlayCommand.None -> false
+        }
+    }
+
     @Synchronized
     fun current(): FocusSnapshot = engine.current()
 
