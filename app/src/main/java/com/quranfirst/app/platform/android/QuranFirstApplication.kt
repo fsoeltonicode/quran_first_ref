@@ -27,8 +27,8 @@ class QuranFirstApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        focusSessionController = FocusSessionController(packageName)
         focusSessionStateStore = FocusSessionStateStore()
+        focusSessionController = FocusSessionController(packageName, focusSessionStateStore)
         applicationWorker = Executors.newSingleThreadExecutor { task ->
             Thread(task, "QuranFirstApplicationWorker")
         }

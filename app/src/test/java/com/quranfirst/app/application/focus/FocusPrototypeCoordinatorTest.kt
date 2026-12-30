@@ -21,7 +21,10 @@ class FocusPrototypeCoordinatorTest {
         coordinator.openTargetAppPicker()
 
         assertTrue(coordinator.state().targetAppPickerOpen)
-        assertEquals(apps, coordinator.state().launchableTargetApps)
+        assertEquals(
+            apps.sortedBy { it.displayName.lowercase() },
+            coordinator.state().launchableTargetApps,
+        )
         assertTrue(coordinator.state().selectableTargetApps.isEmpty())
         assertTrue(coordinator.state().selectedTargetPackages.isEmpty())
 

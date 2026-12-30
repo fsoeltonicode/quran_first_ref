@@ -47,9 +47,14 @@ class FocusSessionService : Service() {
     private lateinit var controller: FocusSessionController
     private lateinit var overlayHost: BlockingOverlayHost
     private lateinit var stateStore: FocusSessionStateStore
+    @Volatile
     private var targetPackages: Set<String> = emptySet()
+
+    @Volatile
     private var targetDisplayNames: Map<String, String> = emptyMap()
+
     private val seenEventKeys = LinkedHashSet<String>()
+    private val seenEventKeysLock = Any()
     private var sessionStartMillis: Long = 0L
 
     @Volatile
@@ -158,7 +163,7 @@ class FocusSessionService : Service() {
         }
         controller.start(targetPackages)
         sessionStartMillis = System.currentTimeMillis()
-        seenEventKeys.clear()
+        synchronized(seenEventKeysLock) { seenEventKeys.clear() }
         sessionRunning = true
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
         updateNotification("Sesi uji aktif. Memantau aplikasi pilihan secara lokal.")
@@ -182,10 +187,17 @@ class FocusSessionService : Service() {
         val queryStart = maxOf(sessionStartMillis, now - EVENT_LOOKBACK_MILLIS)
         val usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val events = runCatching { usageStats.queryEvents(queryStart, now) }.getOrNull()
+        if (events == null) {
+            stopForCapabilityLoss("Data foreground tidak dapat dipastikan. Sesi masuk status terbatas.")
+            return
+        }
 
-        if (events != null) {
+        val currentTargetPackages = targetPackages
+        val currentTargetDisplayNames = targetDisplayNames
+        run {
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
+                if (!sessionRunning) break
                 events.getNextEvent(event)
                 val foregroundTransition =
                     event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
@@ -195,7 +207,7 @@ class FocusSessionService : Service() {
                 val observedPackage = event.packageName.orEmpty()
                 if (observedPackage.isBlank()) continue
 
-                val isSelectedTarget = observedPackage in targetPackages
+                val isSelectedTarget = observedPackage in currentTargetPackages
                 // Do not retain unselected package IDs. A generic marker still
                 // lets the state machine remove the gate when the user leaves
                 // a target app for Quran First, Home, or another app.
@@ -206,12 +218,15 @@ class FocusSessionService : Service() {
                 }
                 val eventKey = "${event.timeStamp}:${event.eventType}:" +
                     if (isSelectedTarget) observedPackage else NON_TARGET_FOREGROUND_MARKER
-                if (!seenEventKeys.add(eventKey)) continue
+                val isNewEvent = synchronized(seenEventKeysLock) {
+                    seenEventKeys.add(eventKey)
+                }
+                if (!isNewEvent) continue
 
                 val transition = controller.observeForegroundPackage(packageForController)
                 when (val command = transition.overlayCommand) {
                     is FocusOverlayCommand.Show -> {
-                        val displayName = targetDisplayNames[command.targetPackage] ?: "Aplikasi pilihan"
+                        val displayName = currentTargetDisplayNames[command.targetPackage] ?: "Aplikasi pilihan"
                         updateNotification(TargetAppPresentation.pendingMessage(displayName))
                         mainHandler.post { applyOverlayShow(command.targetPackage) }
                     }
@@ -224,85 +239,122 @@ class FocusSessionService : Service() {
             trimSeenEvents()
         }
 
+        if (!sessionRunning) return
         monitorHandler.removeCallbacks(pollTask)
         monitorHandler.postDelayed(pollTask, POLL_INTERVAL_MILLIS)
+        // A main-thread runtime failure may race with scheduling this next poll.
+        if (!sessionRunning) monitorHandler.removeCallbacks(pollTask)
     }
 
     private fun stopForCapabilityLoss(message: String) {
-        controller.markRuntimeLimited()
+        // Runtime state and observers are updated on the main thread, matching
+        // the service's other overlay and UI-facing state transitions.
         mainHandler.post {
             if (!sessionRunning) return@post
-            val result = overlayHost.hide()
-            stateStore.updateOverlayStatus(result.toRuntimeStatus())
-            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
-            sessionRunning = false
-            updateNotification(message)
+            transitionToLimited(message)
+        }
+    }
+
+    /**
+     * A failed or uncertain platform operation ends automatic monitoring.
+     * The foreground notification is retained only when overlay removal cannot
+     * be confirmed, so the user still has a visible Stop/retry control.
+     */
+    private fun transitionToLimited(message: String) {
+        if (!sessionRunning) return
+
+        sessionRunning = false
+        monitorHandler.removeCallbacks(pollTask)
+        clearSessionSelection()
+
+        val cleanupResult = runCatching { overlayHost.hide() }
+            .getOrElse { OverlayOperationResult.FAILED }
+        stateStore.updateOverlayStatus(cleanupResult.toRuntimeStatus())
+        controller.markRuntimeLimited()
+
+        val overlayClosed = cleanupResult == OverlayOperationResult.REMOVED ||
+            cleanupResult == OverlayOperationResult.ALREADY_REMOVED
+        val notificationMessage = if (overlayClosed) {
+            message
+        } else {
+            "$message Gerbang fokus belum dapat dipastikan tertutup. " +
+                "Notifikasi tetap aktif agar Anda dapat mencoba penutupan kembali."
+        }
+        updateNotification(notificationMessage)
+
+        if (overlayClosed) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
 
     private fun applyOverlayShow(targetPackage: String) {
-        if (!sessionRunning || controller.current().phase != FocusPhase.GATE_REQUIRED) return
+        val snapshot = controller.current()
+        if (!sessionRunning ||
+            snapshot.phase != FocusPhase.GATE_REQUIRED ||
+            snapshot.lastTargetPackage != targetPackage
+        ) {
+            return
+        }
+
         val displayName = targetDisplayNames[targetPackage] ?: "Aplikasi pilihan"
-        when (overlayHost.show(displayName)) {
+        val result = runCatching { overlayHost.show(displayName) }
+            .getOrElse { OverlayOperationResult.FAILED }
+        when (result) {
             OverlayOperationResult.ATTACHED,
             OverlayOperationResult.ALREADY_ATTACHED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.ATTACHED)
                 updateNotification(TargetAppPresentation.notificationMessage(displayName))
             }
-            OverlayOperationResult.PERMISSION_MISSING -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller.markRuntimeLimited()
-                updateNotification("Izin overlay tidak tersedia. Sesi masuk status terbatas.")
-            }
-            OverlayOperationResult.FAILED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller.markRuntimeLimited()
-                updateNotification("Gerbang fokus gagal dipasang. Sesi masuk status terbatas.")
-            }
+            OverlayOperationResult.PERMISSION_MISSING ->
+                transitionToLimited("Izin overlay tidak tersedia. Sesi masuk status terbatas.")
+            OverlayOperationResult.FAILED ->
+                transitionToLimited("Gerbang fokus gagal dipasang. Sesi masuk status terbatas.")
             OverlayOperationResult.REMOVED,
-            OverlayOperationResult.ALREADY_REMOVED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
-                controller.markRuntimeLimited()
-                updateNotification("Status gerbang fokus tidak dapat dipastikan. Sesi masuk status terbatas.")
-            }
+            OverlayOperationResult.ALREADY_REMOVED ->
+                transitionToLimited("Gerbang fokus tidak berhasil dipastikan terpasang. Sesi masuk status terbatas.")
         }
     }
 
     private fun applyOverlayHide() {
-        val result = overlayHost.hide()
+        if (!sessionRunning || controller.current().phase != FocusPhase.FOCUSING) return
+
+        val result = runCatching { overlayHost.hide() }
+            .getOrElse { OverlayOperationResult.FAILED }
         when (result) {
             OverlayOperationResult.REMOVED,
             OverlayOperationResult.ALREADY_REMOVED -> {
                 stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
-                if (sessionRunning && controller.current().phase == FocusPhase.FOCUSING) {
-                    updateNotification("Gerbang fokus ditutup. Pemantauan lokal tetap aktif.")
-                }
+                updateNotification("Gerbang fokus ditutup. Pemantauan lokal tetap aktif.")
             }
             OverlayOperationResult.PERMISSION_MISSING,
-            OverlayOperationResult.FAILED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
-                controller.markRuntimeLimited()
-                updateNotification("Gerbang fokus gagal ditutup. Sesi masuk status terbatas.")
-            }
+            OverlayOperationResult.FAILED,
             OverlayOperationResult.ATTACHED,
-            OverlayOperationResult.ALREADY_ATTACHED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
-                controller.markRuntimeLimited()
-                updateNotification("Status penutupan gerbang tidak dapat dipastikan.")
-            }
+            OverlayOperationResult.ALREADY_ATTACHED ->
+                transitionToLimited(
+                    "Gerbang fokus gagal ditutup atau status penutupannya tidak dapat dipastikan. " +
+                        "Sesi masuk status terbatas.",
+                )
         }
     }
 
+    private fun clearSessionSelection() {
+        targetPackages = emptySet()
+        targetDisplayNames = emptyMap()
+        sessionStartMillis = 0L
+        synchronized(seenEventKeysLock) { seenEventKeys.clear() }
+    }
+
     private fun trimSeenEvents() {
-        while (seenEventKeys.size > MAX_SEEN_EVENTS) {
-            val iterator = seenEventKeys.iterator()
-            if (iterator.hasNext()) {
-                iterator.next()
-                iterator.remove()
-            } else {
-                break
+        synchronized(seenEventKeysLock) {
+            while (seenEventKeys.size > MAX_SEEN_EVENTS) {
+                val iterator = seenEventKeys.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
+                } else {
+                    break
+                }
             }
         }
     }
@@ -320,33 +372,49 @@ class FocusSessionService : Service() {
     }
 
     private fun stopSession() {
-        monitorHandler.removeCallbacks(pollTask)
-        val overlayResult = overlayHost.hide()
-        stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
-        controller.stop()
-        targetPackages = emptySet()
-        targetDisplayNames = emptyMap()
-        seenEventKeys.clear()
         sessionRunning = false
-        stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        monitorHandler.removeCallbacks(pollTask)
+        clearSessionSelection()
+
+        val overlayResult = runCatching { overlayHost.hide() }
+            .getOrElse { OverlayOperationResult.FAILED }
+        stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
+        val overlayClosed = overlayResult == OverlayOperationResult.REMOVED ||
+            overlayResult == OverlayOperationResult.ALREADY_REMOVED
+
+        if (overlayClosed) {
+            controller.stop()
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        } else {
+            // Never report STOPPED while the overlay may still be attached.
+            // Keep the foreground Stop action available for another attempt.
+            controller.markRuntimeLimited()
+            updateNotification(
+                "Sesi dibatasi: gerbang fokus belum dapat dipastikan tertutup. " +
+                    "Gunakan Hentikan sesi kembali untuk mencoba penutupan ulang.",
+            )
+        }
     }
 
     override fun onDestroy() {
+        sessionRunning = false
         monitorHandler.removeCallbacks(pollTask)
-        runCatching {
-            val result = overlayHost.hide()
-            stateStore.updateOverlayStatus(result.toRuntimeStatus())
+        val overlayResult = runCatching { overlayHost.hide() }
+            .getOrElse { OverlayOperationResult.FAILED }
+        stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
+
+        val previousStatus = stateStore.snapshot().sessionStatus
+        if (previousStatus == FocusSessionRuntimeStatus.RUNNING ||
+            previousStatus == FocusSessionRuntimeStatus.STARTING
+        ) {
+            controller.markRuntimeLimited()
         }
-        if (sessionRunning) {
-            sessionRunning = false
-            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
-        }
+
         monitorThread.quitSafely()
         controller.stop()
-        targetPackages = emptySet()
-        targetDisplayNames = emptyMap()
+        clearSessionSelection()
         super.onDestroy()
     }
 

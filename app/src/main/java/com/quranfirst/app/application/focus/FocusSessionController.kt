@@ -20,7 +20,10 @@ data class FocusSessionTransition(
  * Platform services execute the returned overlay command; they do not decide
  * whether a foreground observation requires a gate.
  */
-class FocusSessionController(ownPackageName: String) {
+class FocusSessionController(
+    ownPackageName: String,
+    private val runtimeStateStore: FocusSessionStateStore = FocusSessionStateStore(),
+) {
     private val engine = FocusEngine(ownPackageName)
 
     @Synchronized
@@ -50,7 +53,10 @@ class FocusSessionController(ownPackageName: String) {
     fun onTaskRemoved(): FocusSnapshot = engine.onTaskRemoved()
 
     @Synchronized
-    fun markRuntimeLimited(): FocusSnapshot = engine.markRuntimeLimited()
+    fun markRuntimeLimited(): FocusSnapshot =
+        engine.markRuntimeLimited().also {
+            runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+        }
 
     @Synchronized
     fun current(): FocusSnapshot = engine.current()

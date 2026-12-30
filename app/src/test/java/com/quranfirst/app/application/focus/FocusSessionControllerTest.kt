@@ -6,6 +6,17 @@ import org.junit.Test
 
 class FocusSessionControllerTest {
     @Test
+    fun runtimeFailurePublishesLimitedStateToTheSharedStore() {
+        val stateStore = FocusSessionStateStore()
+        val controller = FocusSessionController("com.quranfirst.app", stateStore)
+        controller.start(setOf("com.whatsapp"))
+
+        controller.markRuntimeLimited()
+
+        assertEquals(FocusSessionRuntimeStatus.LIMITED, stateStore.snapshot().sessionStatus)
+    }
+
+    @Test
     fun targetForegroundRequestsOverlay() {
         val controller = FocusSessionController("com.quranfirst.app")
         controller.start(setOf("com.whatsapp"))
