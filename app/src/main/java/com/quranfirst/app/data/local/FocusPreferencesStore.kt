@@ -3,6 +3,7 @@ package com.quranfirst.app.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,7 @@ class FocusPreferencesStore(context: Context) {
     private val dataStore = context.applicationContext.quranFirstPreferences
     private val accessDurationKey = intPreferencesKey("focus_access_duration_minutes")
     private val handledUserStopExitTimestampKey = longPreferencesKey("handled_user_stop_exit_timestamp")
+    private val recoverySuppressedKey = booleanPreferencesKey("focus_recovery_suppressed")
 
     val accessDurationMinutes: Flow<Int> = dataStore.data.map { preferences ->
         preferences[accessDurationKey]
@@ -29,6 +31,16 @@ class FocusPreferencesStore(context: Context) {
 
     val handledUserStopExitTimestamp: Flow<Long> = dataStore.data.map { preferences ->
         preferences[handledUserStopExitTimestampKey] ?: 0L
+    }
+
+    val recoverySuppressed: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[recoverySuppressedKey] ?: false
+    }
+
+    suspend fun setRecoverySuppressed(suppressed: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[recoverySuppressedKey] = suppressed
+        }
     }
 
     suspend fun markUserStopExitHandled(timestampMillis: Long) {
