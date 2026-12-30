@@ -129,6 +129,7 @@ class FocusSessionService : Service() {
                         (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
                     }
                 }
+                controller.invalidateActiveSession()
             }
             stopSelf()
             return false
@@ -186,7 +187,7 @@ class FocusSessionService : Service() {
             controller.stop(clearPersistedSession = true)
         }.isSuccess
         if (!suppressionSaved || !previousSessionDeleted) {
-            controller.markRuntimeLimited()
+            controller.invalidateActiveSession()
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi baru tidak dimulai: status pemulihan atau penghapusan checkpoint sebelumnya belum dapat dipastikan.")
             mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -365,7 +366,7 @@ class FocusSessionService : Service() {
 
         val bootCount = currentBootCount() ?: run {
             runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
-            controller.markRuntimeLimited()
+            controller.invalidateActiveSession()
             finishRecoveryFailure(generation, "Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
             return
         }
@@ -377,6 +378,7 @@ class FocusSessionService : Service() {
             )
         }.getOrElse {
             runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
+            controller.invalidateActiveSession()
             FocusSessionRestoreOutcome.FAIL_CLOSED
         }
         when (outcome) {
@@ -747,7 +749,7 @@ class FocusSessionService : Service() {
                         stopSelf()
                     }
                 } else {
-                    controller.markRuntimeLimited()
+                    controller.invalidateActiveSession()
                     stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
                     mainHandler.post {
                         updateNotification("Sesi belum dapat dihentikan sepenuhnya: penghapusan checkpoint gagal. Notifikasi tetap tersedia; coba Hentikan sesi kembali.")
