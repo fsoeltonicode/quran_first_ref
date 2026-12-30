@@ -177,15 +177,18 @@ class FocusSessionService : Service() {
 
         // An explicit new Start supersedes any orphaned previous checkpoint.
         // Suppress recovery before deletion so a failed delete cannot revive the old grant.
-        try {
+        val suppressionSaved = runCatching {
             runBlocking {
                 (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
             }
+        }.isSuccess
+        val previousSessionDeleted = runCatching {
             controller.stop(clearPersistedSession = true)
-        } catch (_: Exception) {
+        }.isSuccess
+        if (!suppressionSaved || !previousSessionDeleted) {
             controller.markRuntimeLimited()
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
-            updateNotification("Sesi baru tidak dimulai: checkpoint sesi sebelumnya belum dapat dihapus.")
+            updateNotification("Sesi baru tidak dimulai: status pemulihan atau penghapusan checkpoint sebelumnya belum dapat dipastikan.")
             mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             return
         }
@@ -729,17 +732,21 @@ class FocusSessionService : Service() {
 
         if (overlayClosed) {
             monitorHandler.post {
-                try {
+                runCatching {
                     runBlocking {
                         (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
                     }
+                }
+                val deletion = runCatching {
                     controller.stop(clearPersistedSession = true)
+                }
+                if (deletion.isSuccess) {
                     stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
                     mainHandler.post {
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
                     }
-                } catch (_: Exception) {
+                } else {
                     controller.markRuntimeLimited()
                     stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
                     mainHandler.post {
