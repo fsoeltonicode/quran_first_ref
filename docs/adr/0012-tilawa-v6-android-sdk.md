@@ -61,6 +61,9 @@ The pinned upstream source at commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` 
 - The SDK cache helper skips a cached file when its byte length matches; it does not recompute SHA-256 on that fast path. Quran First must hash-check cached files before inference.
 - The Android SDK README documents 16 kHz mono Float32 input, sequential suspendable `pushAudio`, and warns not to call it from a real-time audio callback. The app must collect `session.events` before pushing audio.
 - The local `file://` asset base is used with telemetry disabled. The AAR's transitive INTERNET permission is removed by the app manifest and checked after manifest merging.
+- The current domain `ModelIdentity` has only one `assetChecksumSha256` field. This increment records the streaming model hash there and verifies the verifier/reference hashes locally; the terminal assessment does not yet carry the complete three-asset identity. Extend the domain identity before persisting quality evidence or enabling any production qualification.
+- The current audio `Flow<AudioChunk>` has no explicit end-reason value. Cancellation is propagated separately, but microphone interruption cannot yet be distinguished from another stream failure in a terminal assessment. Define an explicit interruption/end signal before native capture is wired.
+- SDK position events identify observed words, not completed ayahs or a positive passage-completion result. The adapter therefore leaves `matchedAyahs` empty, reports no estimated coverage, and does not emit `MATCHED` until complete positive evidence can be established.
 
 **Pin correction:** the verifier SHA-256 above is the 64-character value from the pinned upstream v6 registry. This corrects a 63-character transcription in the initial ADR text; model, verifier, reference, SDK version and tier decisions are unchanged.
 
@@ -70,7 +73,7 @@ The pinned upstream source at commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` 
 - Gradle/CI build, lint, unit tests, and APK assembly pass on the integration branch.
 - Merged manifest proves INTERNET is absent; runtime network audit proves no telemetry, model/reference fetch, report or other egress.
 - Asset package contains all three exact pinned files; preflight tests detect truncation, corruption and version mismatch.
-- SDK reports the expected model ID/version/hash, verifier ID/version/hash, reference version and backend.
+- SDK capabilities report the expected streaming-model ID/version/hash, reference version and backend; the app preflight verifies the verifier ID/version/hash and all cached asset bytes.
 - Contract tests prove provisional live events cannot qualify; terminal event is emitted once; cancellation, stream-without-terminal, unknown events and SDK exceptions fail closed.
 - Native audio tests prove sample rate, channel count, finite normalized Float32 values, ordering, lifecycle cleanup and no blocking work on the capture callback.
 - Instrumentation and physical device evidence measure initialization, inference latency, memory, thermal behavior, battery and lifecycle on representative devices.
