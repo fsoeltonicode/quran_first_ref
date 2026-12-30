@@ -21,9 +21,9 @@ class ForegroundRecoveryReconcilerTest {
         val observation = ForegroundRecoveryReconciler.reconcile(
             targetPackages = targets,
             sessionStartedAtWallClockMillis = sessionStarted,
-            nowWallClockMillis = now,
+            nowWallClockMillis = 100_000_000L,
         ) {
-            // Older than a normal polling lookback, but still in this session.
+            // Older than the former 24-hour recovery lookback, but still in this session.
             sequenceOf(event(1_500L, "com.example.target"))
         }
 
@@ -120,6 +120,18 @@ class ForegroundRecoveryReconcilerTest {
                 event(2_000L, "com.example.target"),
                 event(3_000L, "  "),
             )
+        }
+
+        assertEquals(ForegroundRecoveryResult.UNKNOWN, observation.result)
+        assertFalse(observation.canResumeMonitoring)
+    }
+
+    @Test
+    fun eventStreamWithoutUsableForegroundTransitionIsUnknown() {
+        val observation = ForegroundRecoveryReconciler.reconcile(
+            targets, sessionStarted, now,
+        ) {
+            sequenceOf(event(2_000L, "com.example.target", ForegroundEventTransition.OTHER))
         }
 
         assertEquals(ForegroundRecoveryResult.UNKNOWN, observation.result)
