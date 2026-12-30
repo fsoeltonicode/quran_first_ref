@@ -7,6 +7,7 @@ import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.data.local.FocusPreferencesStore
 import com.quranfirst.app.data.local.QuranFirstDatabase
+import com.quranfirst.app.data.local.RoomFocusSessionRepository
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
 import com.quranfirst.app.platform.android.security.AndroidKeystoreDatabasePassphraseProvider
 import java.util.concurrent.CompletableFuture
@@ -44,13 +45,18 @@ class QuranFirstApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         focusSessionStateStore = FocusSessionStateStore()
-        focusSessionController = FocusSessionController(packageName, focusSessionStateStore)
         focusPreferencesStore = FocusPreferencesStore(this)
         applicationWorker = Executors.newSingleThreadExecutor { task ->
             Thread(task, "QuranFirstApplicationWorker")
         }
 
         databaseReady = CompletableFuture()
+        val focusSessionRepository = RoomFocusSessionRepository(databaseReady)
+        focusSessionController = FocusSessionController(
+            ownPackageName = packageName,
+            runtimeStateStore = focusSessionStateStore,
+            repository = focusSessionRepository,
+        )
         applicationWorker.execute {
             try {
                 val database = QuranFirstDatabase.open(
