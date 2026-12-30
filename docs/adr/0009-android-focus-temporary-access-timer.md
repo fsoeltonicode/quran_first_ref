@@ -47,16 +47,17 @@ The real Quran activity orchestrator will call the same controller/service path 
 
 ### Process and reboot boundary
 
-The current prototype does **not** persist timer deadlines. ADR-0002 remains PROPOSED and ADR-0005 does not authorize Room, DataStore, another persistence library, boot receivers, or automatic service restart.
+The current prototype still keeps timer state in process memory and therefore does not yet recover it. ADR-0002 selects Room + DataStore in principle, but DEC-014/015 storage, encryption, backup, retention and deletion controls remain implementation gates.
 
-Consequently:
-- the timer deadline and configured duration preference exist only in the current app process and user-started service; after process recreation the duration returns to the 15-minute default unless the user changes it again;
-- process termination, force-stop or reboot does not restore a timer or silently create a new duration;
-- after process loss, Quran First must not claim that the old temporary access is still active or that focus restriction has been restored;
-- a new session requires an explicit user action and fresh capability/overlay reconciliation; and
-- persistent deadline and process/reboot recovery remain future work requiring the persistence ADR and lifecycle/policy review.
+Approved target behavior:
+- Same-boot process recreation restores the **same grant ID and original `elapsedRealtime()` deadline**. Remaining time is recalculated from that deadline; it is never reset to the configured duration.
+- After reboot, the old monotonic time base is invalid. Recovery uses the persisted original wall-clock deadline and boot identity to restore the same grant with reduced remaining time. It never creates a new grant.
+- If the original deadline has passed, the grant is EXPIRED. If the checkpoint is missing/corrupt/inconsistent, or wall time is earlier than the last durably observed wall time, fail closed and do not restore temporary access.
+- Wall-clock time is not tamper-proof across reboot. A clock adjustment that remains later than the last persisted observation may not be detectable; reboot recovery is therefore best-effort, not a security guarantee of exact elapsed time. Forward clock changes may expire access early.
+- A manual Force Stop must never be bypassed. Android may suppress automatic startup until the user manually launches Quran First. A later manual launch may reconcile only the original unexpired grant if no explicit Stop was recorded.
+- Explicit in-app/notification Stop deletes the active session/grant record and selected target identifiers. Task Manager stop, permission revocation and OEM/system controls are never evaded.
 
-This is an explicit prototype limitation, not a claim of recovery.
+The actual durable implementation, service restart and boot receiver remain blocked until ADR-0002 implementation details and DEC-014/015 are closed, followed by Android/OEM and distribution validation. Until then, the app must not claim timer recovery.
 
 ### Debug test entry point
 
