@@ -26,7 +26,7 @@ No DI framework, coroutine library, database, Gradle module, permission, SDK, se
 
 ## 2. Prototype behavior intentionally preserved
 
-- The developer test allowlist remains `com.whatsapp` and `com.shopee.id`.
+- Focus targets are selected explicitly by the user through the in-app launcher catalog governed by ADR-0008; no fixed developer allowlist is the active target-selection mechanism.
 - Session start still requires an explicit user action.
 - The foreground service still uses the approved prototype-only `specialUse` declaration and an ongoing notification with a Stop action.
 - UsageEvents are polled on a dedicated `HandlerThread` at the existing interval with the same bounded lookback and deduplication limit.
@@ -34,7 +34,7 @@ No DI framework, coroutine library, database, Gradle module, permission, SDK, se
 - Swiping Quran First from Recent Apps is not a Stop Session command.
 - Service remains `START_NOT_STICKY`; no automatic reboot or process-death recovery is added.
 - The manual overlay test remains explicitly user-triggered and Activity-lifecycle-bound.
-- No reading gate, Quran verification, access grant, timer, persistence, or dynamic app picker is added.
+- No reading gate, Quran verification, access grant, timer, or persistence is added. The in-app launcher catalog is a separately governed ADR-0008 prototype capability.
 
 ## 3. State and evidence boundaries
 
@@ -62,7 +62,11 @@ The single Compose smoke test remains in the Android instrumented-test source se
 
 ## 6. Validation record
 
-Update this section with the exact commit SHA and GitHub Actions run after the implementation commit has been built. Do not mark an instrumented/UI test as passed unless the runner actually executed it and produced a test result.
+- Implementation commit: `5dd60a7eb6c9567614c7a8917aafb271657e0076`.
+- GitHub Actions run #103: PASS for `clean lintDebug testDebugUnitTest assembleDebug` (54 actionable tasks; 53 executed, 1 up-to-date). [Actions run #103](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623).
+- Debug APK artifact: `quran-first-debug-103` (artifact ID `18243611872`), containing the APK, SHA-256 checksum and build metadata; build version `0.2.9` / version code `11`. [Download artifact](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623/artifacts/18243611872).
+- Optional Compose instrumentation job was SKIPPED on this push-triggered run; it is not recorded as passed.
+- Physical-device/OEM, permission-revocation, overlay visibility/touch/navigation, and process-death/reboot tests: NOT_RUN.
 
 
 ## 7. Follow-up validation update — 28 December 2026
@@ -75,8 +79,19 @@ The following Stage 1 follow-ups have since been addressed or re-scoped:
 
 Still open:
 - `ATTACHED` remains an app-level WindowManager result, not proof that the overlay was visibly rendered or fully consumed all input. Keep visibility evidence separate and do not overstate it.
-- Dedicated instrumentation tests for service/overlay lifecycle, process loss, permission revocation, and stale/missing UsageEvents remain required.
+- Dedicated instrumentation tests for service/overlay lifecycle, process loss, permission revocation, and stale-event freshness remain required. Runtime handling now transitions to LIMITED on unavailable or failing UsageEvents reads, but this behavior has not been validated on physical devices.
 - Focus runtime state and target selection remain process-local by design while ADR-0002 is proposed. No Room, DataStore, or other persistence technology was introduced.
 - Build 53 and one owner-reported physical device do not close the OEM/API matrix, Google Play FGS/Usage Access/overlay review, or zero-egress release audit.
 
 Do not label Stage 1 as fully production-complete. This update records prototype cleanup and remaining feasibility gates.
+
+
+## 8. Runtime failure consistency and safe shutdown — 30 December 2026
+
+- `FocusSessionController.markRuntimeLimited()` now publishes LIMITED to the same application-owned `FocusSessionStateStore` injected through the composition root. Runtime transitions that affect UI/service state are coordinated on the main thread.
+- Overlay show/hide failures and unavailable or failing UsageEvents reads stop automatic polling and transition the session to LIMITED. The service clears its transient target/display/event state during this transition.
+- An explicit Stop Session reports STOPPED and removes the foreground service only after overlay removal is confirmed. If cleanup cannot be confirmed, the session remains LIMITED, the foreground notification and Stop retry action remain available, and a new session is blocked until the shared state reports NOT_ATTACHED.
+- The UI mirrors overlay runtime status and disables session start while cleanup remains uncertain. Regression tests cover LIMITED publication, the blocked-start state, and the allowed retry after NOT_ATTACHED is confirmed.
+- The launcher catalog test now asserts the deterministic alphabetical ordering implemented by the coordinator.
+- CI evidence for these code changes: commit `5dd60a7eb6c9567614c7a8917aafb271657e0076`, Actions run #103 PASS, including lint, JVM unit tests and debug APK assembly. The APK artifact is linked in Section 6.
+- NOT_RUN: optional Compose instrumentation, physical-device/OEM matrix, actual overlay visibility/touch/navigation, permission revocation, force-stop/process-death and reboot scenarios. ADR-0005's `START_NOT_STICKY` behavior and no-persistence/no-automatic-restart decision remain unchanged. Google Play FGS, Usage Access, overlay and package-visibility policy review remains a separate release gate.
