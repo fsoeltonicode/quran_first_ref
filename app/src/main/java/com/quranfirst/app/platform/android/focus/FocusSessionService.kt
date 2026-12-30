@@ -21,12 +21,16 @@ import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.BlockingOverlayRuntimeStatus
 import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
+import com.quranfirst.app.application.focus.FocusSessionRestoreOutcome
+import com.quranfirst.app.application.focus.FocusSessionStartContext
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.application.focus.FocusTimerRuntimeStatus
 import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.application.focus.TemporaryAccessStartOutcome
 import com.quranfirst.app.platform.android.QuranFirstApplication
+import kotlinx.coroutines.runBlocking
+import java.util.UUID
 
 /**
  * Device-feasibility runtime only.
@@ -38,9 +42,9 @@ import com.quranfirst.app.platform.android.QuranFirstApplication
  * exercises a debug-only temporary-access timer through the same controller;
  * it does not verify Quran reading or qualify production Quran activity.
  *
- * START_NOT_STICKY is intentional: if Android kills the process, this prototype
- * does not silently recreate a session whose state has not been persisted and
- * reconciled. Force-stop never triggers a restart.
+ * The service is sticky only after a durable active-session checkpoint exists.
+ * A system process restart may restore that same record; Force Stop and Android
+ * Task Manager stop are detected through ApplicationExitInfo and suppress recovery.
  */
 class FocusSessionService : Service() {
     private lateinit var monitorThread: HandlerThread
@@ -84,21 +88,61 @@ class FocusSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSession()
-            ACTION_START_ACCESS_TIMER_TEST -> startTemporaryAccessTimerTest(startId)
+            ACTION_START_ACCESS_TIMER_TEST -> monitorHandler.post {
+                startTemporaryAccessTimerTest(startId)
+            }
             ACTION_START -> {
-                val packages = intent?.getStringArrayListExtra(EXTRA_TARGET_PACKAGES).orEmpty()
-                val labels = intent?.getStringArrayListExtra(EXTRA_TARGET_LABELS).orEmpty()
+                val packages = intent.getStringArrayListExtra(EXTRA_TARGET_PACKAGES).orEmpty()
+                val labels = intent.getStringArrayListExtra(EXTRA_TARGET_LABELS).orEmpty()
                 val selectedApps = packages.mapIndexed { index, packageName ->
                     SelectableTargetApp(
                         packageName = packageName,
                         displayName = labels.getOrNull(index).orEmpty(),
                     )
                 }
-                startSession(selectedApps)
+                if (enterForeground()) monitorHandler.post { startSession(selectedApps) }
+            }
+            ACTION_RECOVER_AFTER_REBOOT -> {
+                if (enterForeground()) monitorHandler.post { recoverActiveSession() }
+            }
+            null -> {
+                // START_STICKY restarts after ordinary system process death with
+                // a null intent. A Force Stop/Task Manager stop is not restarted.
+                if (enterForeground()) monitorHandler.post { recoverActiveSession() }
             }
             else -> stopSelf(startId)
         }
-        return START_NOT_STICKY
+        return START_STICKY
+    }
+
+    /** Called on the service main thread before any asynchronous DB work. */
+    private fun enterForeground(): Boolean {
+        createNotificationChannel()
+        if (!notificationsAvailable()) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            stopSelf()
+            return false
+        }
+        return try {
+            val notification = buildNotification(
+                "Memulihkan sesi Focus lokal. Memeriksa status perangkat.",
+                ongoing = true,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (_: Exception) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            stopSelf()
+            false
+        }
     }
 
     private fun startSession(selectedApps: List<SelectableTargetApp>) {
@@ -118,33 +162,6 @@ class FocusSessionService : Service() {
         }
 
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STARTING)
-        createNotificationChannel()
-        if (!notificationsAvailable()) {
-            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
-            stopSelf()
-            return
-        }
-
-        try {
-            val notification = buildNotification(
-                "Sesi uji aktif. Memantau aplikasi pilihan secara lokal.",
-                ongoing = true,
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (_: Exception) {
-            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
-            stopSelf()
-            return
-        }
-
         if (!FocusAccess.hasUsageAccess(this)) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi tidak aktif: izin Usage Access tidak tersedia.")
@@ -164,8 +181,26 @@ class FocusSessionService : Service() {
         targetDisplayNames = selectedApps.associate { app ->
             app.packageName to TargetAppPresentation.safeDisplayName(app.displayName, app.packageName)
         }
-        controller.start(targetPackages)
-        sessionStartMillis = System.currentTimeMillis()
+        val startedAtWallClock = System.currentTimeMillis()
+        try {
+            controller.start(
+                targetPackages = targetPackages,
+                context = FocusSessionStartContext(
+                    sessionId = UUID.randomUUID().toString(),
+                    startedAtWallClockMillis = startedAtWallClock,
+                    startedAtElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
+                    bootCount = currentBootCount(),
+                ),
+            )
+            runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(false) }
+        } catch (_: Exception) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            updateNotification("Sesi tidak dimulai: checkpoint terenkripsi gagal disimpan.")
+            monitorHandler.post { controller.markRuntimeLimited() }
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            return
+        }
+        sessionStartMillis = startedAtWallClock
         synchronized(seenEventKeysLock) { seenEventKeys.clear() }
         sessionRunning = true
         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
@@ -192,7 +227,13 @@ class FocusSessionService : Service() {
             return
         }
 
-        when (controller.startTemporaryAccess(SystemClock.elapsedRealtime())) {
+        when (
+            controller.startTemporaryAccess(
+                nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
+                nowWallClockMillis = System.currentTimeMillis(),
+                currentBootCount = currentBootCount(),
+            )
+        ) {
             TemporaryAccessStartOutcome.STARTED -> {
                 lastTimerNotificationMinute = null
                 val timer = stateStore.snapshot().accessTimerSnapshot
@@ -209,12 +250,21 @@ class FocusSessionService : Service() {
                 updateNotification("Timer tidak dimulai: pelepasan overlay belum dapat dipastikan.")
             TemporaryAccessStartOutcome.TIMER_ALREADY_ACTIVE ->
                 updateNotification("Timer akses sudah aktif. Timer tidak dapat dijeda atau diperpanjang.")
+            TemporaryAccessStartOutcome.STORAGE_FAILURE ->
+                transitionToLimited("Checkpoint timer gagal disimpan. Akses sementara tidak diaktifkan.")
         }
     }
 
     /** Reconcile on the existing monitor cycle; no separate scheduler is added. */
     private fun reconcileTemporaryAccessTimer() {
-        val tick = controller.reconcileAccessTimer(SystemClock.elapsedRealtime())
+        val tick = controller.reconcileAccessTimer(
+            nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
+            nowWallClockMillis = System.currentTimeMillis(),
+        )
+        if (tick.storageFailure) {
+            transitionToLimited("Penyimpanan timer gagal diperbarui. Status Focus menjadi terbatas.")
+            return
+        }
         if (tick.snapshot.status == FocusTimerRuntimeStatus.ACTIVE) {
             val remainingSeconds = tick.snapshot.remainingSeconds ?: 0L
             val remainingMinute = (remainingSeconds + 59L) / 60L
@@ -242,6 +292,87 @@ class FocusSessionService : Service() {
             }
         }
     }
+
+    /**
+     * Restore only the existing durable session/grant. The repository and
+     * controller run on the monitor worker; overlay reconciliation runs on main.
+     */
+    private fun recoverActiveSession() {
+        val app = application as QuranFirstApplication
+        val suppressed = runCatching {
+            runBlocking { app.focusPreferencesStore.recoverySuppressed.first() }
+        }.getOrElse { true }
+        if (suppressed) {
+            updateNotification("Pemulihan dibatalkan: sesi sebelumnya dihentikan pengguna. Mulai sesi baru secara manual.")
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            return
+        }
+        if (!FocusAccess.hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            updateNotification("Sesi tidak dipulihkan: izin Usage Access atau overlay belum tersedia.")
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            return
+        }
+
+        val outcome = controller.restoreActiveSession(
+            nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
+            nowWallClockMillis = System.currentTimeMillis(),
+            currentBootCount = currentBootCount(),
+        )
+        when (outcome) {
+            FocusSessionRestoreOutcome.NO_SESSION -> {
+                updateNotification("Tidak ada sesi Focus aktif yang dapat dipulihkan.")
+                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            }
+            FocusSessionRestoreOutcome.FAIL_CLOSED -> {
+                updateNotification("Sesi tidak dipulihkan: checkpoint tidak valid atau penyimpanan tidak tersedia. Tidak ada grant baru dibuat.")
+                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            }
+            FocusSessionRestoreOutcome.RESTORED,
+            FocusSessionRestoreOutcome.EXPIRED_GRANT -> {
+                // Remove any orphaned overlay before trusting the restored state.
+                mainHandler.post {
+                    val overlayResult = runCatching { overlayHost.hide() }
+                        .getOrElse { OverlayOperationResult.FAILED }
+                    monitorHandler.post {
+                        if (overlayResult != OverlayOperationResult.REMOVED &&
+                            overlayResult != OverlayOperationResult.ALREADY_REMOVED
+                        ) {
+                            controller.markRuntimeLimited()
+                            stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
+                            updateNotification("Sesi dipulihkan secara terbatas: status overlay lama tidak dapat dipastikan.")
+                            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                            return@post
+                        }
+                        stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+                        targetPackages = controller.current().targetPackages
+                        targetDisplayNames = targetPackages.associateWith { "Aplikasi pilihan" }
+                        sessionStartMillis = System.currentTimeMillis() - RECOVERY_EVENT_LOOKBACK_MILLIS
+                        synchronized(seenEventKeysLock) { seenEventKeys.clear() }
+                        sessionRunning = true
+                        stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+                        val timerText = if (outcome == FocusSessionRestoreOutcome.EXPIRED_GRANT) {
+                            "Grant lama telah kedaluwarsa. Focus aktif kembali."
+                        } else {
+                            val remaining = stateStore.snapshot().accessTimerSnapshot.remainingSeconds ?: 0L
+                            "Grant yang sama dipulihkan. Sisa waktu: ${formatRemaining(remaining)}."
+                        }
+                        updateNotification("$timerText Pemantauan lokal dilanjutkan.")
+                        monitorHandler.removeCallbacks(pollTask)
+                        monitorHandler.post(pollTask)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun currentBootCount(): Int =
+        runCatching {
+            android.provider.Settings.Global.getInt(
+                contentResolver,
+                android.provider.Settings.Global.BOOT_COUNT,
+            )
+        }.getOrDefault(-1).coerceAtLeast(0)
 
     private fun formatRemaining(totalSeconds: Long): String {
         val minutes = totalSeconds / 60L
@@ -355,8 +486,6 @@ class FocusSessionService : Service() {
         val cleanupResult = runCatching { overlayHost.hide() }
             .getOrElse { OverlayOperationResult.FAILED }
         stateStore.updateOverlayStatus(cleanupResult.toRuntimeStatus())
-        controller.markRuntimeLimited()
-
         val overlayClosed = cleanupResult == OverlayOperationResult.REMOVED ||
             cleanupResult == OverlayOperationResult.ALREADY_REMOVED
         val notificationMessage = if (overlayClosed) {
@@ -366,10 +495,14 @@ class FocusSessionService : Service() {
                 "Notifikasi tetap aktif agar Anda dapat mencoba penutupan kembali."
         }
         updateNotification(notificationMessage)
-
-        if (overlayClosed) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+        monitorHandler.post {
+            controller.markRuntimeLimited()
+            if (overlayClosed) {
+                mainHandler.post {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
         }
     }
 
@@ -466,14 +599,29 @@ class FocusSessionService : Service() {
             overlayResult == OverlayOperationResult.ALREADY_REMOVED
 
         if (overlayClosed) {
-            controller.stop()
-            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            monitorHandler.post {
+                try {
+                    runBlocking {
+                        (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
+                    }
+                    controller.stop(clearPersistedSession = true)
+                    stateStore.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
+                    mainHandler.post {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                } catch (_: Exception) {
+                    controller.markRuntimeLimited()
+                    stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+                    mainHandler.post {
+                        updateNotification("Sesi belum dapat dihentikan sepenuhnya: penghapusan checkpoint gagal. Notifikasi tetap tersedia; coba Hentikan sesi kembali.")
+                    }
+                }
+            }
         } else {
             // Never report STOPPED while the overlay may still be attached.
             // Keep the foreground Stop action available for another attempt.
-            controller.markRuntimeLimited()
+            monitorHandler.post { controller.markRuntimeLimited() }
             updateNotification(
                 "Sesi dibatasi: gerbang fokus belum dapat dipastikan tertutup. " +
                     "Gunakan Hentikan sesi kembali untuk mencoba penutupan ulang.",
@@ -488,15 +636,12 @@ class FocusSessionService : Service() {
             .getOrElse { OverlayOperationResult.FAILED }
         stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
 
-        val previousStatus = stateStore.snapshot().sessionStatus
-        if (previousStatus == FocusSessionRuntimeStatus.RUNNING ||
-            previousStatus == FocusSessionRuntimeStatus.STARTING
-        ) {
-            controller.markRuntimeLimited()
-        }
-
+        // Do not delete or rewrite the durable checkpoint here. Android may
+        // destroy this process during ordinary recovery; only explicit Stop
+        // clears the persisted session. System process death normally has no
+        // onDestroy callback at all.
         monitorThread.quitSafely()
-        controller.stop()
+        controller.stop(clearPersistedSession = false)
         clearSessionSelection()
         super.onDestroy()
     }
@@ -582,12 +727,14 @@ class FocusSessionService : Service() {
         private const val ACTION_START = "com.quranfirst.app.focus.action.START"
         private const val ACTION_STOP = "com.quranfirst.app.focus.action.STOP"
         private const val ACTION_START_ACCESS_TIMER_TEST = "com.quranfirst.app.focus.action.START_ACCESS_TIMER_TEST"
+        private const val ACTION_RECOVER_AFTER_REBOOT = "com.quranfirst.app.focus.action.RECOVER_AFTER_REBOOT"
         private const val CHANNEL_ID = "quran_first_focus_session"
         private const val NOTIFICATION_ID = 4107
         private const val STOP_REQUEST_CODE = 4108
         private const val OPEN_REQUEST_CODE = 4109
         private const val POLL_INTERVAL_MILLIS = 1_000L
         private const val EVENT_LOOKBACK_MILLIS = 5_000L
+        private const val RECOVERY_EVENT_LOOKBACK_MILLIS = 24 * 60 * 60 * 1_000L
         private const val MAX_SEEN_EVENTS = 128
         private const val NON_TARGET_FOREGROUND_MARKER = "NON_TARGET_FOREGROUND_EVENT"
         private const val EXTRA_TARGET_PACKAGES = "com.quranfirst.app.focus.extra.TARGET_PACKAGES"
@@ -615,6 +762,17 @@ class FocusSessionService : Service() {
                     EXTRA_TARGET_LABELS,
                     ArrayList(orderedApps.map { it.displayName }),
                 )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun requestRecovery(context: Context) {
+            val intent = Intent(context, FocusSessionService::class.java).apply {
+                action = ACTION_RECOVER_AFTER_REBOOT
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
