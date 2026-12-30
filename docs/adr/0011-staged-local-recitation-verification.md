@@ -1,6 +1,6 @@
 # ADR-0011: Staged Local Quran Recitation Verification Architecture
 
-- **Status:** PROPOSED — architecture direction for the feasibility experiment; not production approval
+- **Status:** ACCEPTED — staged architecture direction approved by the product owner on 31 December 2026; not production approval
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner; ML/Android engineering; qualified Quran reviewers for pronunciation and tajwid scope
 - **Scope:** `feat/ai-local-evaluation` feasibility architecture
@@ -16,7 +16,7 @@ The AI branch currently contains specifications and evaluation records, but no a
 
 ## Decision
 
-Adopt the following **proposed staged architecture**, subject to product-owner approval before implementation of unresolved technology choices.
+Adopt the following **staged architecture** as the approved product direction. This acceptance does not approve unresolved technology choices, model/runtime dependencies, production qualification, or feature enablement.
 
 ### 1. Stage capabilities independently
 
