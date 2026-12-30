@@ -27,7 +27,7 @@ The timer starts only when the Focus Session Controller confirms the app-owned r
 - A delayed service poll does not extend access; reconciliation compares the current monotonic clock against the deadline.
 - At expiry, a selected target already observed in the foreground causes an overlay-show request. Otherwise, the next selected-target foreground observation causes it.
 - There is no pause or extension action.
-- The timer deadline and duration choice are not persisted. Process termination, force-stop or reboot does not restore the previous timer, grant a fresh duration, or prove that focus has been restored. The duration setting returns to the 15-minute default after process recreation. A new session requires explicit user action and fresh capability/overlay reconciliation.
+- Current source still keeps the timer and duration choice in process memory; the durable implementation is NOT_IMPLEMENTED. The approved target policy is to restore the same original deadline after ordinary system process death and reboot, never a fresh duration. Reboot recovery uses the original wall-clock deadline because the monotonic time base resets. Force Stop, Android Task Manager stop and explicit Stop are never bypassed; after these stops, a manual app launch requires a fresh explicit Focus start and the old grant is not resumed. No recovery may be claimed until Room persistence, key protection, backup exclusions, service lifecycle and device validation are complete.
 - The debug simulation is not Quran verification, does not write Quran progress and is not an allowed production qualification shortcut.
 - Overlay remains a best-effort screen-level barrier, not OS-level app suspension or an unbypassable lock.
 
