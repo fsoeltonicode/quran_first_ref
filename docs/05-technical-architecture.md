@@ -423,8 +423,8 @@ The architecture rules above do **not** approve every framework or implementatio
 - Local persistence choice and schema/migration approach (Room and DataStore are candidates, not yet approved).
 - Database encryption, Android Keystore integration, backup/restore and deletion mechanics.
 - Timer deadline persistence and recovery across reboot/clock changes.
-- Microphone capture format, preprocessing and audio-buffer lifecycle details.
-- ASR model/runtime, quantization, model asset distribution and any native libraries.
+- Android microphone capture implementation, preprocessing, input-quality thresholds and audio-buffer lifecycle details. The Stage A verifier boundary is fixed at mono 16 kHz Float32 PCM by Document 8.
+- Exact Tilawa Android SDK/runtime version, quantization, model asset packaging and any native libraries. DEC-025 sets candidate priority only; no SDK/runtime integration is approved.
 - Minimum Android API, target API at release, and permitted foreground execution model.
 
 An AI agent must not resolve these choices by installing a dependency and coding first. It must produce a short ADR under `docs/adr/`, identify options and trade-offs, and obtain owner approval.
@@ -461,7 +461,7 @@ The following candidate choices are documented separately. All remain **PROPOSED
 - [ADR-0001 — UI: Jetpack Compose + Material 3](adr/0001-ui-framework-jetpack-compose.md) — APPROVED FOR PROTOTYPE; production validation pending
 - [ADR-0002 — Local persistence: Room + DataStore](adr/0002-local-persistence-room-datastore.md) — PROPOSED
 - [ADR-0003 — Dependency injection: Manual constructor injection first](adr/0003-dependency-injection-manual-constructor.md) — PROPOSED
-- [ADR-0004 — Local AI runtime: sherpa-onnx / ONNX Runtime](adr/0004-on-device-ai-runtime-sherpa-onnx.md) — PROPOSED
+- [ADR-0004 — Local AI runtime: sherpa-onnx / ONNX Runtime](adr/0004-on-device-ai-runtime-sherpa-onnx.md) — HISTORICAL PROPOSAL; superseded as Stage A primary candidate by DEC-025
 - [ADR-0005 — Android focus runtime and session lifecycle](adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
 - [ADR-0009 — Android Focus temporary-access timer](adr/0009-android-focus-temporary-access-timer.md) — ACCEPTED FOR DEVICE-FEASIBILITY PROTOTYPE ONLY; persistent recovery remains gated
 - [ADR-0010 — Focus session persistence and recovery](adr/0010-focus-session-persistence-and-recovery.md) — PROPOSED; no persistence or recovery implementation authorized
