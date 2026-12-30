@@ -124,16 +124,16 @@ class TilawaLocalRecitationVerifier(
                     }
                 }
 
-                var expectedSequence: Long? = null
+                var lastSequence: Long? = null
                 var totalSamples = 0L
                 audio.collect { chunk ->
-                    validateChunk(chunk, expectedSequence, totalSamples)
+                    validateChunk(chunk, lastSequence, totalSamples)
                     // pushAudio is suspendable and runs away from the real-time capture callback.
                     activeSession.pushAudio(
                         samples = chunk.samples,
                         sampleRate = VerificationAudioContract.SAMPLE_RATE_HZ,
                     )
-                    expectedSequence = chunk.sequenceNumber + 1
+                    lastSequence = chunk.sequenceNumber
                     totalSamples += chunk.samples.size
                 }
 
@@ -363,9 +363,9 @@ class TilawaLocalRecitationVerifier(
         ),
     )
 
-    private fun validateChunk(chunk: AudioChunk, expectedSequence: Long?, totalSamples: Long) {
-        require(expectedSequence == null || chunk.sequenceNumber == expectedSequence) {
-            "Audio chunk sequence is not contiguous."
+    private fun validateChunk(chunk: AudioChunk, lastSequence: Long?, totalSamples: Long) {
+        require(lastSequence == null || chunk.sequenceNumber > lastSequence) {
+            "Audio chunk sequence must be strictly increasing."
         }
         val expectedOffsetMs = totalSamples * 1_000L / VerificationAudioContract.SAMPLE_RATE_HZ
         require(chunk.offsetMs == expectedOffsetMs) { "Audio chunk offset is not contiguous." }
