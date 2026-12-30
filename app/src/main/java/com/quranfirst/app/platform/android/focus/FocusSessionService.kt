@@ -23,9 +23,9 @@ import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
 import com.quranfirst.app.application.focus.FocusSessionStateStore
+import com.quranfirst.app.application.focus.FocusTimerRuntimeStatus
 import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.application.focus.TemporaryAccessStartOutcome
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import com.quranfirst.app.platform.android.QuranFirstApplication
 
 /**
@@ -215,7 +215,7 @@ class FocusSessionService : Service() {
     /** Reconcile on the existing monitor cycle; no separate scheduler is added. */
     private fun reconcileTemporaryAccessTimer() {
         val tick = controller.reconcileAccessTimer(SystemClock.elapsedRealtime())
-        if (tick.snapshot.status == FocusAccessTimerStatus.ACTIVE) {
+        if (tick.snapshot.status == FocusTimerRuntimeStatus.ACTIVE) {
             val remainingSeconds = tick.snapshot.remainingSeconds ?: 0L
             val remainingMinute = (remainingSeconds + 59L) / 60L
             if (lastTimerNotificationMinute != remainingMinute) {
