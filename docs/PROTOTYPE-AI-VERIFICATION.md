@@ -45,7 +45,29 @@ An unconstrained language model must not autocorrect a learner's utterance to th
 
 ## 4. Candidate evaluation strategy
 
-### 4.1 Stage A — compact Quran-specific ASR baseline
+### 4.1 Approved Stage A shortlist — primary and comparator
+
+The product owner approved the following shortlist on 31 December 2026 (DEC-026):
+
+1. **Primary:** Tilawa v6 — Quran-specific streaming recitation tracking and verification candidate.
+2. **Independent comparator:** Abdou Quran-ASR Small — Quran-specific ASR transcript baseline.
+
+This is a feasibility shortlist only. It does not select a production model or approve an exact checkpoint, SDK, runtime, dependency, license, dataset, or threshold. DEC-010 remains OPEN.
+
+Before inference:
+- Pin exact model/SDK releases, source commits, artifact URLs, tokenizer/reference assets, and SHA-256 hashes.
+- Review the Tilawa Android SDK's experimental status, minimum Android API, transitive/native dependencies, manifest permissions, telemetry defaults, asset downloads, and local storage. Explicitly disable telemetry and verify the absence of outbound audio, transcripts, passage positions, stable identifiers, and other user-linked data.
+- Review Abdou Small's exact checkpoint, tokenizer/vocabulary, code, training-data provenance, license, and conversion/quantization terms independently.
+- Select a local runtime only through a separate approved ADR. sherpa-onnx remains a candidate, not an approved dependency.
+- Use only synthetic or rights-cleared smoke fixtures until dataset governance permits human recordings.
+
+Tilawa's event-oriented phoneme/word-position/checker outputs and Abdou's transcript output are not directly interchangeable. Define a shared passage/content task and evaluate task-appropriate metrics; do not compare vendor-reported benchmark numbers as a head-to-head result. Neither Stage A candidate is a tajwid or pronunciation qualification authority.
+
+### 4.2 Stage B — controlled comparative baseline
+
+Compare Tilawa v6 and Abdou Quran-ASR Small on the same approved development and held-out partitions, passage definitions, audio conditions, and target Android device classes. Report content coverage, order, omission/insertion/substitution/repetition/incomplete-passage behavior, uncertainty, false flags, latency, memory, package size, and offline/network evidence. Preserve each system's native outputs in the controlled environment; commit only non-sensitive aggregate metadata.
+
+
 
 Pilot Abdou/quran-asr-tiny and compare with Abdou/quran-asr-small, subject to exact revision and artifact review. A declared permissive model license is a useful lead, not complete clearance.
 
