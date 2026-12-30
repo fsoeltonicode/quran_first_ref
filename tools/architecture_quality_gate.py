@@ -160,6 +160,45 @@ def main() -> int:
     if "controller.isOverlayCommandCurrent(" not in service:
         fail("Android Focus service must validate queued overlay commands through the controller.")
 
+    timer_domain = domain / "focus" / "FocusAccessTimer.kt"
+    if not timer_domain.exists():
+        fail("Pure Kotlin Focus access timer domain component is missing.")
+    else:
+        timer_imports = imports_in(timer_domain)
+        if any(imported == "android" or imported.startswith(("android.", "androidx.")) for imported in timer_imports):
+            fail("Focus access timer domain must not depend on Android APIs.")
+        timer_source = timer_domain.read_text(encoding="utf-8")
+        if "System.currentTimeMillis" in timer_source or "SystemClock" in timer_source:
+            fail("The timer domain must receive monotonic time as an input, not call platform clocks.")
+        if "deadlineElapsedRealtimeMillis" not in timer_source or "FocusAccessTimerStatus.INTERRUPTED" not in timer_source:
+            fail("Timer domain must expose a deadline and an explicit interrupted state.")
+
+    controller_source = (application / "focus" / "FocusSessionController.kt").read_text(encoding="utf-8")
+    for required_timer_rule in (
+        "FocusSessionRuntimeStatus.RUNNING",
+        "FocusPhase.FOCUSING",
+        "BlockingOverlayRuntimeStatus.NOT_ATTACHED",
+        "startTemporaryAccess(",
+        "reconcileAccessTimer(",
+    ):
+        if required_timer_rule not in controller_source:
+            fail(f"Focus Session Controller is missing timer guard/reconciliation: {required_timer_rule}")
+
+    if "SystemClock.elapsedRealtime()" not in service or "reconcileTemporaryAccessTimer()" not in service:
+        fail("Android service must reconcile the domain deadline using elapsed realtime.")
+    if "ACTION_START_ACCESS_TIMER_TEST" not in service:
+        fail("Debug timer exercise must be routed through the existing Focus service.")
+
+    coordinator_source = (application / "focus" / "FocusPrototypeCoordinator.kt").read_text(encoding="utf-8")
+    if "private val allowTimerTest: Boolean = false" not in coordinator_source:
+        fail("Timer simulation must be disabled by default at the application coordinator.")
+    application_root = (JAVA_ROOT / "platform" / "android" / "QuranFirstApplication.kt").read_text(encoding="utf-8")
+    if "allowTimerTest = BuildConfig.DEBUG" not in application_root:
+        fail("Timer simulation must be enabled only from the Android debug build configuration.")
+    main_activity = (JAVA_ROOT / "MainActivity.kt").read_text(encoding="utf-8")
+    if "showTimerTestControls = BuildConfig.DEBUG" not in main_activity:
+        fail("Timer simulation UI must be hidden outside debug builds.")
+
     if ERRORS:
         print("ARCHITECTURE QUALITY GATE: FAILED")
         for error in ERRORS:
@@ -174,6 +213,7 @@ def main() -> int:
     print("- Pinned dependencies and telemetry SDK prohibition")
     print("- APK version metadata derived from Android build output")
     print("- Focus commands validated through the application controller")
+    print("- Monotonic timer domain, controller release guards and debug-only test control")
     return 0
 
 
