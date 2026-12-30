@@ -79,8 +79,18 @@ class FocusAccessTimer {
         nowElapsedRealtimeMillis: Long,
     ): FocusAccessTimerSnapshot {
         require(durationMinutes in AVAILABLE_DURATION_MINUTES)
+        require(nowElapsedRealtimeMillis >= 0L) {
+            "Waktu monotonik tidak boleh negatif."
+        }
         require(originalDeadlineElapsedRealtimeMillis > nowElapsedRealtimeMillis)
-        val remainingMillis = originalDeadlineElapsedRealtimeMillis - nowElapsedRealtimeMillis
+        val durationMillis = Math.multiplyExact(durationMinutes.toLong(), MILLIS_PER_MINUTE)
+        val remainingMillis = Math.subtractExact(
+            originalDeadlineElapsedRealtimeMillis,
+            nowElapsedRealtimeMillis,
+        )
+        require(remainingMillis <= durationMillis) {
+            "Sisa waktu pemulihan tidak boleh melebihi durasi grant."
+        }
         currentSnapshot = FocusAccessTimerSnapshot(
             status = FocusAccessTimerStatus.ACTIVE,
             durationMinutes = durationMinutes,
