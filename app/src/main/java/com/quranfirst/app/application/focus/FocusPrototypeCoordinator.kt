@@ -1,5 +1,8 @@
 package com.quranfirst.app.application.focus
 
+import com.quranfirst.app.domain.focus.FocusAccessTimer
+import com.quranfirst.app.domain.focus.FocusAccessTimerSnapshot
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executor
 
@@ -80,6 +83,10 @@ interface FocusPrototypeGateway {
     fun showManualOverlay(onDismiss: () -> Unit): ManualOverlayTestOutcome
     fun removeManualOverlay(): Boolean
     fun exportDiagnostic(destination: String, snapshot: FocusDiagnosticSnapshot): Result<Unit>
+
+    /** Debug-only prototype hook; never represents a real Quran verification result. */
+    fun startTemporaryAccessTimerTest(): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Timer test is not available."))
 }
 
 data class FocusPrototypeUiState(
@@ -92,6 +99,9 @@ data class FocusPrototypeUiState(
     val targetAppPickerOpen: Boolean = false,
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
+    val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
+    val accessTimerSnapshot: FocusAccessTimerSnapshot = FocusAccessTimerSnapshot(),
+    val accessTimerMessage: String = "Timer belum dimulai.",
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
     val focusProbeMessage: String = "Belum ada pengujian deteksi aplikasi.",
@@ -136,13 +146,23 @@ data class FocusPrototypeUiState(
                 focusOverlayRuntimeStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED ->
                 "Sesi sebelumnya belum dapat dipastikan berhenti. Gunakan Hentikan sesi pada notifikasi sebelum memulai kembali."
             selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
-            !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi fokus uji."
-            !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi fokus uji."
+            !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi uji."
+            !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi uji."
             focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STARTING ->
                 "Sesi sedang aktif atau dimulai. Hentikan sesi sebelum mengubah pilihan."
             else -> focusSessionMessage
         }
+
+    val canChangeAccessDuration: Boolean
+        get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STOPPED &&
+            accessTimerSnapshot.status != FocusAccessTimerStatus.ACTIVE
+
+    /** Coarse UI eligibility; the controller performs the authoritative state/release checks. */
+    val canSimulateTemporaryAccess: Boolean
+        get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING &&
+            focusOverlayRuntimeStatus == BlockingOverlayRuntimeStatus.NOT_ATTACHED &&
+            accessTimerSnapshot.status != FocusAccessTimerStatus.ACTIVE
 }
 
 /**
@@ -154,30 +174,46 @@ class FocusPrototypeCoordinator(
     private val gateway: FocusPrototypeGateway,
     private val sessionStateStore: FocusSessionStateStore,
     private val worker: Executor = Executor { command -> command.run() },
+    private val allowTimerTest: Boolean = false,
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
     private val diagnosticRecorder = FocusDiagnosticRecorder()
 
     @Volatile
+    private var lastDiagnosticRuntimeSnapshot = sessionStateStore.snapshot()
+
+    @Volatile
     private var currentState = FocusPrototypeUiState(
         focusSessionMessage = sessionMessage(sessionStateStore.snapshot()),
         focusSessionRuntimeStatus = sessionStateStore.snapshot().sessionStatus,
         focusOverlayRuntimeStatus = sessionStateStore.snapshot().overlayStatus,
+        accessDurationMinutes = sessionStateStore.snapshot().accessDurationMinutes,
+        accessTimerSnapshot = sessionStateStore.snapshot().accessTimerSnapshot,
+        accessTimerMessage = timerMessage(sessionStateStore.snapshot().accessTimerSnapshot),
     )
 
     @Suppress("unused")
     private val runtimeSubscription = sessionStateStore.observe { runtime ->
-        recordDiagnosticEvent(
-            "FOCUS_RUNTIME_STATE",
-            runtime.sessionStatus.name,
-            "Overlay runtime status: " + runtime.overlayStatus.name + ".",
-        )
+        val previous = lastDiagnosticRuntimeSnapshot
+        if (previous.sessionStatus != runtime.sessionStatus ||
+            previous.overlayStatus != runtime.overlayStatus
+        ) {
+            recordDiagnosticEvent(
+                "FOCUS_RUNTIME_STATE",
+                runtime.sessionStatus.name,
+                "Overlay runtime status: " + runtime.overlayStatus.name + ".",
+            )
+        }
+        lastDiagnosticRuntimeSnapshot = runtime
         updateState {
             it.copy(
                 focusSessionMessage = sessionMessage(runtime),
                 focusSessionRuntimeStatus = runtime.sessionStatus,
                 focusOverlayRuntimeStatus = runtime.overlayStatus,
+                accessDurationMinutes = runtime.accessDurationMinutes,
+                accessTimerSnapshot = runtime.accessTimerSnapshot,
+                accessTimerMessage = timerMessage(runtime.accessTimerSnapshot),
             )
         }
     }
@@ -246,6 +282,48 @@ class FocusPrototypeCoordinator(
     fun rejectOwnAppSelection() = targetAppSelectionCoordinator.rejectOwnAppSelection()
     fun setTargetAppSelected(packageName: String, selected: Boolean) =
         targetAppSelectionCoordinator.setTargetAppSelected(packageName, selected)
+
+    fun setAccessDurationMinutes(minutes: Int) {
+        if (sessionStateStore.updateAccessDurationMinutes(minutes)) {
+            recordDiagnosticEvent("FOCUS_TIMER_DURATION", "UPDATED", "Durasi akses diperbarui.")
+            updateState {
+                it.copy(accessTimerMessage = "Durasi akses " + minutes + " menit digunakan untuk sesi berikutnya.")
+            }
+        } else {
+            updateState {
+                it.copy(accessTimerMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.")
+            }
+        }
+    }
+
+    /**
+     * This action is enabled only by the DEBUG composition root and is not a
+     * qualification shortcut. It exercises the same guarded controller path
+     * while Quran reading/verification is not yet implemented.
+     */
+    fun simulateQualifiedActivityForTimerTest() {
+        if (!allowTimerTest) return
+        if (!state().canSimulateTemporaryAccess) {
+            updateState {
+                it.copy(accessTimerMessage = "Simulasi belum tersedia: pastikan sesi aktif dan gerbang fokus sudah terlepas.")
+            }
+            return
+        }
+        recordDiagnosticEvent("FOCUS_TIMER_TEST", "START_REQUESTED", "Simulasi akses sementara untuk uji debug.")
+        gateway.startTemporaryAccessTimerTest()
+            .onSuccess {
+                recordDiagnosticEvent("FOCUS_TIMER_TEST", "STARTED", "Permintaan simulasi timer dikirim melalui service.")
+                updateState {
+                    it.copy(accessTimerMessage = "Simulasi akses sementara diminta. Countdown aktif setelah controller mengonfirmasi syarat pelepasan.")
+                }
+            }
+            .onFailure {
+                recordDiagnosticEvent("FOCUS_TIMER_TEST", "REJECTED", "Controller atau service menolak simulasi timer.")
+                updateState {
+                    it.copy(accessTimerMessage = "Timer belum dimulai. Pastikan sesi aktif, aplikasi target tidak sedang tertutup overlay, dan izin masih tersedia.")
+                }
+            }
+    }
 
     fun probeForegroundEvent() {
         val current = state()
@@ -603,6 +681,18 @@ class FocusPrototypeCoordinator(
         }
         observers.forEach { observer -> runCatching { observer(updated) } }
     }
+
+    private fun timerMessage(snapshot: FocusAccessTimerSnapshot): String =
+        when (snapshot.status) {
+            FocusAccessTimerStatus.IDLE ->
+                "Timer belum aktif. Waktu akses dimulai setelah syarat pelepasan Focus terkonfirmasi."
+            FocusAccessTimerStatus.ACTIVE ->
+                "Akses sementara aktif."
+            FocusAccessTimerStatus.EXPIRED ->
+                "Waktu akses habis. Focus kembali ke kondisi pembatasan."
+            FocusAccessTimerStatus.INTERRUPTED ->
+                "Timer terputus. Sesi berikutnya memerlukan tindakan mulai manual dan pemeriksaan ulang."
+        }
 
     private fun sessionMessage(runtime: FocusSessionRuntimeSnapshot): String =
         when (runtime.sessionStatus) {
