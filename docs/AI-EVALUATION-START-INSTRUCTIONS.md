@@ -33,14 +33,16 @@ Read:
 6. `docs/PROTOTYPE-AI-VERIFICATION.md`
 7. `docs/10-testing-release-plan.md`
 8. `docs/RESEARCH-REFERENCES.md`
-9. `docs/AI-EVALUATION-HANDOFF.md`
-10. `docs/AI-EVALUATION-LOG.md`
+9. `docs/AI-EVALUATION-PHASE-0.md`
+10. `docs/adr/0011-staged-local-recitation-verification.md`
+11. `docs/AI-EVALUATION-HANDOFF.md`
+12. `docs/AI-EVALUATION-LOG.md`
 
 Also read any applicable ADR and verify its current status. If a required file is missing or unreadable, report that instead of assuming its contents.
 
 ### 3. Stay within the AI experiment
 
-The purpose is to establish whether local Quran passage/content evaluation is feasible. Do not:
+The long-term product direction includes both passage/content evaluation and pronunciation/tajwid assistance, built in stages. Stage 1 is passage/content and sequence evaluation. Stage 2 is separate pronunciation/tajwid research with feature-specific expert labels and validation. The purpose of this branch is to establish feasibility without claiming that ASR judges tajwid. Do not:
 - implement Android app selection, Usage Access, foreground monitoring, overlays, or Focus service behavior;
 - let a verifier result unlock apps, start timers, or alter production verified progress;
 - treat ASR text matching as proof of pronunciation or tajwid correctness;
@@ -55,14 +57,15 @@ At the time this instruction was written:
 - DEC-010 model/runtime baseline is OPEN.
 - DEC-011 qualification policy is BLOCKED.
 - DEC-012 false-qualified threshold and challenge-set design is BLOCKED.
-- DEC-013 tajwid/pronunciation features are DEFERRED.
+- DEC-013 tajwid/pronunciation features are DEFERRED for initial enablement; the product owner's staged long-term direction is recorded in ADR-0011. Do not enable unvalidated features.
 - DEC-017 prohibits remote analytics/crash reporting/ads and outbound user-linked data.
+- ADR-0011 is PROPOSED. It is not approval to add a model/runtime or other dependency.
 
 Re-read the live register before every decision. Do not silently change statuses or implement a proposed model/runtime/SDK without the required approval.
 
 ### 5. Follow the staged evaluation protocol
 
-Use `docs/PROTOTYPE-AI-VERIFICATION.md` as the detailed protocol:
+Complete `docs/AI-EVALUATION-PHASE-0.md` and obtain the required ADR approval first. Then use `docs/PROTOTYPE-AI-VERIFICATION.md` as the detailed protocol:
 
 - Stage A: pin model/runtime/assets, checksums, license and provenance; run offline smoke tests.
 - Stage B: compare candidate baselines on identical partitions and report content and resource metrics.
@@ -99,6 +102,8 @@ These are prototype recommendations only. They do not authorize public release, 
 ### 8. Make changes and deliver
 
 - Implement only the scope explicitly requested, on `feat/ai-local-evaluation`.
+- Do not copy Android Focus source or treat its Android CI workflow as AI evaluation evidence.
+- Do not start Stage A until Phase 0 exit conditions and the relevant ADR approvals are met.
 - Use the approved controlled evaluation environment for private/offline device tests. Use GitHub Actions only where a compatible workflow is actually configured.
 - Record non-sensitive findings in `docs/AI-EVALUATION-LOG.md`.
 - Keep Focus logs and session instructions on the Android Focus branch.
