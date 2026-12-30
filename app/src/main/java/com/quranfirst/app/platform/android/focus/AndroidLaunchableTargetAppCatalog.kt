@@ -11,6 +11,53 @@ import com.quranfirst.app.application.focus.SelectableTargetApp
 import java.io.ByteArrayOutputStream
 
 /**
+ * Resolves a launcher label without mistaking ResolveInfo's component-name
+ * fallback for a friendly application label.
+ */
+internal object LaunchableTargetAppLabel {
+    const val MISSING_LABEL = "Nama aplikasi tidak tersedia"
+
+    fun resolve(
+        activityLabel: String?,
+        applicationLabel: String?,
+        packageName: String,
+        activityClassName: String,
+    ): String {
+        return clean(activityLabel, packageName, activityClassName)
+            ?: clean(applicationLabel, packageName, activityClassName)
+            ?: MISSING_LABEL
+    }
+
+    private fun clean(
+        raw: String?,
+        packageName: String,
+        activityClassName: String,
+    ): String? {
+        val value = raw
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(80)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+
+        val fullActivityClassName = when {
+            activityClassName.isBlank() -> ""
+            activityClassName.startsWith(".") -> packageName + activityClassName
+            !activityClassName.contains(".") -> "$packageName.$activityClassName"
+            else -> activityClassName
+        }
+
+        if (value.equals(packageName, ignoreCase = true) ||
+            (fullActivityClassName.isNotBlank() &&
+                value.equals(fullActivityClassName, ignoreCase = true))
+        ) {
+            return null
+        }
+        return value
+    }
+}
+
+/**
  * Loads launcher entries for the in-app Focus target picker.
  *
  * This is deliberately invoked only when the user opens the picker. Results
@@ -36,35 +83,67 @@ internal class AndroidLaunchableTargetAppCatalog(context: Context) {
                 return@forEach
             }
 
+            val activityClassName = activityInfo.name.orEmpty()
             val activityLabel = runCatching {
-                resolveInfo.loadLabel(packageManager)?.toString()?.trim()
-                    ?.takeIf { it.isNotBlank() }
+                resolveInfo.loadLabel(packageManager)?.toString()
             }.getOrNull()
             val applicationLabel = runCatching {
-                packageManager.getApplicationLabel(activityInfo.applicationInfo)
-                    ?.toString()?.trim()?.takeIf { it.isNotBlank() }
+                packageManager.getApplicationLabel(activityInfo.applicationInfo)?.toString()
             }.getOrNull()
-            val displayName = activityLabel ?: applicationLabel ?: packageName
+            val displayName = LaunchableTargetAppLabel.resolve(
+                activityLabel = activityLabel,
+                applicationLabel = applicationLabel,
+                packageName = packageName,
+                activityClassName = activityClassName,
+            )
 
-            val icon = runCatching { resolveInfo.loadIcon(packageManager) }.getOrNull()
-            val iconPngBase64 = drawableToPngBase64(icon)
+            // ResolveInfo.loadIcon() returns Android's generic default activity
+            // icon when no icon resource exists. Treat that as missing metadata
+            // so the UI uses its neutral initials fallback instead of implying
+            // that the generic system icon is the app's native icon.
+            val iconPngBase64 = loadIconPngBase64(
+                resolveInfo = resolveInfo,
+                activityInfo = activityInfo,
+                packageManager = packageManager,
+            )
             byPackage[packageName] = SelectableTargetApp(
                 packageName = packageName,
                 displayName = displayName,
-                activityClassName = activityInfo.name.orEmpty(),
+                activityClassName = activityClassName,
                 iconPngBase64 = iconPngBase64,
-                metadataComplete = (activityLabel ?: applicationLabel) != null && iconPngBase64.isNotBlank(),
+                metadataComplete = displayName != LaunchableTargetAppLabel.MISSING_LABEL &&
+                    iconPngBase64.isNotBlank(),
             )
         }
 
         return byPackage.values.sortedBy { it.displayName.lowercase() }
     }
 
+    private fun loadIconPngBase64(
+        resolveInfo: android.content.pm.ResolveInfo,
+        activityInfo: android.content.pm.ActivityInfo,
+        packageManager: android.content.pm.PackageManager,
+    ): String {
+        val iconResource = runCatching { resolveInfo.getIconResource() }.getOrDefault(0)
+        if (iconResource == 0) return ""
+
+        val iconLoaders: List<() -> Drawable?> = listOf(
+            { resolveInfo.loadIcon(packageManager) },
+            { activityInfo.loadIcon(packageManager) },
+            { activityInfo.applicationInfo.loadIcon(packageManager) },
+        )
+        return iconLoaders.firstNotNullOfOrNull { load ->
+            runCatching { load() }.getOrNull()
+                ?.let(::drawableToPngBase64)
+                ?.takeIf { it.isNotBlank() }
+        }.orEmpty()
+    }
+
     private fun drawableToPngBase64(source: Drawable?): String {
         if (source == null) return ""
-        val drawable = runCatching {
-            source.constantState?.newDrawable()?.mutate() ?: source.mutate()
-        }.getOrNull() ?: return ""
+        // Each icon is freshly loaded from ResolveInfo; mutate that instance
+        // directly instead of cloning a resource Drawable without its Resources.
+        val drawable = runCatching { source.mutate() }.getOrNull() ?: return ""
 
         val bitmap = runCatching {
             Bitmap.createBitmap(ICON_SIZE_PX, ICON_SIZE_PX, Bitmap.Config.ARGB_8888)
