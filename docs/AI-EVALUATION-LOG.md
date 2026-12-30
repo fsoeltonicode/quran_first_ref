@@ -151,9 +151,9 @@ Any outcome must identify evidence, versions, test scope, limitations, owners, a
 - Stage A remains gated by Phase 0 exit requirements and separate approval for any unresolved SDK/runtime/dependency choice. Human recordings remain blocked pending dataset governance.
 
 
-## 10. Tilawa v6 Android offline source audit — 31 December 2026
+## 10. Tilawa v6 Android on-device source audit — 31 December 2026
 
-**Audit status:** SOURCE_AUDIT_COMPLETE; Quran First runtime verification NOT_RUN.  
+**Audit status:** SOURCE_AUDIT_COMPLETE; Quran First on-device runtime verification NOT_RUN.  
 **Upstream source:** `yazinsai/tilawa`, main commit `1250b002f6dfb47dfa79adadc06a291299e9f13a`; Android SDK documented as `dev.tilawa:tilawa-android:3.1.0`.
 
 Findings:
