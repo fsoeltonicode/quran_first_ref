@@ -43,7 +43,7 @@ Mandatory data rules:
 - All state transitions that must be atomic (e.g., qualified activity and progress update, or access grant + deadline) use a Room transaction or a clearly designed idempotent transaction strategy.
 - Focus state is reconciled with actual platform observations after process death; stored state alone is not proof that an overlay is attached.
 - Do not store raw audio, transcripts, embeddings or phoneme outputs by default.
-- Automatic backup/restore, encryption, key lifecycle, deletion and export are separate security decisions; Room does not automatically make data encrypted. See proposed [ADR-0011](0011-local-data-encryption-key-lifecycle-and-backup.md) for the recommended SQLCipher/Android Keystore and no-backup approach; it remains unapproved.
+- Automatic backup/restore, encryption, key lifecycle, deletion and export are separate security decisions; Room does not automatically make data encrypted. See accepted [ADR-0011](0011-local-data-encryption-key-lifecycle-and-backup.md) for the product-owner-approved SQLCipher/Android Keystore and no-backup approach for the Android device-feasibility prototype; independent privacy/security review and device validation remain open.
 - No network repository is required for user data. Approved inbound-only content/model asset download must not upload user information.
 
 ## Product-owner approval record
