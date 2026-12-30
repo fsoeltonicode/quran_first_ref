@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_ROOT = ROOT / "app" / "src" / "main" / "java" / "com" / "quranfirst" / "app"
 MANIFEST = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+BACKUP_RULES = ROOT / "app" / "src" / "main" / "res" / "xml" / "data_extraction_rules.xml"
 APP_GRADLE = ROOT / "app" / "build.gradle.kts"
 ROOT_GRADLE = ROOT / "build.gradle.kts"
 SETTINGS = ROOT / "settings.gradle.kts"
@@ -118,6 +120,44 @@ def main() -> int:
         fail("Android backup must remain disabled for this prototype.")
     if 'android:fullBackupContent="false"' not in manifest:
         fail("Legacy full-backup content must remain disabled.")
+    if 'android:dataExtractionRules="@xml/data_extraction_rules"' not in manifest:
+        fail("Android 12+ cloud/device-transfer exclusion rules must be referenced.")
+    if not BACKUP_RULES.exists():
+        fail("Explicit Android data-extraction rules are missing.")
+    else:
+        try:
+            rules_root = ET.parse(BACKUP_RULES).getroot()
+            if rules_root.tag != "data-extraction-rules":
+                fail("Data-extraction rules have an invalid root element.")
+            required_domains = {
+                "cloud-backup": {"root", "file", "database", "sharedpref", "external"},
+                "device-transfer": {
+                    "root", "file", "database", "sharedpref", "external",
+                    "device_root", "device_file", "device_database", "device_sharedpref",
+                },
+                "cross-platform-transfer": {
+                    "root", "file", "database", "sharedpref", "external",
+                    "device_root", "device_file", "device_database", "device_sharedpref",
+                },
+            }
+            for section_name, domains in required_domains.items():
+                section = rules_root.find(section_name)
+                if section is None:
+                    fail(f"Backup section is missing: {section_name}")
+                    continue
+                excluded = {
+                    element.attrib.get("domain")
+                    for element in section.findall("exclude")
+                    if element.attrib.get("path") == "."
+                }
+                missing = domains - excluded
+                if missing:
+                    fail(
+                        f"Backup section {section_name} does not exclude all data domains: "
+                        + ", ".join(sorted(missing))
+                    )
+        except ET.ParseError as error:
+            fail(f"Data-extraction rules XML is invalid: {error}")
 
     source_text = "\n".join(
         path.read_text(encoding="utf-8") for path in kotlin_files(JAVA_ROOT)
@@ -211,7 +251,7 @@ def main() -> int:
     print("- Domain/application dependency direction")
     print("- Presentation/platform boundaries")
     print("- Android platform/domain isolation")
-    print("- Local-only permissions and app-inventory restrictions")
+    print("- Local-only permissions, app-inventory restrictions and explicit backup/transfer exclusions")
     print("- Pinned dependencies and telemetry SDK prohibition")
     print("- APK version metadata derived from Android build output")
     print("- Focus commands validated through the application controller")
