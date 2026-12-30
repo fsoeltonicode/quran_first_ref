@@ -73,6 +73,35 @@ class FocusAccessTimer {
     }
 
     @Synchronized
+    fun restoreActive(
+        durationMinutes: Int,
+        originalDeadlineElapsedRealtimeMillis: Long,
+        nowElapsedRealtimeMillis: Long,
+    ): FocusAccessTimerSnapshot {
+        require(durationMinutes in AVAILABLE_DURATION_MINUTES)
+        require(originalDeadlineElapsedRealtimeMillis > nowElapsedRealtimeMillis)
+        val remainingMillis = originalDeadlineElapsedRealtimeMillis - nowElapsedRealtimeMillis
+        currentSnapshot = FocusAccessTimerSnapshot(
+            status = FocusAccessTimerStatus.ACTIVE,
+            durationMinutes = durationMinutes,
+            deadlineElapsedRealtimeMillis = originalDeadlineElapsedRealtimeMillis,
+            remainingSeconds = ((remainingMillis - 1L) / MILLIS_PER_SECOND) + 1L,
+        )
+        return currentSnapshot
+    }
+
+    @Synchronized
+    fun restoreExpired(durationMinutes: Int): FocusAccessTimerSnapshot {
+        require(durationMinutes in AVAILABLE_DURATION_MINUTES)
+        currentSnapshot = FocusAccessTimerSnapshot(
+            status = FocusAccessTimerStatus.EXPIRED,
+            durationMinutes = durationMinutes,
+            remainingSeconds = 0L,
+        )
+        return currentSnapshot
+    }
+
+    @Synchronized
     fun reconcile(nowElapsedRealtimeMillis: Long): FocusAccessTimerReconciliation {
         require(nowElapsedRealtimeMillis >= 0L) {
             "Waktu monotonik tidak boleh negatif."
