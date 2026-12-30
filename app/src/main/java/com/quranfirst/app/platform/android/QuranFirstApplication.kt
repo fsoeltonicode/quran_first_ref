@@ -92,6 +92,27 @@ class QuranFirstApplication : Application() {
         applicationWorker.execute(block)
     }
 
+    /**
+     * Legacy fallback for API 26-29, where ApplicationExitInfo is unavailable.
+     * A manual Activity launch with no running Focus service invalidates any
+     * orphaned session. On API 30+, the precise public exit-reason API is used.
+     */
+    fun reconcileLegacyManualLaunch() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return
+        executeOnWorker {
+            runCatching {
+                val database = databaseReady.get()
+                val activityManager = getSystemService(ActivityManager::class.java) ?: return@runCatching
+                val focusServiceRunning = activityManager.getRunningServices(Int.MAX_VALUE)
+                    .any { it.service.className == "com.quranfirst.app.platform.android.focus.FocusSessionService" }
+                if (!focusServiceRunning) {
+                    runBlocking { focusPreferencesStore.setRecoverySuppressed(true) }
+                    database.focusSessionDao().deleteActiveSessionAndTargets()
+                }
+            }
+        }
+    }
+
     private fun invalidateRecoveryAfterUserRequestedStop(database: QuranFirstDatabase) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val activityManager = getSystemService(ActivityManager::class.java) ?: return
