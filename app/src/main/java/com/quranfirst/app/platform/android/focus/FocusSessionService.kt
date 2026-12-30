@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.BlockingOverlayRuntimeStatus
 import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
@@ -178,6 +179,10 @@ class FocusSessionService : Service() {
      * authority for release eligibility; this service rechecks system access.
      */
     private fun startTemporaryAccessTimerTest(startId: Int) {
+        if (!BuildConfig.DEBUG) {
+            stopSelf(startId)
+            return
+        }
         if (!sessionRunning) {
             stopSelf(startId)
             return
@@ -627,6 +632,7 @@ class FocusSessionService : Service() {
         }
 
         fun startTemporaryAccessTimerTest(context: Context) {
+            check(BuildConfig.DEBUG) { "Timer simulation is available only in debug builds." }
             context.startService(
                 Intent(context, FocusSessionService::class.java).apply {
                     action = ACTION_START_ACCESS_TIMER_TEST
