@@ -44,7 +44,7 @@ data class FocusAccessTimerTick(
  * must execute this controller on the Focus monitor worker, never the main thread.
  */
 class FocusSessionController(
-    ownPackageName: String,
+    private val ownPackageName: String,
     private val runtimeStateStore: FocusSessionStateStore = FocusSessionStateStore(),
     private val repository: FocusSessionRepository? = null,
 ) {
@@ -117,6 +117,7 @@ class FocusSessionController(
         if (checkpoint.sessionStatus != SESSION_RUNNING ||
             checkpoint.sessionId.isBlank() ||
             checkpoint.selectedTargetPackageIds.isEmpty() ||
+            ownPackageName in checkpoint.selectedTargetPackageIds ||
             checkpoint.selectedTargetPackageIds.any(String::isBlank) ||
             checkpoint.selectedTargetPackageIds.size != checkpoint.selectedTargetPackageIds.distinct().size ||
             checkpoint.accessDurationMinutes !in FocusAccessTimer.AVAILABLE_DURATION_MINUTES ||
@@ -157,7 +158,9 @@ class FocusSessionController(
                 val wallStart = checkpoint.grantStartedAtWallClockMillis
                 val wallDeadline = checkpoint.grantDeadlineWallClockMillis
                 if (grantId.isNullOrBlank() || elapsedDeadline == null ||
-                    wallStart == null || wallDeadline == null
+                    wallStart == null || wallDeadline == null ||
+                    wallStart < checkpoint.startedAtWallClockMillis ||
+                    checkpoint.lastObservedWallClockMillis < wallStart
                 ) {
                     failClosed(checkpoint)
                     return FocusSessionRestoreOutcome.FAIL_CLOSED
@@ -182,7 +185,11 @@ class FocusSessionController(
                         val restoredElapsedDeadline = if (currentBootCount == checkpoint.bootCount) {
                             elapsedDeadline
                         } else {
-                            Math.addExact(nowElapsedRealtimeMillis, remainingMillis)
+                            runCatching { Math.addExact(nowElapsedRealtimeMillis, remainingMillis) }
+                                .getOrElse {
+                                    failClosed(checkpoint)
+                                    return FocusSessionRestoreOutcome.FAIL_CLOSED
+                                }
                         }
                         accessTimer.restoreActive(
                             durationMinutes = checkpoint.accessDurationMinutes,
@@ -231,6 +238,7 @@ class FocusSessionController(
         }
 
         persistedCheckpoint = restored
+        runtimeStateStore.restoreAccessDurationMinutes(checkpoint.accessDurationMinutes)
         engine.restoreSession(checkpoint.selectedTargetPackageIds, temporaryAccessActive)
         runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
         runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
