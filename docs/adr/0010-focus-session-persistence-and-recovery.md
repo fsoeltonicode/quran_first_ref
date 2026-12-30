@@ -98,7 +98,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 
 ## Validation required before ACCEPTED
 
-1. Accept ADR-0002 and resolve the persistence, schema and exact dependency/version choice.
+1. Carry forward the product-owner-approved Room + DataStore direction in ADR-0002; resolve exact dependency versions, schema/migration and transaction strategy before implementation.
 2. Explicitly amend DEC-026 to allow only active-session target identifiers to be persisted locally, or retain manual re-selection and exclude full session recovery.
 3. Resolve DEC-014/015 requirements for encryption, backup exclusion, retention and deletion before persisting selected targets.
 4. Unit-test same-boot restoration, deadline already expired, exact deadline boundary, duplicate resume, duplicate grant operation ID, corrupted/missing record, and storage write failure.
