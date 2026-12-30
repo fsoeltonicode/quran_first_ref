@@ -111,7 +111,7 @@ DEC-010 remains OPEN.
 - Stage A is blocked until Phase 0 gates and any required technology ADR approvals are met. No human recordings until dataset governance is approved.
 
 
-The first model comparison may prioritize Quran-ASR Tiny and Quran-ASR Small, subject to exact artifact and rights review. sherpa-onnx is a candidate runtime, not an approved dependency. ADR-0004 in the Android Focus branch is PROPOSED and is not automatically inherited by this branch.
+The approved Stage A shortlist is Tilawa v6 primary and Abdou Quran-ASR Small comparator. Any additional candidate or runtime requires its own review and approval; no Android Focus branch decision is automatically inherited by this branch.
 
 Before Stage A, pin and independently review:
 
@@ -133,7 +133,7 @@ No model weights or native runtime binaries are to be committed in Phase 0.
 - Keep raw audio, transcripts, recognized words, phonemes, embeddings, confidence values, raw tensors, voice-derived diagnostics, speaker identities, and private labels outside GitHub and CI.
 - Use speaker-disjoint train/development/calibration/final-test partitions; keep a separately locked critical challenge set.
 - Do not tune thresholds or rules on the final held-out test.
-- Model/content asset download is inbound-only and must not transmit user or stable device identifiers.
+- For Tilawa, model and Quran-reference assets are bundled in the app package under DEC-028; do not download them at runtime. Any unrelated approved content/update network flow must be separate and must never transmit user or stable device identifiers.
 - Prove offline inference and inspect actual network traffic around startup, download, recording, inference, failure, cancellation and cleanup.
 
 ## 8. CI and validation boundary
@@ -154,11 +154,11 @@ Do not add a workflow until its scope, triggers, permissions, dependencies, arti
 
 ## 9. DEC-027 — Tilawa offline execution requirement
 
-The product owner requires Tilawa model initialization and recitation inference to work without internet from first launch. Local model and reference assets must be provisioned before initialization; no first-run HTTP download, telemetry, or report upload is allowed.
+The product owner clarifies that the entire app need not be permanently offline; Tilawa inference must run on-device and must not require a network service. Under DEC-028, the streaming model, verifier and Quran reference are to be bundled in the distributed Android application package, with no runtime model download. Telemetry and report upload remain prohibited.
 
-The source-level audit is recorded in [Tilawa v6 Android Offline Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). It inspected upstream `yazinsai/tilawa` commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` and Android SDK `3.1.0`. The upstream Android device test demonstrates a local `file://` registry and `telemetry = false`; the published SDK still declares `INTERNET`, defaults telemetry on, and has no dedicated Android `modelDir` API. A cache-hit integrity caveat is also recorded.
+The source-level integration audit is recorded in [Tilawa v6 Android On-Device Integration Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). It inspected upstream `yazinsai/tilawa` commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` and Android SDK `3.1.0`. The upstream Android device test demonstrates a local `file://` registry and `telemetry = false`; the published SDK still defaults to a hosted asset base and telemetry on, and has no dedicated Android `modelDir` API. A cache-hit integrity caveat is also recorded.
 
-[ADR-0012](adr/0012-tilawa-v6-android-offline-asset-loading.md) proposes local asset provisioning, `file://` `assetBase`, telemetry disabled, and manifest/network hardening. It remains PROPOSED and requires owner approval before implementation.
+[ADR-0012](adr/0012-tilawa-v6-android-offline-asset-loading.md) records DEC-028's approved bundled-asset distribution direction. Its specific SDK integration, `file://` `assetBase`, telemetry configuration, cache-integrity and manifest details remain PROPOSED and require technical review before implementation.
 
 The current v6 asset manifest observed upstream is:
 - stream model: 25,730,001 bytes, SHA-256 `fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0`;
@@ -176,11 +176,13 @@ Phase 0 is ready to close only when:
 - [x] ADR-0011 is explicitly accepted by the product owner on 31 December 2026; model/runtime and production gates remain separate.
 - [ ] The staged content-first / pronunciation-later scope is reflected in the active AI handoff and evaluation instructions.
 - [x] Stage A candidate shortlist is recorded by owner decision (Tilawa v6 primary; Abdou Quran-ASR Small comparator); exact revisions, runtime/SDK approval, checksums, and license clearance remain outstanding.
-- [x] Offline requirement and proposed local asset path are recorded (DEC-027; ADR-0012 remains PROPOSED).
-- [ ] Product owner accepts or revises ADR-0012 before SDK integration.
+- [x] On-device inference and local-data boundary are recorded (DEC-027).
+- [x] Model distribution is decided: bundle model, verifier and Quran reference in the Android app package (DEC-028).
+- [ ] Release packaging source, exact artifact revisions, checksums, notices and rights are approved; model binaries remain out of the Phase 0 source branch.
+- [ ] Technical implementation details in ADR-0012 are reviewed and accepted before SDK integration.
 - [ ] Exact SDK/core artifacts, all transitive/native dependencies, licenses and provenance are pinned and reviewed.
-- [ ] Local assets are packaged/provisioned and their checksums verified by Quran First.
-- [ ] First-launch and subsequent airplane-mode inference, merged-manifest, network-capture and cache-tamper tests pass on representative Android devices.
+- [ ] Bundled assets are loaded locally and their checksums verified by Quran First.
+- [ ] On-device inference works with network disabled; merged-manifest, network-capture and cache-tamper tests pass on representative Android devices.
 - [ ] Quran reference data and page-map rights gates are acknowledged; no undocumented source is used.
 - [ ] Dataset consent, lawful-basis, access, retention, deletion and qualified-review responsibilities are assigned before human data collection.
 - [ ] Metric/statistical plan is defined before final challenge-set evaluation.
