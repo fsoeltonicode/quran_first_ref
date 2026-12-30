@@ -1,6 +1,6 @@
 # ADR-0002: Local Persistence — Room + DataStore
 
-- **Status:** PROPOSED — pending product-owner approval and migration/device validation
+- **Status:** PRODUCT-OWNER APPROVED IN PRINCIPLE — 31 December 2026; implementation remains gated by migration, corruption, backup, encryption, deletion and device validation
 - **Date:** 27 December 2026
 - **Decision owner:** Product owner + Android/data lead
 - **Scope:** Quran First local persistence
@@ -45,6 +45,10 @@ Mandatory data rules:
 - Do not store raw audio, transcripts, embeddings or phoneme outputs by default.
 - Automatic backup/restore, encryption, key lifecycle, deletion and export are separate security ADRs; Room does not automatically make data encrypted.
 - No network repository is required for user data. Approved inbound-only content/model asset download must not upload user information.
+
+## Product-owner approval record
+
+**31 December 2026:** The product owner approved the architectural choice of Room for structured relational/session records and DataStore for small preferences. This approves the storage direction, not an immediate implementation or any encryption/backup behavior. Exact dependency versions, schema/migration strategy, transaction tests, DEC-014/015 privacy controls, and device validation remain required before production use.
 
 ## Consequences
 
