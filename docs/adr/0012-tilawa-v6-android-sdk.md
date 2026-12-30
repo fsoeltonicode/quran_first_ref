@@ -88,6 +88,10 @@ The pinned upstream source at commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` 
 - Vendor evaluation numbers are self-reported and are not independently reproduced. The model can produce false warnings and miss mistakes; ordinary phone audio, noise, echo, recitation speed and ambiguous repeated passages remain risks.
 - Existing legal/distribution rights work remains deferred as previously directed; this ADR does not declare distribution rights or production release clearance.
 
+## Implementation audit and next jobs
+
+The detailed branch-specific implementation audit, CI findings, engineering risks, acceptance criteria and sequenced work plan are maintained in [Tilawa v6 Technical Audit and Next Jobs](../TILAWA-V6-TECHNICAL-AUDIT-NEXT-JOBS.md). This report does not amend the approved SDK/model decision or the BLOCKED qualification gates.
+
 ## Sources audited
 
 - Upstream repository: https://github.com/yazinsai/tilawa
