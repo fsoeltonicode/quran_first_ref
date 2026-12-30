@@ -152,7 +152,23 @@ It must not receive private recordings, restricted datasets, identifiable labels
 
 Do not add a workflow until its scope, triggers, permissions, dependencies, artifact retention and privacy boundaries are reviewed.
 
-## 9. Phase 0 exit checklist
+## 9. DEC-027 — Tilawa offline execution requirement
+
+The product owner requires Tilawa model initialization and recitation inference to work without internet from first launch. Local model and reference assets must be provisioned before initialization; no first-run HTTP download, telemetry, or report upload is allowed.
+
+The source-level audit is recorded in [Tilawa v6 Android Offline Audit](TILAWA-V6-ANDROID-OFFLINE-AUDIT.md). It inspected upstream `yazinsai/tilawa` commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` and Android SDK `3.1.0`. The upstream Android device test demonstrates a local `file://` registry and `telemetry = false`; the published SDK still declares `INTERNET`, defaults telemetry on, and has no dedicated Android `modelDir` API. A cache-hit integrity caveat is also recorded.
+
+[ADR-0012](adr/0012-tilawa-v6-android-offline-asset-loading.md) proposes local asset provisioning, `file://` `assetBase`, telemetry disabled, and manifest/network hardening. It remains PROPOSED and requires owner approval before implementation.
+
+The current v6 asset manifest observed upstream is:
+- stream model: 25,730,001 bytes, SHA-256 `fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0`;
+- verifier: 13,692,713 bytes, SHA-256 `292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a`;
+- Hafs reference: 2,274,422 bytes, SHA-256 `09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08`.
+
+These are source-audit observations, not yet a Quran First pinned asset manifest or a license clearance.
+
+## 10. Phase 0 exit checklist
+
 
 Phase 0 is ready to close only when:
 
@@ -160,6 +176,11 @@ Phase 0 is ready to close only when:
 - [x] ADR-0011 is explicitly accepted by the product owner on 31 December 2026; model/runtime and production gates remain separate.
 - [ ] The staged content-first / pronunciation-later scope is reflected in the active AI handoff and evaluation instructions.
 - [x] Stage A candidate shortlist is recorded by owner decision (Tilawa v6 primary; Abdou Quran-ASR Small comparator); exact revisions, runtime/SDK approval, checksums, and license clearance remain outstanding.
+- [x] Offline requirement and proposed local asset path are recorded (DEC-027; ADR-0012 remains PROPOSED).
+- [ ] Product owner accepts or revises ADR-0012 before SDK integration.
+- [ ] Exact SDK/core artifacts, all transitive/native dependencies, licenses and provenance are pinned and reviewed.
+- [ ] Local assets are packaged/provisioned and their checksums verified by Quran First.
+- [ ] First-launch and subsequent airplane-mode inference, merged-manifest, network-capture and cache-tamper tests pass on representative Android devices.
 - [ ] Quran reference data and page-map rights gates are acknowledged; no undocumented source is used.
 - [ ] Dataset consent, lawful-basis, access, retention, deletion and qualified-review responsibilities are assigned before human data collection.
 - [ ] Metric/statistical plan is defined before final challenge-set evaluation.
