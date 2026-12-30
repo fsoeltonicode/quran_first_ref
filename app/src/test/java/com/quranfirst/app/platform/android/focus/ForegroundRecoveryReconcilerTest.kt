@@ -110,4 +110,19 @@ class ForegroundRecoveryReconcilerTest {
         assertEquals(ForegroundRecoveryResult.UNKNOWN, observation.result)
         assertFalse(observation.canResumeMonitoring)
     }
+
+    @Test
+    fun blankForegroundPackageAfterTargetEventIsUnknown() {
+        val observation = ForegroundRecoveryReconciler.reconcile(
+            targets, sessionStarted, now,
+        ) {
+            sequenceOf(
+                event(2_000L, "com.example.target"),
+                event(3_000L, "  "),
+            )
+        }
+
+        assertEquals(ForegroundRecoveryResult.UNKNOWN, observation.result)
+        assertFalse(observation.canResumeMonitoring)
+    }
 }
