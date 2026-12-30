@@ -1,6 +1,7 @@
 package com.quranfirst.app.platform.android
 
 import android.app.Application
+import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
@@ -37,6 +38,7 @@ class QuranFirstApplication : Application() {
             gateway = gateway,
             sessionStateStore = focusSessionStateStore,
             worker = applicationWorker,
+            allowTimerTest = BuildConfig.DEBUG,
         )
     }
 }
