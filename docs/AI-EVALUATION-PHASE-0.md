@@ -1,6 +1,6 @@
 # AI Evaluation — Phase 0: Repository, Architecture, and Experiment Readiness
 
-**Status:** Design prepared; ADR-0011 is PROPOSED; no AI implementation or benchmark is claimed  
+**Status:** Staged architecture approved; Phase 0 readiness gates remain open; no AI implementation or benchmark is claimed  
 **Branch:** `feat/ai-local-evaluation`  
 **Date:** 31 December 2026  
 **Product direction:** Passage/content evaluation first; pronunciation and tajwid as a separate later capability
@@ -145,7 +145,7 @@ Do not add a workflow until its scope, triggers, permissions, dependencies, arti
 Phase 0 is ready to close only when:
 
 - [ ] Current AI branch is synchronized with the intended shared baseline without force-push or loss of AI-specific files.
-- [ ] ADR-0011 is explicitly accepted by the product owner.
+- [x] ADR-0011 is explicitly accepted by the product owner on 31 December 2026; model/runtime and production gates remain separate.
 - [ ] The staged content-first / pronunciation-later scope is reflected in the active AI handoff and evaluation instructions.
 - [ ] Exact model/runtime candidates and artifact/license review owners are identified; no unresolved license is treated as cleared.
 - [ ] Quran reference data and page-map rights gates are acknowledged; no undocumented source is used.
