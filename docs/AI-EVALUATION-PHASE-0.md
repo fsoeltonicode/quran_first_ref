@@ -99,6 +99,18 @@ A positive prototype recommendation can support only limited non-gating shadow e
 
 DEC-010 remains OPEN.
 
+### Product-owner-approved Stage A candidate shortlist — 31 December 2026
+
+- **Primary feasibility candidate:** Tilawa v6 (Quran-specific streaming recitation tracker/verifier).
+- **Independent comparator:** Abdou Quran-ASR Small (Quran-specific ASR transcript baseline).
+- This is a shortlist for controlled feasibility evaluation only. It does not approve a production model, exact checkpoint, Android SDK, runtime, dependency, license, dataset, quality threshold, or user-facing capability.
+- Tilawa v6 and Abdou must be pinned to exact revisions/artifacts and SHA-256 checksums before any smoke inference. Review model/code/tokenizer/reference licenses and provenance separately.
+- Tilawa Android SDK is a privacy-sensitive integration candidate: inspect the exact SDK version, default telemetry, manifest permissions, asset-download endpoints, local cache behavior, and all transitive/native dependencies. Disable telemetry explicitly and verify no outbound user/device-linked data. Prefer an approved inbound-only asset path; no user recitation or derived data may leave device.
+- Abdou must be evaluated through a separately reviewed local runtime; sherpa-onnx remains a candidate only, not an approved dependency.
+- Do not compare vendor-published metrics as if they were a head-to-head result. Stage B must use the same approved evaluation partitions, task definitions, and target-device conditions.
+- Stage A is blocked until Phase 0 gates and any required technology ADR approvals are met. No human recordings until dataset governance is approved.
+
+
 The first model comparison may prioritize Quran-ASR Tiny and Quran-ASR Small, subject to exact artifact and rights review. sherpa-onnx is a candidate runtime, not an approved dependency. ADR-0004 in the Android Focus branch is PROPOSED and is not automatically inherited by this branch.
 
 Before Stage A, pin and independently review:
@@ -147,7 +159,7 @@ Phase 0 is ready to close only when:
 - [ ] Current AI branch is synchronized with the intended shared baseline without force-push or loss of AI-specific files.
 - [x] ADR-0011 is explicitly accepted by the product owner on 31 December 2026; model/runtime and production gates remain separate.
 - [ ] The staged content-first / pronunciation-later scope is reflected in the active AI handoff and evaluation instructions.
-- [ ] Exact model/runtime candidates and artifact/license review owners are identified; no unresolved license is treated as cleared.
+- [x] Stage A candidate shortlist is recorded by owner decision (Tilawa v6 primary; Abdou Quran-ASR Small comparator); exact revisions, runtime/SDK approval, checksums, and license clearance remain outstanding.
 - [ ] Quran reference data and page-map rights gates are acknowledged; no undocumented source is used.
 - [ ] Dataset consent, lawful-basis, access, retention, deletion and qualified-review responsibilities are assigned before human data collection.
 - [ ] Metric/statistical plan is defined before final challenge-set evaluation.
