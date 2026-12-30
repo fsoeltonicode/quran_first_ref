@@ -375,15 +375,19 @@ class FocusSessionController(
                     deadlineElapsedRealtimeMillis = null,
                     lastObservedWallClockMillis = maxOf(current.lastObservedWallClockMillis, nowWallClockMillis),
                 )
-            } else {
+            } else if (nowWallClockMillis - current.lastObservedWallClockMillis >= WALL_CLOCK_CHECKPOINT_INTERVAL_MILLIS) {
                 current.copy(lastObservedWallClockMillis = nowWallClockMillis)
+            } else {
+                current
             }
-            try {
-                repository?.saveActiveSession(updated)
-            } catch (_: Exception) {
-                return storageFailure(reconciliation.snapshot.durationMinutes)
+            if (updated != current) {
+                try {
+                    repository?.saveActiveSession(updated)
+                } catch (_: Exception) {
+                    return storageFailure(reconciliation.snapshot.durationMinutes)
+                }
+                persistedCheckpoint = updated
             }
-            persistedCheckpoint = updated
         }
 
         runtimeStateStore.updateAccessTimer(reconciliation.snapshot.toRuntimeSnapshot())
@@ -475,7 +479,7 @@ class FocusSessionController(
                 sessionStatus = SESSION_LIMITED,
                 timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
                 deadlineElapsedRealtimeMillis = null,
-                lastObservedWallClockMillis = System.currentTimeMillis(),
+                lastObservedWallClockMillis = maxOf(current.lastObservedWallClockMillis, System.currentTimeMillis()),
             )
             runCatching { repository?.saveActiveSession(limited) }
             persistedCheckpoint = limited
