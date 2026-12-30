@@ -151,6 +151,12 @@ class FocusSessionService : Service() {
             true
         } catch (_: Exception) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            monitorHandler.post {
+                runCatching {
+                    runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true) }
+                }
+                controller.invalidateActiveSession()
+            }
             stopSelf()
             false
         }
@@ -358,7 +364,7 @@ class FocusSessionService : Service() {
         }
         if (!FocusAccess.hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
             runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
-            controller.markRuntimeLimited()
+            controller.invalidateActiveSession()
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             finishRecoveryFailure(generation, "Sesi tidak dipulihkan: izin Usage Access atau overlay belum tersedia.")
             return
