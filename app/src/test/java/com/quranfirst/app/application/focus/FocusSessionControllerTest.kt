@@ -133,7 +133,7 @@ class FocusSessionControllerTest {
         assertEquals(TemporaryAccessStartOutcome.STARTED, outcome)
         assertEquals(FocusPhase.TEMP_ACCESS_ACTIVE, controller.current().phase)
         assertEquals(FocusTimerRuntimeStatus.ACTIVE, store.snapshot().accessTimerSnapshot.status)
-        assertEquals(301_000L, store.snapshot().accessTimerSnapshot.deadlineElapsedRealtimeMillis)
+        assertEquals(300L, store.snapshot().accessTimerSnapshot.remainingSeconds)
     }
 
     @Test
@@ -147,7 +147,7 @@ class FocusSessionControllerTest {
         val outcome = controller.startTemporaryAccess(nowElapsedRealtimeMillis = 1_000L)
 
         assertEquals(TemporaryAccessStartOutcome.FOCUS_GATE_ACTIVE, outcome)
-        assertEquals(FocusAccessTimerStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
         assertFalse(controller.current().phase == FocusPhase.TEMP_ACCESS_ACTIVE)
     }
 
@@ -162,7 +162,7 @@ class FocusSessionControllerTest {
         val outcome = controller.startTemporaryAccess(nowElapsedRealtimeMillis = 1_000L)
 
         assertEquals(TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_REMOVED, outcome)
-        assertEquals(FocusAccessTimerStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
     }
 
     @Test
@@ -174,7 +174,7 @@ class FocusSessionControllerTest {
         val outcome = controller.startTemporaryAccess(nowElapsedRealtimeMillis = 1_000L)
 
         assertEquals(TemporaryAccessStartOutcome.SESSION_NOT_RUNNING, outcome)
-        assertEquals(FocusAccessTimerStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
     }
 
     @Test
@@ -196,7 +196,7 @@ class FocusSessionControllerTest {
         val expired = controller.reconcileAccessTimer(nowElapsedRealtimeMillis = 310_000L)
 
         assertTrue(expired.expiredNow)
-        assertEquals(FocusAccessTimerStatus.EXPIRED, expired.snapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.EXPIRED, expired.snapshot.status)
         assertEquals(FocusPhase.GATE_REQUIRED, controller.current().phase)
         assertEquals(FocusOverlayCommand.Show("com.whatsapp"), expired.overlayCommand)
     }
@@ -236,9 +236,9 @@ class FocusSessionControllerTest {
         controller.markRuntimeLimited()
 
         assertEquals(FocusSessionRuntimeStatus.LIMITED, store.snapshot().sessionStatus)
-        assertEquals(FocusAccessTimerStatus.INTERRUPTED, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.INTERRUPTED, store.snapshot().accessTimerSnapshot.status)
         assertFalse(controller.reconcileAccessTimer(nowElapsedRealtimeMillis = 500_000L).expiredNow)
-        assertEquals(FocusAccessTimerStatus.INTERRUPTED, store.snapshot().accessTimerSnapshot.status)
+        assertEquals(FocusTimerRuntimeStatus.INTERRUPTED, store.snapshot().accessTimerSnapshot.status)
     }
 
 }
