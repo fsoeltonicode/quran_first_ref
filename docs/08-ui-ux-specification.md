@@ -78,7 +78,7 @@ The exact navigation component may adapt to screen size. On compact phones, use 
 - Back returns to the previous step without silently losing a completed activity record.
 - Leaving an active recording must trigger a clear warning or a safe stop/cancel behavior; recording must not continue invisibly.
 - A verification result must remain accessible after the user navigates away, according to the approved activity-history policy.
-- A temporary-access countdown must be based on the persisted deadline, not a local animation timer.
+- A temporary-access countdown must be based on the Focus Controller's monotonic deadline, not a local animation timer. In the current Android prototype the deadline is process-local; interruption is shown as interrupted/unknown and is not restored after process death or reboot.
 - Permission and focus-status screens must be reachable from both onboarding and Pengaturan.
 - If a critical capability is revoked, Beranda must surface the impact instead of silently hiding the issue in Pengaturan.
 
