@@ -39,7 +39,7 @@ class QuranFirstApplication : Application() {
     lateinit var focusPreferencesStore: FocusPreferencesStore
         private set
 
-    lateinit var focusDeviceTestJournal: FocusDeviceTestJournal
+    internal lateinit var focusDeviceTestJournal: FocusDeviceTestJournal
         private set
 
     /**
@@ -90,7 +90,7 @@ class QuranFirstApplication : Application() {
             sessionStateStore = focusSessionStateStore,
             worker = applicationWorker,
             allowTimerTest = BuildConfig.DEBUG,
-            diagnosticEventSink = focusDeviceTestJournal::record,
+            diagnosticEventSink = { event -> focusDeviceTestJournal.record(event.code, event.status, event.detail) },
         )
     }
 
