@@ -12,6 +12,8 @@ import com.quranfirst.app.application.focus.FocusPrototypeCapabilities
 import com.quranfirst.app.application.focus.FocusPrototypeGateway
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.application.focus.FocusSessionStateStore
+import com.quranfirst.app.data.local.QuranFirstDatabase
+import java.util.concurrent.CompletableFuture
 import com.quranfirst.app.application.focus.ForegroundAppObservation
 import com.quranfirst.app.application.focus.ManualOverlayTestOutcome
 import com.quranfirst.app.application.focus.SelectableTargetApp
@@ -25,6 +27,7 @@ import com.quranfirst.app.platform.android.diagnostics.AndroidDiagnosticExporter
 internal class AndroidFocusPrototypeGateway(
     context: Context,
     sessionStateStore: FocusSessionStateStore,
+    private val databaseReady: CompletableFuture<QuranFirstDatabase>,
 ) : FocusPrototypeGateway {
     private val appContext = context.applicationContext
     private val manualOverlayHost = ManualOverlayTestHost(appContext)
@@ -54,6 +57,11 @@ internal class AndroidFocusPrototypeGateway(
     override fun startFocusSession(
         selectedTargetApps: List<SelectableTargetApp>,
     ): FocusSessionStartOutcome {
+        if (!databaseReady.isDone || databaseReady.isCompletedExceptionally || databaseReady.isCancelled) {
+            return FocusSessionStartOutcome.Failed(
+                "Penyimpanan lokal terenkripsi belum siap. Sesi tidak dimulai.",
+            )
+        }
         if (selectedTargetApps.isEmpty() ||
             selectedTargetApps.any { it.packageName.isBlank() || it.packageName == appContext.packageName } ||
             selectedTargetApps.map { it.packageName }.distinct().size != selectedTargetApps.size
