@@ -1,6 +1,6 @@
 # ADR-0009: Android Focus Temporary-Access Timer
 
-- **Status:** ACCEPTED FOR ANDROID DEVICE-FEASIBILITY PROTOTYPE — product-owner approval recorded 30 December 2026; persistent recovery and production use remain gated
+- **Status:** ACCEPTED FOR ANDROID DEVICE-FEASIBILITY PROTOTYPE — product-owner approval recorded 30 December 2026; durable recovery is implemented under ADR-0010/0011, with CI/device validation and production gates still open
 - **Date:** 30 December 2026
 - **Decision owner:** Product owner + Android platform lead
 - **Scope:** Configure, start, display, reconcile and expire the temporary-access timer in the Android Focus prototype.
@@ -47,7 +47,7 @@ The real Quran activity orchestrator will call the same controller/service path 
 
 ### Process and reboot boundary
 
-The current prototype still keeps timer state in process memory and therefore does not yet recover it. ADR-0002 selects Room + DataStore in principle, but DEC-014/015 storage, encryption, backup, retention and deletion controls remain implementation gates.
+The `FocusAccessTimer` domain object remains an in-memory deterministic timer. ADR-0010 now connects it to the Room-backed active-session repository: the original grant ID, monotonic deadline, wall-clock deadline and boot identity are durably checkpointed. ADR-0011 supplies SQLCipher/Android Keystore and backup exclusion. CI, key-loss/corruption tests, Android/OEM lifecycle validation and production privacy/security gates remain open.
 
 Approved target behavior:
 - Same-boot process recreation restores the **same grant ID and original `elapsedRealtime()` deadline**. Remaining time is recalculated from that deadline; it is never reset to the configured duration.
@@ -57,7 +57,7 @@ Approved target behavior:
 - A manual Force Stop must never be bypassed. Android may suppress automatic startup until the user manually launches Quran First. A later manual launch may reconcile only the original unexpired grant if no explicit Stop was recorded.
 - Explicit in-app/notification Stop deletes the active session/grant record and selected target identifiers. Task Manager stop, permission revocation and OEM/system controls are never evaded.
 
-The actual durable implementation, service restart and boot receiver remain blocked until ADR-0002 implementation details and DEC-014/015 are closed, followed by Android/OEM and distribution validation. Until then, the app must not claim timer recovery.
+The prototype now includes durable checkpoint writes, `START_STICKY` process recovery and a guarded post-unlock boot receiver. Same-grant recovery is covered by new JVM tests and a Room repository instrumentation test, but these tests have not yet been confirmed by CI. Physical process-death/reboot/Force Stop/Task Manager/OEM validation and production distribution approval remain open; do not claim production reliability.
 
 ### Debug test entry point
 
@@ -66,7 +66,7 @@ Until the Quran reading/verifier flow exists, the debug build may expose a butto
 ## Consequences
 
 - The timer is deterministic and independently unit-testable.
-- No new library, database, permission, Android component, service type, network path, telemetry, analytics or backend is introduced.
+- This timer ADR does not itself select persistence dependencies; the separate ADR-0011 decision introduces Room, SQLCipher, DataStore and the existing Android Keystore APIs for the prototype. No network path, telemetry, analytics or backend is introduced.
 - Overlay behavior remains owned by the existing Focus Session Controller and Android platform adapter.
 - Physical-device tests are still required for countdown visibility, background time passage, expiry while a target app is foregrounded, expiry while no target app is open, service interruption, permission loss and OEM scheduling behavior.
 - This ADR does not close Google Play policy review or make the overlay an OS-enforced app lock.
