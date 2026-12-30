@@ -258,6 +258,28 @@ def main() -> int:
     for rule in recovery_rules:
         if rule not in service:
             fail(f"Focus service recovery lifecycle is missing required rule: {rule}")
+    for rule in (
+        "ForegroundRecoveryReconciler.reconcile(",
+        "if (!foregroundObservation.canResumeMonitoring)",
+        "ForegroundRecoveryResult.TARGET_FOREGROUND",
+        "ForegroundRecoveryResult.NON_TARGET_FOREGROUND",
+        "manager.queryEvents(sessionStarted, now)",
+    ):
+        if rule not in service:
+            fail(f"Focus recovery foreground verification is missing required rule: {rule}")
+    foreground_reconciler = platform_android / "focus" / "ForegroundRecoveryReconciler.kt"
+    foreground_tests = ROOT / "app" / "src" / "test" / "java" / "com" / "quranfirst" / "app" / "platform" / "android" / "focus" / "ForegroundRecoveryReconcilerTest.kt"
+    if not foreground_reconciler.exists() or not foreground_tests.exists():
+        fail("Foreground recovery reconciler and its JVM regression tests are required.")
+    else:
+        reconciler_text = foreground_reconciler.read_text(encoding="utf-8")
+        for required in ("TARGET_FOREGROUND", "NON_TARGET_FOREGROUND", "UNKNOWN", "readEvents()", "catch (_: Exception)"):
+            if required not in reconciler_text:
+                fail(f"Foreground recovery reconciler is missing fail-closed rule: {required}")
+        foreground_test_text = foreground_tests.read_text(encoding="utf-8")
+        for required in ("emptyEventStreamIsUnknown", "nullEventQueryIsUnknown", "exceptionWhileQueryingEventsIsUnknown", "unknownForegroundMustNeverPermitRunningRecovery"):
+            if required not in foreground_test_text:
+                fail(f"Foreground recovery regression coverage is missing: {required}")
     if "START_NOT_STICKY" in service:
         fail("Focus service must support best-effort system process-death recovery.")
     boot_receiver = platform_android / "focus" / "FocusBootReceiver.kt"
@@ -328,6 +350,8 @@ def main() -> int:
             fail("The timer domain must receive monotonic time as an input, not call platform clocks.")
         if "deadlineElapsedRealtimeMillis" not in timer_source or "FocusAccessTimerStatus.INTERRUPTED" not in timer_source:
             fail("Timer domain must expose a deadline and an explicit interrupted state.")
+        if "Math.subtractExact" not in timer_source or "remainingMillis <= durationMillis" not in timer_source:
+            fail("Restored active timer must reject overflow and remaining time beyond the configured grant.")
 
     controller_source = (application / "focus" / "FocusSessionController.kt").read_text(encoding="utf-8")
     for required_timer_rule in (
