@@ -61,13 +61,12 @@ Do not treat a candidate as selected until exact revisions and rights have been 
 
 | Item | Candidate / exact revision | SHA-256 | License/provenance review | Status |
 |---|---|---|---|---|
-| Quran ASR tiny baseline | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Quran ASR small comparator | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Independent Arabic/Quran comparator | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Inference runtime | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Tokenizer / vocabulary | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Preprocessing / conversion / quantization tools | TBD | TBD | NOT_REVIEWED | NOT_RUN |
-| Quran reference and passage mapping | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Tilawa v6 primary candidate | Android SDK 3.1.0; upstream source commit `1250b002f6dfb47dfa79adadc06a291299e9f13a`; stream/verifier v2; ref-v6-45 (Quran First pin pending) | Stream `fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0`; verifier `292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a`; reference `09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08` | NOT_REVIEWED; source-level audit only, commercial and bundling rights still need review | NOT_RUN |
+| Abdou Quran-ASR Small comparator | Exact checkpoint TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Android local runtime / SDK | Tilawa Android SDK 3.1.0; transitive/native dependency inventory and cache-integrity hardening pending | TBD | NOT_REVIEWED | NOT_RUN |
+| Tokenizer / vocabulary / preprocessing | Tilawa v6 inventory and exact engine/config hashes pending | TBD | NOT_REVIEWED | NOT_RUN |
+| Conversion / quantization tools | TBD | TBD | NOT_REVIEWED | NOT_RUN |
+| Quran reference and passage mapping | Tilawa `ref-v6-45` source observed; Quran First rights/edition approval pending | `09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08` | NOT_REVIEWED | NOT_RUN |
 
 Record source URL, exact revision/commit, file hashes, artifact provenance, commercial-use and redistribution terms, ABI/build details, and reviewer/date in the controlled manifest. Do not infer rights from a model-card badge.
 
@@ -160,13 +159,15 @@ Findings:
 - Android SDK is documented as experimental, with minSdk 24 and ONNX Runtime Android + embedded QuickJS.
 - Default asset base is hosted at `https://tilawa.dev/v6/`; SDK manifest declares `INTERNET`; telemetry defaults on.
 - Explicit `TilawaOptions(telemetry = false)` is supported.
-- Upstream Android instrumentation test copies the stream model, verifier and Quran reference into a local registry and uses the local `file://` URI as `assetBase` with telemetry disabled. This proves a source-level feasible offline loading path; it is not Quran First's test evidence.
+- Upstream Android instrumentation test copies the stream model, verifier and Quran reference into a local registry and uses the local `file://` URI as `assetBase` with telemetry disabled. This proves a source-level feasible local asset-loading path; it is not Quran First's test evidence.
 - The SDK caches assets in `noBackupFilesDir/tilawa`. On a cache hit, the audited Android host returns when byte length matches; it does not recompute SHA-256 on every cache hit. Cache-integrity hardening is required.
 - The Android SDK has no dedicated documented `modelDir` option; local-file `assetBase` is the evidenced path.
 - Three observed v6 assets total 41,697,136 bytes: stream 25,730,001; verifier 13,692,713; reference 2,274,422. Hashes are recorded in `docs/TILAWA-V6-ANDROID-OFFLINE-AUDIT.md`.
 
-Product-owner direction DEC-027: first-launch model initialization and recitation inference must work offline; local assets must be available before initialization; no first-run network download, telemetry, or report upload.
+Product-owner direction DEC-027: Tilawa inference must execute on-device and raw audio/user-derived data must remain local; the entire app need not be permanently offline.
+
+Product-owner direction DEC-028: bundle the streaming model, verifier and Quran reference in the distributed Android app package; no runtime model download. Telemetry and report upload remain disabled.
 
 Bundled distribution is approved by DEC-028. The remaining technical integration is in ADR-0012 (PROPOSED): load packaged assets through a local `file://` `assetBase`, disable telemetry and report APIs, review the merged `INTERNET` permission, and add cache integrity verification.
 
-**Not performed:** no SDK was added to Quran First; no bundled model package was assembled; no app build or inference; no network-disabled device test; no merged-manifest inspection; no network capture; no cache-tamper test; no commercial license clearance. All remain NOT_RUN/BLOCKED pending ADR approval and Stage A gates.
+**Not performed:** no SDK was added to Quran First; no bundled model package was assembled; no app build or inference; no network-disabled device test; no merged-manifest inspection; no network capture; no cache-tamper test; no commercial license clearance. All remain NOT_RUN/BLOCKED pending ADR technical approval and Stage A gates.
