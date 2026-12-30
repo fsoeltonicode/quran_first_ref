@@ -121,6 +121,13 @@ class FocusSessionService : Service() {
         createNotificationChannel()
         if (!notificationsAvailable()) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            monitorHandler.post {
+                runCatching {
+                    runBlocking {
+                        (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
+                    }
+                }
+            }
             stopSelf()
             return false
         }
@@ -159,6 +166,21 @@ class FocusSessionService : Service() {
 
         if (sessionRunning) {
             updateNotification("Sesi uji aktif. Pemantauan lokal tetap berjalan.")
+            return
+        }
+
+        // An explicit new Start supersedes any orphaned previous checkpoint.
+        // Suppress recovery before deletion so a failed delete cannot revive the old grant.
+        try {
+            runBlocking {
+                (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
+            }
+            controller.stop(clearPersistedSession = true)
+        } catch (_: Exception) {
+            controller.markRuntimeLimited()
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            updateNotification("Sesi baru tidak dimulai: checkpoint sesi sebelumnya belum dapat dihapus.")
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             return
         }
 
