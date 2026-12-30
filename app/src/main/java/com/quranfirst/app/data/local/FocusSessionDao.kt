@@ -8,23 +8,21 @@ import androidx.room.Transaction
 
 @Dao
 interface FocusSessionDao {
+    @Transaction
     @Query("SELECT * FROM focus_sessions LIMIT 1")
-    suspend fun loadActiveSession(): FocusSessionEntity?
-
-    @Query("SELECT packageName FROM focus_session_targets WHERE sessionId = :sessionId ORDER BY packageName")
-    suspend fun loadSelectedTargetPackageIds(sessionId: String): List<String>
+    fun loadActiveSession(): FocusSessionWithTargets?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertSession(session: FocusSessionEntity)
+    fun insertSession(session: FocusSessionEntity)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertTargets(targets: List<FocusSessionTargetEntity>)
+    fun insertTargets(targets: List<FocusSessionTargetEntity>)
 
     @Query("DELETE FROM focus_sessions")
-    suspend fun deleteActiveSession()
+    fun deleteActiveSession()
 
     @Transaction
-    suspend fun replaceActiveSession(
+    fun replaceActiveSession(
         session: FocusSessionEntity,
         selectedPackageIds: List<String>,
     ) {
@@ -41,7 +39,7 @@ interface FocusSessionDao {
     }
 
     @Transaction
-    suspend fun deleteActiveSessionAndTargets() {
+    fun deleteActiveSessionAndTargets() {
         deleteActiveSession()
     }
 }
