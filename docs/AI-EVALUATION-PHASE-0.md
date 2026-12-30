@@ -152,7 +152,7 @@ It must not receive private recordings, restricted datasets, identifiable labels
 
 Do not add a workflow until its scope, triggers, permissions, dependencies, artifact retention and privacy boundaries are reviewed.
 
-## 9. DEC-027 — Tilawa offline execution requirement
+## 9. DEC-027 and DEC-028 — On-device inference and bundled model distribution
 
 The product owner clarifies that the entire app need not be permanently offline; Tilawa inference must run on-device and must not require a network service. Under DEC-028, the streaming model, verifier and Quran reference are to be bundled in the distributed Android application package, with no runtime model download. Telemetry and report upload remain prohibited.
 
