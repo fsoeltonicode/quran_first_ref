@@ -30,6 +30,7 @@ import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.application.focus.TemporaryAccessStartOutcome
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 /**
@@ -347,10 +348,11 @@ class FocusSessionService : Service() {
                         stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
                         targetPackages = controller.current().targetPackages
                         targetDisplayNames = targetPackages.associateWith { "Aplikasi pilihan" }
-                        sessionStartMillis = System.currentTimeMillis() - RECOVERY_EVENT_LOOKBACK_MILLIS
+                        sessionStartMillis = System.currentTimeMillis()
                         synchronized(seenEventKeysLock) { seenEventKeys.clear() }
                         sessionRunning = true
                         stateStore.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+                        reconcileForegroundAfterRecovery()
                         val timerText = if (outcome == FocusSessionRestoreOutcome.EXPIRED_GRANT) {
                             "Grant lama telah kedaluwarsa. Focus aktif kembali."
                         } else {
@@ -362,6 +364,51 @@ class FocusSessionService : Service() {
                         monitorHandler.post(pollTask)
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Rebuild only the latest foreground fact from a bounded UsageEvents query.
+     * Unselected package names are immediately collapsed to a generic marker.
+     */
+    private fun reconcileForegroundAfterRecovery() {
+        val targets = targetPackages
+        if (targets.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val sessionStarted = controller.currentSessionStartedAtWallClockMillis() ?: return
+        val queryStart = maxOf(sessionStarted, now - RECOVERY_EVENT_LOOKBACK_MILLIS)
+        val events = runCatching {
+            val manager = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            manager?.queryEvents(queryStart, now)
+        }.getOrNull() ?: return
+
+        var latestForeground: String? = null
+        try {
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val foregroundTransition =
+                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                        event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                if (!foregroundTransition) continue
+                val observedPackage = event.packageName.orEmpty()
+                if (observedPackage.isBlank()) continue
+                latestForeground = if (observedPackage in targets) {
+                    observedPackage
+                } else {
+                    NON_TARGET_FOREGROUND_MARKER
+                }
+            }
+        } catch (_: Exception) {
+            return
+        }
+
+        latestForeground?.let { observed ->
+            val transition = controller.observeForegroundPackage(observed)
+            if (transition.overlayCommand is FocusOverlayCommand.Show) {
+                val target = transition.overlayCommand.targetPackage
+                mainHandler.post { applyOverlayShow(target) }
             }
         }
     }
