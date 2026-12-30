@@ -1,6 +1,9 @@
 package com.quranfirst.app.platform.android
 
+import android.app.ActivityManager
 import android.app.Application
+import android.app.ApplicationExitInfo
+import android.os.Build
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
@@ -10,6 +13,8 @@ import com.quranfirst.app.data.local.QuranFirstDatabase
 import com.quranfirst.app.data.local.RoomFocusSessionRepository
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
 import com.quranfirst.app.platform.android.security.AndroidKeystoreDatabasePassphraseProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -33,9 +38,9 @@ class QuranFirstApplication : Application() {
         private set
 
     /**
-     * Completes only after the encrypted Room database has opened successfully.
-     * Callers must treat exceptional completion as storage unavailable and must
-     * never fall back to plaintext or create a replacement database.
+     * Completes only after encrypted storage is opened and user-stop recovery
+     * markers have been reconciled. Callers must fail closed on exceptional
+     * completion and never fall back to plaintext or an empty database.
      */
     lateinit var databaseReady: CompletableFuture<QuranFirstDatabase>
         private set
@@ -57,17 +62,17 @@ class QuranFirstApplication : Application() {
             runtimeStateStore = focusSessionStateStore,
             repository = focusSessionRepository,
         )
+
         applicationWorker.execute {
             try {
                 val database = QuranFirstDatabase.open(
                     context = this,
                     passphraseProvider = AndroidKeystoreDatabasePassphraseProvider(this),
                 )
-                // Force key validation and schema creation on the worker thread.
                 database.openHelper.writableDatabase
+                invalidateRecoveryAfterUserRequestedStop(database)
                 databaseReady.complete(database)
             } catch (failure: Throwable) {
-                // Fail closed. Do not silently fall back to an unencrypted store.
                 databaseReady.completeExceptionally(failure)
             }
         }
@@ -79,5 +84,34 @@ class QuranFirstApplication : Application() {
             worker = applicationWorker,
             allowTimerTest = BuildConfig.DEBUG,
         )
+    }
+
+    /** Used only by the narrowly scoped BOOT_COMPLETED receiver. */
+    fun executeOnWorker(block: () -> Unit) {
+        applicationWorker.execute(block)
+    }
+
+    private fun invalidateRecoveryAfterUserRequestedStop(database: QuranFirstDatabase) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val activityManager = getSystemService(ActivityManager::class.java) ?: return
+        val latestExit = runCatching {
+            activityManager.getHistoricalProcessExitReasons(packageName, 0, 8)
+                .maxByOrNull { it.timestamp }
+        }.getOrNull() ?: return
+
+        if (latestExit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return
+
+        val handledTimestamp = runBlocking {
+            focusPreferencesStore.handledUserStopExitTimestamp.first()
+        }
+        if (latestExit.timestamp <= handledTimestamp) return
+
+        // Persist suppression before attempting DB deletion. If deletion fails,
+        // the boot receiver still cannot revive the old session/grant.
+        runBlocking {
+            focusPreferencesStore.setRecoverySuppressed(true)
+            focusPreferencesStore.markUserStopExitHandled(latestExit.timestamp)
+        }
+        database.focusSessionDao().deleteActiveSessionAndTargets()
     }
 }
