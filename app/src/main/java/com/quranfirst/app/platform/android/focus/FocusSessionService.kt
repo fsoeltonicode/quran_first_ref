@@ -69,6 +69,7 @@ class FocusSessionService : Service() {
     private var sessionRunning: Boolean = false
     @Volatile private var recoveryInProgress: Boolean = false
     @Volatile private var recoveryGeneration: Int = 0
+    @Volatile private var overlayCleanupForStart: Boolean = false
 
     private val pollTask = object : Runnable {
         override fun run() {
@@ -179,6 +180,38 @@ class FocusSessionService : Service() {
         }
         if (recoveryInProgress) {
             updateNotification("Pemulihan sesi sebelumnya sedang berlangsung. Tunggu hingga pemeriksaan selesai.")
+            return
+        }
+        if (stateStore.snapshot().overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED) {
+            if (overlayCleanupForStart) return
+            overlayCleanupForStart = true
+            val generation = ++recoveryGeneration
+            mainHandler.post {
+                if (generation != recoveryGeneration) return@post
+                val cleanup = runCatching { overlayHost.hide() }
+                    .getOrElse { OverlayOperationResult.FAILED }
+                monitorHandler.post startCleanup@{
+                    if (generation != recoveryGeneration) return@startCleanup
+                    overlayCleanupForStart = false
+                    if (cleanup == OverlayOperationResult.REMOVED ||
+                        cleanup == OverlayOperationResult.ALREADY_REMOVED
+                    ) {
+                        stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+                        startSession(selectedApps)
+                    } else {
+                        runCatching {
+                            runBlocking {
+                                (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true)
+                            }
+                        }
+                        controller.invalidateActiveSession()
+                        stateStore.updateOverlayStatus(cleanup.toRuntimeStatus())
+                        stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+                        updateNotification("Sesi baru tidak dimulai: overlay lama belum dapat dipastikan tertutup.")
+                        mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                    }
+                }
+            }
             return
         }
 
@@ -728,6 +761,7 @@ class FocusSessionService : Service() {
     private fun stopSession() {
         recoveryGeneration++
         recoveryInProgress = false
+        overlayCleanupForStart = false
         sessionRunning = false
         monitorHandler.removeCallbacks(pollTask)
         clearSessionSelection()
