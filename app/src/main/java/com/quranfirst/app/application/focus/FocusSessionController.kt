@@ -454,7 +454,7 @@ class FocusSessionController(
     }
 
     private fun failClosed(checkpoint: FocusSessionCheckpoint) {
-        accessTimer.interrupt()
+        accessTimer.restoreInterrupted(checkpoint.accessDurationMinutes)
         engine.markRuntimeLimited()
         runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
         runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
@@ -470,7 +470,7 @@ class FocusSessionController(
     }
 
     private fun storageFailure(durationMinutes: Int): FocusAccessTimerTick {
-        val interrupted = accessTimer.interrupt()
+        val interrupted = accessTimer.restoreInterrupted(durationMinutes)
         engine.markRuntimeLimited()
         runtimeStateStore.updateAccessTimer(interrupted.toRuntimeSnapshot())
         runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
