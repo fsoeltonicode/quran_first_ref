@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, feat/android-focus-prototype]
+    branches: [main, feat/android-focus-prototype, feat/tilawa-quran-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
