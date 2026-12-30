@@ -1,19 +1,19 @@
-# Tilawa v6 Android Offline Integration Audit
+# Tilawa v6 Android On-Device Integration Audit
 
 **Date:** 31 December 2026  
 **Workstream:** `feat/ai-local-evaluation`  
-**Status:** Source audit complete; offline runtime NOT YET VERIFIED in Quran First  
+**Status:** Source audit complete; Quran First on-device runtime NOT YET VERIFIED  
 **Candidate:** Tilawa Android SDK 3.1.0  
 **Audited upstream repository:** https://github.com/yazinsai/tilawa  
 **Audited upstream main commit:** `1250b002f6dfb47dfa79adadc06a291299e9f13a`
 
 ## Executive finding
 
-Tilawa v6's inference engine is designed to run on-device. The Android SDK does not, however, default to an offline-first installation path: its default `assetBase` is `https://tilawa.dev/v6/`, the Android library declares `INTERNET`, and telemetry is enabled by default. The Android SDK downloads the stream model and Quran reference on first use, then caches them in app-private no-backup storage.
+Tilawa v6's inference engine is designed to run on-device. The product owner has selected bundled model distribution (DEC-028): the streaming model, verifier and Quran reference will be included in the distributed Android app package, so inference does not depend on runtime asset downloads. The SDK defaults still need to be overridden: its default `assetBase` is `https://tilawa.dev/v6/`, the Android library declares `INTERNET`, and telemetry is enabled by default.
 
 **Positive feasibility evidence:** the upstream Android instrumentation test itself copies the v6 stream model, verifier and Quran reference into a local directory, passes that directory's `file://` URI as `assetBase`, and sets `telemetry = false`. The Android host uses `URL(...).openConnection()` for asset loading, which supports the local-file path exercised by that test. This is a concrete implementation pattern for Quran First, not merely a claim in a model card.
 
-**Decision:** do not use the SDK's default hosted asset path or default telemetry. The recommended integration is local asset provisioning plus a `file://` `assetBase`, explicit telemetry opt-out, and a merged-manifest check that removes `INTERNET` if no other approved feature needs it. This is a PROPOSED integration approach pending owner approval and actual Quran First device tests.
+**Decision:** package model/reference assets in the app (DEC-028). Do not use the SDK's default hosted asset path or default telemetry. The proposed integration is to copy packaged assets to app-private storage, point `assetBase` to the local `file://` registry, set telemetry off, and review the merged manifest. The exact integration remains PROPOSED pending technical approval and Quran First device tests. The whole app may use internet for separately approved functions; Tilawa inference and user audio must not depend on or use it.
 
 ## 1. Pinned source facts observed
 
@@ -52,7 +52,7 @@ The Android SDK's own device test:
 3. Constructs `TilawaOptions(assetBase = localRegistry.toURI().toString(), telemetry = false)`.
 4. Calls `Tilawa.create()` and then exercises the engine on-device.
 
-The Android host loads missing assets from the supplied URL and verifies their byte count and SHA-256 before caching them in `noBackupFilesDir/tilawa`. This test demonstrates a local-file asset source. It does **not** by itself prove that the Quran First application has no other network egress or that every supported device passes offline operation.
+The Android host loads missing assets from the supplied URL and verifies their byte count and SHA-256 before caching them in `noBackupFilesDir/tilawa`. This test demonstrates a local-file asset source. It does **not** by itself prove that the Quran First package loads the bundled assets correctly, that the app has no other network egress, or that every supported device passes on-device inference.
 
 ## 4. Telemetry and network findings
 
@@ -75,7 +75,7 @@ Prefer the SDK-level fix because it avoids depending on a private cache director
 ## 6. Recommended Quran First integration pattern (PROPOSED)
 
 1. Pin SDK 3.1.0 and its exact upstream source commit; do not use a dynamic dependency.
-2. Provision the three exact, rights-cleared assets locally. For a first-install-offline requirement, package them with the app (or another owner-approved offline installation artifact); do not rely on a first-run HTTP download.
+2. Provision the three exact, rights-cleared assets locally. Bundle them in the distributed Android application package as required by DEC-028; do not rely on runtime HTTP downloads.
 3. Copy bundled assets into an app-private, non-shared directory while preserving the exact registry-relative paths. Do not put them in external/shared storage or automatic backup.
 4. Construct `assetBase` from the local registry directory's `File.toURI().toString()`, following the upstream Android instrumentation-test pattern.
 5. Call `Tilawa.create(context, TilawaOptions(assetBase = localAssetBase, telemetry = false, recordEvidence = false))`.
@@ -83,21 +83,21 @@ Prefer the SDK-level fix because it avoids depending on a private cache director
 7. Remove `INTERNET` from the final merged app manifest only after auditing every other dependency and app feature. If internet is required by another approved feature, enforce a network policy and test that Tilawa itself never uses it.
 8. Keep Tilawa behind the app-owned `verification.runtime` adapter. Domain contracts must not import Tilawa, QuickJS, ONNX Runtime or Android classes.
 
-## 7. Required proof before marking OFFLINE PASS
+## 7. Required proof before marking ON-DEVICE INFERENCE PASS
 
 Run on a clean install and at least one low-/mid-tier physical Android device:
-- Install and first launch in airplane mode with Wi-Fi/mobile data disabled.
-- Load the model and reference from local assets; no DNS, HTTP, HTTPS, socket, or other network attempt.
-- Complete a recitation inference session in airplane mode.
-- Force-stop/reopen and repeat inference while still offline.
+- Install the distributed app package, then disable network before initializing Tilawa.
+- Load the model and reference from packaged/local assets; Tilawa initialization and inference must not attempt network access.
+- Complete a recitation inference session with network disabled.
+- Force-stop/reopen and repeat inference with network still disabled.
 - Verify missing/corrupt assets fail closed with a technical failure; no network fallback.
 - Corrupt a cached asset without changing its length and verify the integrity preflight detects and repairs/rejects it.
-- Inspect the final merged manifest and APK/AAB permissions.
-- Capture network traffic and confirm zero egress from startup through session cleanup.
+- Inspect the final merged manifest and APK/AAB permissions; retain `INTERNET` only if a separately approved app function needs it.
+- Capture network traffic and confirm no Tilawa asset download, telemetry, report upload, or user/voice-derived data egress.
 - Confirm no telemetry, report, crash, analytics or diagnostics endpoint is contacted.
 - Measure first load, subsequent load, p50/p90/p95 latency, memory, package size, battery and thermal behavior.
 
-**Current evidence status:** SOURCE_AUDIT_COMPLETE; QURAN_FIRST_BUILD_NOT_RUN; DEVICE_OFFLINE_TEST_NOT_RUN; NETWORK_CAPTURE_NOT_RUN; MERGED_MANIFEST_NOT_RUN; CACHE_TAMPER_TEST_NOT_RUN. Do not call Tilawa offline-verified until these tests pass.
+**Current evidence status:** SOURCE_AUDIT_COMPLETE; QURAN_FIRST_BUILD_NOT_RUN; DEVICE_ON_DEVICE_INFERENCE_TEST_NOT_RUN; NETWORK_CAPTURE_NOT_RUN; MERGED_MANIFEST_NOT_RUN; CACHE_TAMPER_TEST_NOT_RUN. Do not call Tilawa on-device verified until these tests pass.
 
 ## 8. Upstream references
 
