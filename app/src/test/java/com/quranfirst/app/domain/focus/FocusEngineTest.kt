@@ -128,4 +128,32 @@ class FocusEngineTest {
 
         assertEquals(FocusSnapshot(), result)
     }
+
+    @Test
+    fun temporaryAccessTracksForegroundTargetWithoutShowingGateUntilExpiry() {
+        engine.start(setOf("com.example.social"))
+        engine.beginTemporaryAccess()
+
+        val target = engine.onForegroundPackage("com.example.social")
+
+        assertEquals(FocusPhase.TEMP_ACCESS_ACTIVE, target.phase)
+        assertEquals("com.example.social", target.lastTargetPackage)
+
+        val expired = engine.expireTemporaryAccess()
+
+        assertEquals(FocusPhase.GATE_REQUIRED, expired.phase)
+        assertEquals("com.example.social", expired.lastTargetPackage)
+    }
+
+    @Test
+    fun temporaryAccessExpiryWithoutTargetReturnsToFocusing() {
+        engine.start(setOf("com.example.social"))
+        engine.beginTemporaryAccess()
+
+        val expired = engine.expireTemporaryAccess()
+
+        assertEquals(FocusPhase.FOCUSING, expired.phase)
+        assertNull(expired.lastTargetPackage)
+    }
+
 }
