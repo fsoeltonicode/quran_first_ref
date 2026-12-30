@@ -40,7 +40,7 @@ Non-goals:
 
 ## Recommendation
 
-Adopt the existing ADR-0002 candidate split only after the product owner accepts ADR-0002:
+For the Android device-feasibility prototype, adopt the ADR-0002 split approved by the product owner on 31 December 2026:
 
 - Use a Room-backed `FocusSessionRepository` as the durable source of truth for the active session, access-grant operation ID, selected target package identifiers for that active session, timer duration, elapsed-realtime deadline, boot count, and last known side-effect result.
 - Use DataStore only for the small configured-duration preference and other simple preferences.
