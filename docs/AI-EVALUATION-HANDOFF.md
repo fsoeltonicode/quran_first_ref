@@ -7,11 +7,11 @@
 
 ## 1. Mission and boundary
 
-This branch answers one question:
-
-> Can Quran First evaluate the defined Quran passage/content task locally, with acceptable false-qualified risk, uncertainty behavior, licensing, privacy, and performance on representative Android devices?
-
 This branch is an evidence-producing experiment, not the integrated production application.
+
+The product owner's long-term direction is to support both passage/content evaluation and pronunciation/tajwid assistance, built in stages. Stage 1 evaluates passage/content and sequence matching. Stage 2 researches pronunciation/tajwid as a separate capability with its own feature definitions, qualified ground truth, calibration, and release gates. This direction does not enable tajwid in the initial release or change DEC-013's DEFERRED status.
+
+The immediate Phase 0 baseline and ADR are documented in [AI Evaluation Phase 0](AI-EVALUATION-PHASE-0.md) and [ADR-0011](adr/0011-staged-local-recitation-verification.md). ADR-0011 is PROPOSED; do not implement unresolved technology choices until it is explicitly accepted.
 
 The experiment must not:
 - implement or change Android Focus app selection, Usage Access, overlays, foreground detection, or Focus session behavior;
@@ -33,7 +33,8 @@ Read these live branch files before implementation or evaluation:
 6. `docs/PROTOTYPE-AI-VERIFICATION.md` — detailed experiment protocol and output artifacts.
 7. `docs/10-testing-release-plan.md` — shared QA strategy and AI evidence track.
 8. `docs/RESEARCH-REFERENCES.md` — research provenance and candidate references.
-9. `docs/AI-EVALUATION-START-INSTRUCTIONS.md` and `docs/AI-EVALUATION-LOG.md` — branch-specific session and evidence records.
+9. `docs/AI-EVALUATION-PHASE-0.md` and `docs/adr/0011-staged-local-recitation-verification.md` — staged architecture and readiness gates.
+10. `docs/AI-EVALUATION-START-INSTRUCTIONS.md` and `docs/AI-EVALUATION-LOG.md` — branch-specific session and evidence records.
 
 If a file is unavailable, state that fact. Do not reconstruct an absent decision or test result from memory.
 
@@ -53,7 +54,7 @@ No production model, runtime, numerical threshold, or automatic qualification po
 
 ## 4. Evaluation scope and method
 
-Follow the staged protocol in `docs/PROTOTYPE-AI-VERIFICATION.md`:
+Complete Phase 0 using `docs/AI-EVALUATION-PHASE-0.md` first. After its approval gates are met, follow the staged protocol in `docs/PROTOTYPE-AI-VERIFICATION.md`:
 
 - **Stage A — Offline smoke and packaging:** pin exact model/runtime/asset revisions and checksums; audit rights and provenance; confirm repeatable local loading and no inference-time network activity.
 - **Stage B — Comparative baseline:** compare candidates on the same development and held-out partitions; report content coverage, sequence/error types, uncertainty, latency, memory, and quantization effects.
@@ -82,10 +83,10 @@ Never let an unconstrained language model rewrite an incorrect utterance into th
 
 ## 6. Architecture and integration guardrails
 
-- Preserve the shared layered architecture. Keep inference/runtime code behind a narrow interface; domain contracts must not depend on a specific model runtime.
+- Preserve the shared layered architecture and the proposed staged boundaries in ADR-0011. Keep inference/runtime code behind a narrow interface; domain contracts must not depend on a specific model runtime.
 - The verifier returns a bounded structured result such as `PROTOTYPE_MATCH`, `PROTOTYPE_MISMATCH`, `PROTOTYPE_UNCERTAIN`, or `TECHNICAL_FAILURE`.
 - The prototype result is evaluation-only. It must not call Focus control, manipulate overlays, create access grants, start timers, or update production progress.
-- Do not introduce an SDK, model runtime, database, module, network path, or new permission until the relevant decision/ADR is approved.
+- Do not introduce an SDK, model runtime, database, module, network path, or new permission until the relevant decision/ADR is approved. ADR-0011 is currently PROPOSED, not ACCEPTED.
 - Do not copy Android Focus prototype source or Focus-specific documents into this branch.
 
 ## 7. Evidence and reporting requirements
