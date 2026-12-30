@@ -36,6 +36,10 @@ android {
     testOptions { animationsDisabled = true }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 kotlin {
     compilerOptions { jvmTarget = JvmTarget.JVM_17 }
 }
