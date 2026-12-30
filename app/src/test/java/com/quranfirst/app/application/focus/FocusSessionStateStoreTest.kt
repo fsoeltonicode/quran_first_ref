@@ -1,6 +1,5 @@
 package com.quranfirst.app.application.focus
 
-import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,7 +71,7 @@ class FocusSessionStateStoreTest {
         val store = FocusSessionStateStore()
         store.updateAccessTimer(
             store.snapshot().accessTimerSnapshot.copy(
-                status = FocusAccessTimerStatus.ACTIVE,
+                status = FocusTimerRuntimeStatus.ACTIVE,
                 deadlineElapsedRealtimeMillis = 60_000L,
                 remainingSeconds = 60L,
             ),
