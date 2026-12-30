@@ -234,7 +234,7 @@ Verify that:
 - repeated or duplicated verifier callbacks cannot create multiple access grants or duplicate progress records;
 - process death or a crash between overlay show/hide, persistence, and timer-state updates cannot create an unintended extra access grant, extend a deadline, or leave a stale overlay attached.
 
-The technical clock strategy must be selected during implementation. Tests must cover both normal elapsed time and recovery after process death or reboot.
+The prototype clock strategy is implemented: same-boot recovery uses the original monotonic deadline and boot identity; reboot recovery uses the original wall-clock deadline and retains the same grant ID. Tests must verify exact remaining time, expiry, clock rollback fail-closed behavior, Force Stop/Task Manager suppression, and overlay reconciliation.
 
 ### 5.4 Quran passage selection and content integrity
 
