@@ -18,6 +18,9 @@ SETTINGS = ROOT / "settings.gradle.kts"
 WORKFLOW = ROOT / ".github" / "workflows" / "android-ci.yml"
 ERRORS: list[str] = []
 
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+TOOLS_NS = "{http://schemas.android.com/tools}"
+
 
 def fail(message: str) -> None:
     ERRORS.append(message)
@@ -109,13 +112,26 @@ def main() -> int:
         "Android platform adapter",
     )
 
+    try:
+        manifest_root = ET.parse(MANIFEST).getroot()
+        permissions = manifest_root.findall("uses-permission")
+        for permission in permissions:
+            name = permission.attrib.get(ANDROID_NS + "name")
+            if name == "android.permission.QUERY_ALL_PACKAGES":
+                fail("Manifest must not request QUERY_ALL_PACKAGES.")
+            if name == "android.permission.INTERNET" and permission.attrib.get(TOOLS_NS + "node") != "remove":
+                fail("The transitive INTERNET permission must be explicitly removed.")
+        internet_removals = [
+            permission for permission in permissions
+            if permission.attrib.get(ANDROID_NS + "name") == "android.permission.INTERNET"
+            and permission.attrib.get(TOOLS_NS + "node") == "remove"
+        ]
+        if len(internet_removals) != 1:
+            fail("Exactly one manifest-merger removal for INTERNET is required.")
+    except ET.ParseError as error:
+        fail(f"Android manifest XML is invalid: {error}")
+
     manifest = MANIFEST.read_text(encoding="utf-8")
-    for forbidden in (
-        "android.permission.QUERY_ALL_PACKAGES",
-        "android.permission.INTERNET",
-    ):
-        if forbidden in manifest:
-            fail(f"Manifest contains prohibited prototype permission: {forbidden}")
     if 'android:allowBackup="false"' not in manifest:
         fail("Android backup must remain disabled for this prototype.")
     if 'android:fullBackupContent="false"' not in manifest:
@@ -188,12 +204,12 @@ def main() -> int:
 
     required_storage_pins = (
         'id("com.google.devtools.ksp") version "2.2.10-2.0.2"',
-        'androidx.room:room-runtime:2.8.5',
-        'androidx.room:room-ktx:2.8.5',
-        'androidx.room:room-compiler:2.8.5',
-        'androidx.datastore:datastore-preferences:1.3.0',
-        'net.zetetic:sqlcipher-android:4.22.0@aar',
-        'androidx.sqlite:sqlite:2.7.0',
+        "androidx.room:room-runtime:2.8.5",
+        "androidx.room:room-ktx:2.8.5",
+        "androidx.room:room-compiler:2.8.5",
+        "androidx.datastore:datastore-preferences:1.3.0",
+        "net.zetetic:sqlcipher-android:4.22.0@aar",
+        "androidx.sqlite:sqlite:2.7.0",
     )
     for dependency in required_storage_pins:
         if dependency not in gradle_text:
@@ -210,7 +226,7 @@ def main() -> int:
         key_source = key_provider.read_text(encoding="utf-8")
         for required_key_rule in (
             "AndroidKeyStore",
-            'AES/GCM/NoPadding',
+            "AES/GCM/NoPadding",
             "noBackupFilesDir",
             "setKeySize(256)",
             "DatabaseKeyUnavailableException",
@@ -221,7 +237,7 @@ def main() -> int:
         if "SharedPreferences" in key_source or "DataStore" in key_source:
             fail("Database passphrases must not be stored in preferences.")
 
-    database_source = (JAVA_ROOT / "data" / "local" / "QuranFirstDatabase.kt")
+    database_source = JAVA_ROOT / "data" / "local" / "QuranFirstDatabase.kt"
     if not database_source.exists():
         fail("Encrypted Room database adapter is missing.")
     else:
@@ -234,10 +250,10 @@ def main() -> int:
         fail("APK version metadata must come from Android Gradle Plugin output.")
     if "version_name=0.2.9" in workflow or "version_code=11" in workflow:
         fail("Workflow still contains stale hard-coded APK version metadata.")
+    if "tools/check_merged_manifest.py" not in workflow:
+        fail("CI must inspect the merged manifest for transitive INTERNET permission.")
 
-    service = (
-        platform_android / "focus" / "FocusSessionService.kt"
-    ).read_text(encoding="utf-8")
+    service = (platform_android / "focus" / "FocusSessionService.kt").read_text(encoding="utf-8")
     if "FocusPhase" in service or "com.quranfirst.app.domain" in service:
         fail("Android Focus service must not inspect domain state directly.")
     if "controller.isOverlayCommandCurrent(" not in service:

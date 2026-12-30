@@ -54,6 +54,8 @@ jobs:
         run: git diff --check HEAD^ HEAD
       - name: Run lint, unit tests and build debug APK
         run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug
+      - name: Verify merged manifest has no INTERNET permission
+        run: python3 tools/check_merged_manifest.py app/build/intermediates
       - name: Add APK checksum and build metadata
         run: |
           mkdir -p delivery

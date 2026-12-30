@@ -51,6 +51,19 @@ The adapter must:
 - The canonical Quran repository owns edition/version, Hafs coordinates, canonical order and reference identity. Do not infer page maps from the Tilawa internal reference.
 - Focus remains a separate application boundary and has no dependency on Tilawa.
 
+## SDK compatibility audit (31 December 2026)
+
+The pinned upstream source at commit `1250b002f6dfb47dfa79adadc06a291299e9f13a` was checked against the app-owned contract:
+
+- Android `Passage` accepts one `surah` with `fromAyah..toAyah`; cross-surah Quran First passages cannot be represented and must fail closed rather than be truncated.
+- The SDK exposes `Position`, `Checker`, `Capabilities` and `Other` events. It has no separate positive terminal-completion event; `session.end()` drains inference and returns final events. The adapter must synthesize one app-owned terminal assessment after `end()`, and deduplicate events also received through `session.events`.
+- `Tilawa.model` exposes the streaming model identity, but the public Android model/capability objects do not expose a separate verifier checksum. The verifier and reference therefore require local packaged/cache size and SHA-256 verification.
+- The SDK cache helper skips a cached file when its byte length matches; it does not recompute SHA-256 on that fast path. Quran First must hash-check cached files before inference.
+- The Android SDK README documents 16 kHz mono Float32 input, sequential suspendable `pushAudio`, and warns not to call it from a real-time audio callback. The app must collect `session.events` before pushing audio.
+- The local `file://` asset base is used with telemetry disabled. The AAR's transitive INTERNET permission is removed by the app manifest and checked after manifest merging.
+
+**Pin correction:** the verifier SHA-256 above is the 64-character value from the pinned upstream v6 registry. This corrects a 63-character transcription in the initial ADR text; model, verifier, reference, SDK version and tier decisions are unchanged.
+
 ## Validation gates before implementation is considered complete
 
 - SDK artifact and transitive dependencies resolve from pinned Maven coordinates.

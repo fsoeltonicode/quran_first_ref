@@ -1,0 +1,137 @@
+package com.quranfirst.app.platform.android.verification
+
+import android.content.Context
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.security.MessageDigest
+
+/**
+ * Copies the pinned model/reference files from packaged Android assets into a
+ * private local directory. The SDK receives only a file:// asset base.
+ *
+ * The binary assets are intentionally not committed until the separate
+ * distribution/rights gate is cleared. Missing assets fail closed.
+ */
+internal class TilawaLocalAssetBundle(
+    private val context: Context,
+) {
+    private val sourceRoot = File(context.filesDir, "tilawa-v6-assets")
+    private val sdkCacheRoot = File(context.noBackupFilesDir, "tilawa")
+
+    fun prepare(): String {
+        if (!sourceRoot.exists() && !sourceRoot.mkdirs()) {
+            throw IOException("Unable to create local Tilawa asset directory.")
+        }
+        PINNED_ASSETS.forEach(::copyAndVerifyPackagedAsset)
+        verifySdkCache(requireAll = false)
+        return sourceRoot.toURI().toString()
+    }
+
+    fun verifySdkCache(requireAll: Boolean) {
+        PINNED_ASSETS.forEach { pin ->
+            val cached = File(sdkCacheRoot, pin.cachePath)
+            if (!cached.exists()) {
+                if (requireAll) throw IOException("Missing cached Tilawa asset: ${pin.cachePath}")
+                return@forEach
+            }
+            verifyFile(cached, pin.bytes, pin.sha256)
+        }
+    }
+
+    private fun copyAndVerifyPackagedAsset(pin: PinnedAsset) {
+        val destination = File(sourceRoot, pin.urlPath)
+        destination.parentFile?.let {
+            if (!it.exists() && !it.mkdirs()) throw IOException("Unable to create Tilawa asset subdirectory.")
+        }
+
+        val temporary = File(destination.parentFile, destination.name + ".part")
+        val digest = MessageDigest.getInstance("SHA-256")
+        var count = 0L
+        try {
+            // Read and hash the APK asset on every initialization. A previously
+            // copied private file is not a substitute for verifying the package.
+            context.assets.open("${ASSET_DIRECTORY}/${pin.urlPath}").use { input ->
+                temporary.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        count += read
+                        if (count > pin.bytes) throw IOException("Packaged Tilawa asset exceeds its pinned size.")
+                        digest.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            val actualSha = digest.digest().toHex()
+            if (count != pin.bytes || actualSha != pin.sha256) {
+                throw IOException("Packaged Tilawa asset failed size/SHA-256 verification: ${pin.urlPath}")
+            }
+            if (destination.exists() && !destination.delete()) {
+                throw IOException("Unable to replace local Tilawa asset: ${pin.urlPath}")
+            }
+            if (!temporary.renameTo(destination)) {
+                throw IOException("Unable to finalize packaged Tilawa asset: ${pin.urlPath}")
+            }
+        } catch (failure: Exception) {
+            temporary.delete()
+            throw failure
+        }
+    }
+
+    private fun verifyFile(file: File, expectedBytes: Long, expectedSha: String) {
+        if (!file.isFile || file.length() != expectedBytes) {
+            throw IOException("Tilawa asset has an unexpected size: ${file.path}")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        if (digest.digest().toHex() != expectedSha) {
+            throw IOException("Tilawa asset failed SHA-256 verification: ${file.path}")
+        }
+    }
+
+    private data class PinnedAsset(
+        val urlPath: String,
+        val cachePath: String,
+        val bytes: Long,
+        val sha256: String,
+    )
+
+    private companion object {
+        const val ASSET_DIRECTORY = "tilawa/v6"
+        const val MODEL_SHA256 = "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0"
+        const val VERIFIER_SHA256 = "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc9509799a2a"
+        const val REFERENCE_SHA256 = "09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08"
+
+        val PINNED_ASSETS = listOf(
+            PinnedAsset(
+                urlPath = "models/tilawa-v6-lite-int8/2/model.onnx",
+                cachePath = "tilawa-v6-lite-int8@2/model.onnx",
+                bytes = 25_730_001,
+                sha256 = MODEL_SHA256,
+            ),
+            PinnedAsset(
+                urlPath = "models/tilawa-v6-verifier-int8/2/verifier.onnx",
+                cachePath = "tilawa-v6-verifier-int8@2/verifier.onnx",
+                bytes = 13_692_713,
+                sha256 = VERIFIER_SHA256,
+            ),
+            PinnedAsset(
+                urlPath = "reference/ref-v6-45.json",
+                cachePath = "reference/ref-v6-45.json",
+                bytes = 2_274_422,
+                sha256 = REFERENCE_SHA256,
+            ),
+        )
+    }
+}
+
+private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

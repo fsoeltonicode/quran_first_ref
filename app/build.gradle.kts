@@ -64,6 +64,9 @@ dependencies {
     implementation("net.zetetic:sqlcipher-android:4.22.0@aar")
     implementation("androidx.sqlite:sqlite:2.7.0")
 
+    // ADR-0012: exact pinned experimental SDK; local-only options are enforced by the adapter.
+    implementation("dev.tilawa:tilawa-android:3.1.0")
+
     testImplementation("junit:junit:4.13.2")
 
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

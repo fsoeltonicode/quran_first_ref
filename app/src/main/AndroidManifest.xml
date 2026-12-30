@@ -3,6 +3,12 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- The Tilawa AAR declares INTERNET for optional downloads and telemetry.
+         Remove that transitive capability; the adapter uses only a local file:// asset base. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+
     <!-- Launcher-target visibility for the explicitly user-facing Focus picker.
          This is scoped to activities with MAIN + LAUNCHER filters; no
          QUERY_ALL_PACKAGES permission is requested. -->
