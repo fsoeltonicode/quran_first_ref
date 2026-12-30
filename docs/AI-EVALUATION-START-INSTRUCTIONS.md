@@ -59,13 +59,14 @@ At the time this instruction was written:
 - DEC-012 false-qualified threshold and challenge-set design is BLOCKED.
 - DEC-013 tajwid/pronunciation features are DEFERRED for initial enablement; the product owner's staged long-term direction is recorded in ADR-0011. Do not enable unvalidated features.
 - DEC-017 prohibits remote analytics/crash reporting/ads and outbound user-linked data.
-- ADR-0011 is PROPOSED. It is not approval to add a model/runtime or other dependency.
+- ADR-0011 is ACCEPTED for staged architecture only; it does not approve a model/runtime or other dependency.
+- DEC-026 is DECIDED: Tilawa v6 is the primary Stage A feasibility candidate and Abdou Quran-ASR Small is the independent comparator. This is not production selection; DEC-010 remains OPEN.
 
 Re-read the live register before every decision. Do not silently change statuses or implement a proposed model/runtime/SDK without the required approval.
 
 ### 5. Follow the staged evaluation protocol
 
-Complete `docs/AI-EVALUATION-PHASE-0.md` and obtain the required ADR approval first. Then use `docs/PROTOTYPE-AI-VERIFICATION.md` as the detailed protocol:
+Complete `docs/AI-EVALUATION-PHASE-0.md` and obtain the required technology ADR approvals first. The owner-approved Stage A shortlist is Tilawa v6 (primary) and Abdou Quran-ASR Small (comparator); pin exact revisions and audit SDK/runtime, licenses, telemetry/network behavior, and artifact hashes before inference. Then use `docs/PROTOTYPE-AI-VERIFICATION.md` as the detailed protocol:
 
 - Stage A: pin model/runtime/assets, checksums, license and provenance; run offline smoke tests.
 - Stage B: compare candidate baselines on identical partitions and report content and resource metrics.
@@ -103,7 +104,7 @@ These are prototype recommendations only. They do not authorize public release, 
 
 - Implement only the scope explicitly requested, on `feat/ai-local-evaluation`.
 - Do not copy Android Focus source or treat its Android CI workflow as AI evaluation evidence.
-- Do not start Stage A until Phase 0 exit conditions and the relevant ADR approvals are met.
+- Do not start Stage A inference or add SDK/runtime dependencies until Phase 0 exit conditions and the relevant technology ADR approvals are met.
 - Use the approved controlled evaluation environment for private/offline device tests. Use GitHub Actions only where a compatible workflow is actually configured.
 - Record non-sensitive findings in `docs/AI-EVALUATION-LOG.md`.
 - Keep Focus logs and session instructions on the Android Focus branch.
