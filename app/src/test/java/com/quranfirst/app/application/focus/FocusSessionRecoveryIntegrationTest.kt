@@ -163,6 +163,32 @@ class FocusSessionRecoveryIntegrationTest {
     }
 
     @Test
+    fun lostRecoveryCapabilityInvalidatesOldGrantInsteadOfResumingIt() {
+        val repository = MemoryFocusSessionRepository()
+        val original = startGrant(repository, bootCount = 7)
+        val controller = FocusSessionController(
+            ownPackageName = OWN_PACKAGE,
+            runtimeStateStore = FocusSessionStateStore(),
+            repository = repository,
+        )
+
+        controller.invalidateActiveSession()
+
+        assertEquals("LIMITED", repository.active!!.sessionStatus)
+        assertEquals(FocusAccessTimerStatus.INTERRUPTED.name, repository.active!!.timerStatus)
+        assertEquals(original.grantId, repository.active!!.grantId)
+        val nextProcess = FocusSessionController(
+            ownPackageName = OWN_PACKAGE,
+            runtimeStateStore = FocusSessionStateStore(),
+            repository = repository,
+        )
+        assertEquals(
+            FocusSessionRestoreOutcome.FAIL_CLOSED,
+            nextProcess.restoreActiveSession(30_000L, 1_125_000L, 8),
+        )
+    }
+
+    @Test
     fun failedGrantCheckpointNeverPublishesActiveTimer() {
         val repository = MemoryFocusSessionRepository()
         val store = FocusSessionStateStore()
