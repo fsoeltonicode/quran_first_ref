@@ -459,6 +459,8 @@ The following candidate choices are documented separately. All remain **PROPOSED
 - [ADR-0003 — Dependency injection: Manual constructor injection first](adr/0003-dependency-injection-manual-constructor.md) — PROPOSED
 - [ADR-0004 — Local AI runtime: sherpa-onnx / ONNX Runtime](adr/0004-on-device-ai-runtime-sherpa-onnx.md) — PROPOSED
 - [ADR-0005 — Android focus runtime and session lifecycle](adr/0005-android-focus-runtime-session-lifecycle.md) — APPROVED FOR DEVICE PROTOTYPE ONLY; Google Play/runtime feasibility remains a release gate
+- [ADR-0009 — Android Focus temporary-access timer](adr/0009-android-focus-temporary-access-timer.md) — ACCEPTED FOR DEVICE-FEASIBILITY PROTOTYPE ONLY; persistent recovery remains gated
+- [ADR-0010 — Focus session persistence and recovery](adr/0010-focus-session-persistence-and-recovery.md) — PROPOSED; no persistence or recovery implementation authorized
 
 An ADR does not become ACCEPTED merely because its file exists or a prototype imports the library. Record owner approval, exact version and evidence in the ADR and Decision Register. Keep architecture boundaries unchanged if a candidate fails validation.
 
