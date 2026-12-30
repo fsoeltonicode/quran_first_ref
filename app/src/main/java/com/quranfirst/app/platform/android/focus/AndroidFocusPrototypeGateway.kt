@@ -91,6 +91,10 @@ internal class AndroidFocusPrototypeGateway(
         FocusSessionService.stop(appContext)
     }
 
+    override fun startTemporaryAccessTimerTest(): Result<Unit> = runCatching {
+        FocusSessionService.startTemporaryAccessTimerTest(appContext)
+    }
+
     override fun showManualOverlay(
         onDismiss: () -> Unit,
     ): ManualOverlayTestOutcome = manualOverlayHost.show(onDismiss)
