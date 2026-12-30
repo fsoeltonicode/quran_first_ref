@@ -1,5 +1,6 @@
 package com.quranfirst.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -15,7 +16,7 @@ data class FocusSessionEntity(
     val startedAtWallClockMillis: Long,
     val startedAtElapsedRealtimeMillis: Long,
     val bootCount: Int,
-    val sessionStatus: String,
+    @ColumnInfo(defaultValue = "'RUNNING'") val sessionStatus: String,
     val accessDurationMinutes: Int,
     val timerStatus: String,
     val grantId: String?,
