@@ -88,6 +88,10 @@ class TilawaLocalRecitationVerifier(
                                     send(positionFeedback(request, event, activeFindings.values.toList()))
                                 }
                                 is TilawaEvent.Checker -> {
+                                    if (!request.containsWord(event.location)) {
+                                        activeFindings.remove(event.id)
+                                        return@collect
+                                    }
                                     val category = TilawaStageAFindingMapper.category(event.errorClass)
                                     when (event.state) {
                                         "resolved", "uncertain" -> activeFindings.remove(event.id)
@@ -251,9 +255,10 @@ class TilawaLocalRecitationVerifier(
         event: TilawaEvent.Position,
         activeFindings: List<ProvisionalFinding>,
     ): VerificationEvent.LiveFeedback {
-        val observedWord = event.observed.firstOrNull()?.word
+        val observedWord = event.observed.firstOrNull { request.containsWord(it.word) }?.word
+        val expectedWord = event.expected?.takeIf { request.containsWord(it) }
         val location = observedWord?.let { AyahCoordinate(it.surah, it.ayah) }
-            ?: event.expected?.let { AyahCoordinate(it.surah, it.ayah) }
+            ?: expectedWord?.let { AyahCoordinate(it.surah, it.ayah) }
         val findings = activeFindings.toMutableList()
         if (event.state == "ambiguous" || event.state == "lost") {
             findings += ProvisionalFinding(
@@ -276,8 +281,12 @@ class TilawaLocalRecitationVerifier(
         events: List<TilawaEvent>,
         model: ModelIdentity,
     ): VerificationEvent.TerminalAssessment {
-        val positions = events.filterIsInstance<TilawaEvent.Position>()
+        val positions = events.filterIsInstance<TilawaEvent.Position>().filter { position ->
+            position.expected?.let { request.containsWord(it) } == true ||
+                position.observed.any { request.containsWord(it.word) }
+        }
         val checkers = events.filterIsInstance<TilawaEvent.Checker>()
+            .filter { request.containsWord(it.location) }
         val latestCheckers = checkers.groupBy { it.id }.values.map { it.last() }
         val confirmedStageA = latestCheckers.filter {
             it.state == "confirmed" && TilawaStageAFindingMapper.category(it.errorClass) != null
@@ -312,16 +321,17 @@ class TilawaLocalRecitationVerifier(
         val matchedAyahs = positions
             .filter { it.state == "locked" }
             .flatMap { it.observed }
-            .filter { it.word.surah == request.passage.start.surahNumber }
+            .filter { request.containsWord(it.word) }
             .map { it.word.ayah }
-            .filter { it in request.passage.start.ayahNumber..request.passage.endInclusive.ayahNumber }
             .distinct()
             .map { AyahCoordinate(request.passage.start.surahNumber, it) }
 
         val unclearAyahs = buildList {
             positions.filter { it.state == "ambiguous" || it.state == "lost" }.forEach { position ->
-                position.expected?.let { add(AyahCoordinate(it.surah, it.ayah)) }
-                position.observed.firstOrNull()?.word?.let { add(AyahCoordinate(it.surah, it.ayah)) }
+                position.expected?.takeIf { request.containsWord(it) }
+                    ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
+                position.observed.firstOrNull { request.containsWord(it.word) }?.word
+                    ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
             }
             latestCheckers.filter { it.state == "uncertain" || it.state == "suspected" }
                 .forEach { add(it.location.toAyahCoordinate()) }
@@ -378,6 +388,10 @@ class TilawaLocalRecitationVerifier(
         runtimeVersion = SDK_VERSION,
         assetChecksumSha256 = tilawa.model.sha256,
     )
+
+    private fun VerificationRequest.containsWord(word: dev.tilawa.WordRef): Boolean =
+        word.surah == passage.start.surahNumber &&
+            word.ayah in passage.start.ayahNumber..passage.endInclusive.ayahNumber
 
     private fun dev.tilawa.WordRef.toAyahCoordinate() = AyahCoordinate(surah, ayah)
 
