@@ -99,11 +99,11 @@ A positive prototype recommendation can support only limited non-gating shadow e
 
 DEC-010 remains OPEN.
 
-### Product-owner-approved Stage A candidate shortlist — 31 December 2026
+### DEC-026 — Product-owner-approved Stage A candidate shortlist (31 December 2026)
 
 - **Primary feasibility candidate:** Tilawa v6 (Quran-specific streaming recitation tracker/verifier).
 - **Independent comparator:** Abdou Quran-ASR Small (Quran-specific ASR transcript baseline).
-- This is a shortlist for controlled feasibility evaluation only. It does not approve a production model, exact checkpoint, Android SDK, runtime, dependency, license, dataset, quality threshold, or user-facing capability.
+- This is the owner-approved shortlist recorded in DEC-026 for controlled feasibility evaluation only. It does not approve a production model, exact checkpoint, Android SDK, runtime, dependency, license, dataset, quality threshold, or user-facing capability.
 - Tilawa v6 and Abdou must be pinned to exact revisions/artifacts and SHA-256 checksums before any smoke inference. Review model/code/tokenizer/reference licenses and provenance separately.
 - Tilawa Android SDK is a privacy-sensitive integration candidate: inspect the exact SDK version, default telemetry, manifest permissions, asset-download endpoints, local cache behavior, and all transitive/native dependencies. Disable telemetry explicitly and verify no outbound user/device-linked data. Prefer an approved inbound-only asset path; no user recitation or derived data may leave device.
 - Abdou must be evaluated through a separately reviewed local runtime; sherpa-onnx remains a candidate only, not an approved dependency.
