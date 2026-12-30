@@ -20,12 +20,13 @@ No production AI model or Android app-restriction mechanism is approved solely b
 
 ## Experiment and branch map
 
-The two feature branches answer separate feasibility questions. They are evidence-producing experiments, not production application branches.
+The feature branches have separate responsibilities. Feasibility branches produce evidence; the integration branch carries only explicitly approved architecture/contracts and selected implementation work. None is a production release branch.
 
 | Branch | Responsibility | Expected output |
 |---|---|---|
 | `feat/android-focus-prototype` | Test whether Android app selection, foreground observation, overlay behavior, permissions, lifecycle, and device/OEM behavior can meet the defined Focus expectations | Focus test evidence and a PROCEED / REVISE / STOP recommendation with limitations |
 | `feat/ai-local-evaluation` | Test whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy, and device performance | Model/runtime evaluation report, dataset/evidence manifest, and a recommendation |
+| `feat/tilawa-quran-integration` | Translate owner-approved Quran/AI decisions into app-owned contracts and carefully bounded Android integration work, without changing the Focus prototype baseline | Frozen specifications, SDK-neutral interfaces, and later reviewed integration increments |
 | `main` | Preserve the shared product and architecture baseline while the experiments run; later host the integrated production app after both relevant evidence sets are reviewed and approved | Product implementation based on approved findings and decisions |
 
 Do not copy prototype source trees wholesale into `main`. Promote only the findings, requirements, architecture decisions, contracts, and implementation changes explicitly selected after review.
