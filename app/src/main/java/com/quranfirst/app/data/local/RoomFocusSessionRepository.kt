@@ -18,7 +18,7 @@ class RoomFocusSessionRepository(
         require(checkpoint.selectedTargetPackageIds.none(String::isBlank))
         require(checkpoint.selectedTargetPackageIds.size == checkpoint.selectedTargetPackageIds.distinct().size)
         require(checkpoint.accessDurationMinutes in SUPPORTED_DURATIONS)
-        database().focusSessionDao().replaceActiveSession(
+        database().focusSessionDao().saveActiveSession(
             session = FocusSessionEntity(
                 sessionId = checkpoint.sessionId,
                 startedAtWallClockMillis = checkpoint.startedAtWallClockMillis,
