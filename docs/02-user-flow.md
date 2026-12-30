@@ -27,7 +27,7 @@ The main journey has three connected parts:
 6. Quran First shows the selected apps and the configured duration.
 7. Setup is complete when the required capabilities have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or that every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
 
-**Important:** The duration configured here is the time the user gets to access selected apps after a successful Quran task. It is not a countdown for how long the apps remain locked.
+**Important:** The duration configured here is the time the user gets to access selected apps after a successful Quran task. It is not a countdown for how long the apps remain locked. For the Android prototype, choices are 5, 10, 15 or 30 minutes (default 15); the setting is editable only while the Focus session is stopped, and the timer cannot be paused or extended.
 
 Android is prioritized for the first implementation. Exact permission screens and setup sequence will be specified after the Android app-restriction mechanism has passed feasibility testing. iOS remains a possible later platform.
 
