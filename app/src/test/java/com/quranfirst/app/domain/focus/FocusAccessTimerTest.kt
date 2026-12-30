@@ -89,4 +89,52 @@ class FocusAccessTimerTest {
         }
         assertEquals(FocusAccessTimerStatus.IDLE, timer.snapshot().status)
     }
+
+    @Test
+    fun restoreActiveAcceptsValidDeadlineWithinConfiguredDuration() {
+        val restored = timer.restoreActive(
+            durationMinutes = 15,
+            originalDeadlineElapsedRealtimeMillis = 1_000_000L,
+            nowElapsedRealtimeMillis = 100_000L,
+        )
+        assertEquals(FocusAccessTimerStatus.ACTIVE, restored.status)
+        assertEquals(1_000_000L, restored.deadlineElapsedRealtimeMillis)
+        assertEquals(900L, restored.remainingSeconds)
+    }
+
+    @Test
+    fun restoreActiveRejectsDeadlineBeyondConfiguredGrantDuration() {
+        assertThrows(IllegalArgumentException::class.java) {
+            timer.restoreActive(
+                durationMinutes = 5,
+                originalDeadlineElapsedRealtimeMillis = 600_001L,
+                nowElapsedRealtimeMillis = 0L,
+            )
+        }
+        assertEquals(FocusAccessTimerStatus.IDLE, timer.snapshot().status)
+    }
+
+    @Test
+    fun restoreActiveRejectsNegativeMonotonicTime() {
+        assertThrows(IllegalArgumentException::class.java) {
+            timer.restoreActive(
+                durationMinutes = 5,
+                originalDeadlineElapsedRealtimeMillis = 300_000L,
+                nowElapsedRealtimeMillis = -1L,
+            )
+        }
+        assertEquals(FocusAccessTimerStatus.IDLE, timer.snapshot().status)
+    }
+
+    @Test
+    fun restoreActiveRejectsMaximumDeadlineInsteadOfOverflowingRemainingTime() {
+        assertThrows(IllegalArgumentException::class.java) {
+            timer.restoreActive(
+                durationMinutes = 5,
+                originalDeadlineElapsedRealtimeMillis = Long.MAX_VALUE,
+                nowElapsedRealtimeMillis = 0L,
+            )
+        }
+        assertEquals(FocusAccessTimerStatus.IDLE, timer.snapshot().status)
+    }
 }
