@@ -20,8 +20,7 @@ class FocusSessionRecoveryIntegrationTest {
             repository = repository,
         )
 
-        val result = restoredController.restoreSession(
-            checkpoint = original,
+        val result = restoredController.restoreActiveSession(
             nowElapsedRealtimeMillis = 130_000L,
             nowWallClockMillis = 1_125_000L,
             currentBootCount = 7,
@@ -50,8 +49,7 @@ class FocusSessionRecoveryIntegrationTest {
             repository = repository,
         )
 
-        val result = restoredController.restoreSession(
-            checkpoint = original,
+        val result = restoredController.restoreActiveSession(
             nowElapsedRealtimeMillis = 30_000L,
             nowWallClockMillis = 1_125_000L,
             currentBootCount = 8,
