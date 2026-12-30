@@ -257,13 +257,13 @@ class TilawaLocalRecitationVerifier(
     ): VerificationEvent.LiveFeedback {
         val observedWord = event.observed.firstOrNull { request.containsWord(it.word) }?.word
         val expectedWord = event.expected?.takeIf { request.containsWord(it) }
-        val location = observedWord?.let { AyahCoordinate(it.surah, it.ayah) }
-            ?: expectedWord?.let { AyahCoordinate(it.surah, it.ayah) }
+        val observedLocation = observedWord?.let { AyahCoordinate(it.surah, it.ayah) }
+        val expectedLocation = expectedWord?.let { AyahCoordinate(it.surah, it.ayah) }
         val findings = activeFindings.toMutableList()
         if (event.state == "ambiguous" || event.state == "lost") {
             findings += ProvisionalFinding(
                 category = StageAFindingCategory.UNCLEAR_ALIGNMENT,
-                location = location,
+                location = observedLocation ?: expectedLocation,
                 audioOffsetMs = event.timeMs,
             )
         }
@@ -271,7 +271,7 @@ class TilawaLocalRecitationVerifier(
             activityId = request.activityId,
             elapsedMs = event.timeMs,
             estimatedCoverage = null,
-            currentAyah = location,
+            currentAyah = observedLocation,
             findings = findings.distinct(),
         )
     }
@@ -318,14 +318,6 @@ class TilawaLocalRecitationVerifier(
             else -> AssessmentOutcome.UNCERTAIN
         }
 
-        val matchedAyahs = positions
-            .filter { it.state == "locked" }
-            .flatMap { it.observed }
-            .filter { request.containsWord(it.word) }
-            .map { it.word.ayah }
-            .distinct()
-            .map { AyahCoordinate(request.passage.start.surahNumber, it) }
-
         val unclearAyahs = buildList {
             positions.filter { it.state == "ambiguous" || it.state == "lost" }.forEach { position ->
                 position.expected?.takeIf { request.containsWord(it) }
@@ -345,7 +337,8 @@ class TilawaLocalRecitationVerifier(
                 outcome = outcome,
                 coverage = CoverageSummary(
                     estimatedCoverage = null,
-                    matchedAyahs = matchedAyahs,
+                    // A locked word position is not proof that the complete ayah was recited.
+                    matchedAyahs = emptyList(),
                     unclearAyahs = unclearAyahs,
                 ),
                 findings = findings,
