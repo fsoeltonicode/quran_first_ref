@@ -29,6 +29,7 @@ class FocusAccessRecoveryTest {
 
         assertEquals(FocusAccessRecoveryStatus.RESTORE_ACTIVE, result.status)
         assertEquals(480L, result.remainingSeconds)
+        assertEquals(480_000L, result.remainingMillis)
     }
 
     @Test
@@ -55,6 +56,7 @@ class FocusAccessRecoveryTest {
 
         assertEquals(FocusAccessRecoveryStatus.EXPIRED, result.status)
         assertEquals(0L, result.remainingSeconds)
+        assertEquals(0L, result.remainingMillis)
     }
 
     @Test
