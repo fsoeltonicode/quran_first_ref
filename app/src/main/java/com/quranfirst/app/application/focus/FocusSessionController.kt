@@ -502,5 +502,6 @@ class FocusSessionController(
     companion object {
         private const val SESSION_RUNNING = "RUNNING"
         private const val SESSION_LIMITED = "LIMITED"
+        private const val WALL_CLOCK_CHECKPOINT_INTERVAL_MILLIS = 15_000L
     }
 }
