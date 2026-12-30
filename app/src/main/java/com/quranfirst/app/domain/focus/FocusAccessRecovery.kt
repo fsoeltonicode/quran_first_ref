@@ -69,7 +69,11 @@ object FocusAccessRecovery {
         }
 
         val remainingMillis = if (currentBootCount == checkpoint.bootCount) {
-            checkpoint.deadlineElapsedRealtimeMillis - nowElapsedRealtimeMillis
+            val monotonicRemaining = checkpoint.deadlineElapsedRealtimeMillis - nowElapsedRealtimeMillis
+            if (monotonicRemaining > expectedDuration) {
+                return failClosed("Deadline monotonik melampaui durasi grant yang disetujui.")
+            }
+            monotonicRemaining
         } else {
             if (nowWallClockMillis < checkpoint.lastObservedWallClockMillis) {
                 return failClosed("Jam perangkat mundur sejak pemeriksaan terakhir.")
