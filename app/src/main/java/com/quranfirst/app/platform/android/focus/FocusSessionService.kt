@@ -360,16 +360,22 @@ class FocusSessionService : Service() {
             return
         }
 
-        val outcome = controller.restoreActiveSession(
-            nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
-            nowWallClockMillis = System.currentTimeMillis(),
-            currentBootCount = currentBootCount() ?: run {
-                runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
-                controller.markRuntimeLimited()
-                finishRecoveryFailure(generation, "Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
-                return
-            },
-        )
+        val bootCount = currentBootCount() ?: run {
+            runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
+            controller.markRuntimeLimited()
+            finishRecoveryFailure(generation, "Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
+            return
+        }
+        val outcome = runCatching {
+            controller.restoreActiveSession(
+                nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
+                nowWallClockMillis = System.currentTimeMillis(),
+                currentBootCount = bootCount,
+            )
+        }.getOrElse {
+            runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
+            FocusSessionRestoreOutcome.FAIL_CLOSED
+        }
         when (outcome) {
             FocusSessionRestoreOutcome.NO_SESSION -> {
                 finishRecoveryFailure(generation, "Tidak ada sesi Focus aktif yang dapat dipulihkan.")
