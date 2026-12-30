@@ -1,10 +1,10 @@
 # ADR-0012: Tilawa v6 Android On-Device Asset Packaging and Loading
 
-- **Status:** PROPOSED — requires product-owner approval before implementation
+- **Status:** PROPOSED — bundled distribution direction approved by DEC-028; technical integration requires separate review and approval
 - **Date:** 31 December 2026
 - **Decision owner:** Product owner; Android/ML engineering; privacy/security reviewer
 - **Scope:** Quran First AI feasibility branch, Android integration of Tilawa v6
-- **Related decisions:** DEC-010 (OPEN), DEC-017 (DECIDED), DEC-026 (DECIDED), DEC-027 (DECIDED)
+- **Related decisions:** DEC-010 (OPEN), DEC-017 (DECIDED), DEC-026 (DECIDED), DEC-027 (DECIDED), DEC-028 (DECIDED)
 
 ## Context
 
