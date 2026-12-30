@@ -53,6 +53,7 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Quran Data & Progress](docs/06-quran-data-progress-specification.md) | Quran reference content, passage mapping, history, and progress |
 | [AI Recitation Verification](docs/07-ai-recitation-verification-specification.md) | On-device evaluation scope, candidate approaches, privacy, and qualification risks |
 | [Stage A Tilawa Contract](docs/08-stage-a-tilawa-contract.md) | Frozen live-feedback and terminal-assessment contract plus SDK-neutral Kotlin interfaces |
+| [ADR-0012: Tilawa v6 Android SDK](docs/adr/0012-tilawa-v6-android-sdk.md) | Approved Stage A SDK, model/verifier/reference pins, local-only runtime constraints and validation gates |
 | [UI/UX Specification](docs/08-ui-ux-specification.md) | Screens, interaction, accessibility, and truthful operational states |
 | [Data & Privacy](docs/09-data-privacy-specification.md) | Data inventory, local processing, storage, deletion, and privacy requirements |
 | [Testing & Release Plan](docs/10-testing-release-plan.md) | Shared QA strategy, separate Focus/AI evidence tracks, and product release gates |
