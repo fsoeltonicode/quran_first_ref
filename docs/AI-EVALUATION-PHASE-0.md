@@ -189,7 +189,11 @@ Phase 0 is ready to close only when:
 - [ ] AI CI scope is privacy-safe and separate from controlled device/offline evaluation.
 - [ ] All test and benchmark statuses remain NOT_RUN until supported by actual evidence.
 
-## 10. Next phase after approval
+## 10. Packaging and commercial redistribution gate
+
+See [Tilawa v6 Packaging and Commercial Redistribution Audit](TILAWA-V6-PACKAGING-LICENSE-AUDIT.md). DEC-028 approves bundled distribution direction only. DEC-029 keeps commercial release BLOCKED until actual AAB/APK size and install-time asset tests, exact hashes, full SBOM, Tanzil derivative permission, training-data consent-chain attestation, attribution notices, and legal/IP sign-off are complete. The present size figures are upstream estimates, not a Quran First build result.
+
+## 11. Next phase after approval
 
 After Phase 0 approval, begin Stage A of `docs/PROTOTYPE-AI-VERIFICATION.md`:
 
