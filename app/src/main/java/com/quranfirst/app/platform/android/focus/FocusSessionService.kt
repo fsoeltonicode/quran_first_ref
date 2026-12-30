@@ -180,6 +180,13 @@ class FocusSessionService : Service() {
         targetDisplayNames = selectedApps.associate { app ->
             app.packageName to TargetAppPresentation.safeDisplayName(app.displayName, app.packageName)
         }
+        val bootCount = currentBootCount()
+        if (bootCount == null) {
+            stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            updateNotification("Sesi tidak dimulai: identitas boot Android tidak tersedia.")
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+            return
+        }
         val startedAtWallClock = System.currentTimeMillis()
         try {
             controller.start(
@@ -188,7 +195,7 @@ class FocusSessionService : Service() {
                     sessionId = UUID.randomUUID().toString(),
                     startedAtWallClockMillis = startedAtWallClock,
                     startedAtElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
-                    bootCount = requireNotNull(currentBootCount()) { "Boot count Android tidak tersedia." },
+                    bootCount = bootCount,
                 ),
             )
             runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(false) }
@@ -226,11 +233,16 @@ class FocusSessionService : Service() {
             return
         }
 
+        val bootCount = currentBootCount()
+        if (bootCount == null) {
+            transitionToLimited("Timer tidak dimulai: identitas boot Android tidak tersedia.")
+            return
+        }
         when (
             controller.startTemporaryAccess(
                 nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
                 nowWallClockMillis = System.currentTimeMillis(),
-                currentBootCount = requireNotNull(currentBootCount()) { "Boot count Android tidak tersedia." },
+                currentBootCount = bootCount,
             )
         ) {
             TemporaryAccessStartOutcome.STARTED -> {
@@ -307,6 +319,8 @@ class FocusSessionService : Service() {
             return
         }
         if (!FocusAccess.hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+            runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
+            controller.markRuntimeLimited()
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi tidak dipulihkan: izin Usage Access atau overlay belum tersedia.")
             mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -316,7 +330,11 @@ class FocusSessionService : Service() {
         val outcome = controller.restoreActiveSession(
             nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
             nowWallClockMillis = System.currentTimeMillis(),
-            currentBootCount = currentBootCount(),
+            currentBootCount = currentBootCount() ?: run {
+                updateNotification("Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
+                mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+                return
+            },
         )
         when (outcome) {
             FocusSessionRestoreOutcome.NO_SESSION -> {
@@ -324,6 +342,7 @@ class FocusSessionService : Service() {
                 mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             }
             FocusSessionRestoreOutcome.FAIL_CLOSED -> {
+                runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
                 updateNotification("Sesi tidak dipulihkan: checkpoint tidak valid atau penyimpanan tidak tersedia. Tidak ada grant baru dibuat.")
                 mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             }
@@ -337,6 +356,9 @@ class FocusSessionService : Service() {
                         if (overlayResult != OverlayOperationResult.REMOVED &&
                             overlayResult != OverlayOperationResult.ALREADY_REMOVED
                         ) {
+                            runCatching {
+                                runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) }
+                            }
                             controller.markRuntimeLimited()
                             stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
                             updateNotification("Sesi dipulihkan secara terbatas: status overlay lama tidak dapat dipastikan.")
@@ -545,6 +567,9 @@ class FocusSessionService : Service() {
         }
         updateNotification(notificationMessage)
         monitorHandler.post {
+            runCatching {
+                runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(true) }
+            }
             controller.markRuntimeLimited()
             if (overlayClosed) {
                 mainHandler.post {
