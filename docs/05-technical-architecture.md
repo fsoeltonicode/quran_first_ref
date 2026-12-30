@@ -80,7 +80,7 @@ Coordinates the product use cases:
 - apply the approved qualification policy;
 - request overlay release only after qualification;
 - wait for the applicable access-release condition: confirmed overlay removal and best-available app-state checks when a selected app is foregrounded, or confirmation that no overlay is attached/scheduled when none is foregrounded;
-- start and persist the temporary-access deadline;
+- start and own the temporary-access deadline after the applicable release condition is confirmed; persistence and process recovery must follow an accepted persistence ADR;
 - request re-restriction when the deadline expires; and
 - persist verified activity and progress updates.
 
@@ -106,6 +106,8 @@ Proposed logical states:
 These are proposed states. Exact transitions, retries, and user-facing wording require prototype evidence and requirements review.
 
 **Critical timing invariant:** the timer must not start when a task is submitted or merely when verification succeeds. If a selected app is foregrounded and an overlay was confirmed visible during the current pending-focus session, the timer starts only after its removal and documented best-available foreground/window checks pass. If a selected app is foregrounded but no overlay was ever confirmed visible during that pending-focus session, absence is not a successful release and the timer remains inactive. If no selected app is foregrounded, the timer may start only after the controller confirms that no overlay is attached or scheduled to cover a selected app and that required focus-control capabilities remain ready. These are application-level release conditions based on observable signals, not an Android attestation that every interaction with another app is usable. If the required condition is failed or unknown, the app must not claim that temporary access has begun.
+
+**Current Android prototype boundary:** ADR-0009 authorizes a process-local monotonic deadline based on Android elapsed realtime. It does not authorize Room, DataStore, reboot receivers, automatic service restart, or recovery of a previous grant after process loss. On interruption, the prototype must not claim the previous access grant is still active or that focus restriction has been restored. Persistent deadline/recovery remains gated by ADR-0002 and the lifecycle/policy review in ADR-0005.
 
 ### 5.4 Android platform adapters
 
