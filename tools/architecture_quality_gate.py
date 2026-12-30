@@ -303,6 +303,7 @@ def main() -> int:
             "grantId = UUID.randomUUID().toString()",
             "engine.restoreSession(",
             "restoreAccessDurationMinutes(",
+            "invalidateActiveSession()",
         ):
             if required not in controller_source:
                 fail(f"Focus controller recovery invariant is missing: {required}")
