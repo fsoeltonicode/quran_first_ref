@@ -13,13 +13,21 @@ import java.util.concurrent.atomic.AtomicBoolean
         FocusSessionEntity::class,
         FocusSessionTargetEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class QuranFirstDatabase : RoomDatabase() {
     abstract fun focusSessionDao(): FocusSessionDao
 
     companion object {
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE focus_sessions ADD COLUMN sessionStatus TEXT NOT NULL DEFAULT 'RUNNING'",
+                )
+            }
+        }
+
         const val DATABASE_NAME = "quran_first_focus.db"
         private val nativeLibraryLoaded = AtomicBoolean(false)
 
@@ -46,6 +54,7 @@ abstract class QuranFirstDatabase : RoomDatabase() {
                     databaseFile.absolutePath,
                 )
                     .openHelperFactory(factory)
+                    .addMigrations(MIGRATION_1_2)
                     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
             } finally {
