@@ -36,6 +36,44 @@ class FocusPrototypeCoordinatorTest {
     }
 
     @Test
+    fun cannotStartAnotherSessionWhileOverlayCleanupIsUnconfirmed() {
+        val store = FocusSessionStateStore()
+        store.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
+        store.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+        val gateway = FakeGateway(
+            capabilities = FocusPrototypeCapabilities(true, true),
+            startOutcome = FocusSessionStartOutcome.Started,
+        )
+        val coordinator = FocusPrototypeCoordinator(gateway, store)
+        coordinator.addSelectedTargetApp("com.sample.reader", "com.sample.reader.Launcher")
+
+        val outcome = coordinator.startFocusSession()
+
+        assertEquals(FocusSessionStartOutcome.SessionAlreadyActive, outcome)
+        assertFalse(gateway.startCalled)
+        assertTrue(coordinator.state().focusSessionMessage.contains("belum dapat dipastikan berhenti"))
+    }
+
+    @Test
+    fun canStartAnotherSessionAfterLimitedRuntimeConfirmsOverlayRemoval() {
+        val store = FocusSessionStateStore()
+        store.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+        store.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+        val gateway = FakeGateway(
+            capabilities = FocusPrototypeCapabilities(true, true),
+            startOutcome = FocusSessionStartOutcome.Started,
+        )
+        val coordinator = FocusPrototypeCoordinator(gateway, store)
+        coordinator.addSelectedTargetApp("com.sample.reader", "com.sample.reader.Launcher")
+
+        val outcome = coordinator.startFocusSession()
+
+        assertEquals(FocusSessionStartOutcome.Started, outcome)
+        assertTrue(gateway.startCalled)
+        assertEquals(FocusSessionRuntimeStatus.STARTING, store.snapshot().sessionStatus)
+    }
+
+    @Test
     fun catalogSelectionAddsOnlyCheckedAppsAndRemovalUpdatesTheSelectedSet() {
         val reader = SelectableTargetApp(
             "com.sample.reader",

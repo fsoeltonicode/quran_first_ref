@@ -778,10 +778,14 @@ class FocusPrototypeCoordinator(
 
     fun startFocusSession(): FocusSessionStartOutcome {
         val current = state()
-        val runtimeStatus = sessionStateStore.snapshot().sessionStatus
+        val runtimeSnapshot = sessionStateStore.snapshot()
+        val runtimeStatus = runtimeSnapshot.sessionStatus
+        val overlayCleanupUnconfirmed =
+            runtimeSnapshot.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED
         val outcome = when {
             runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
-                runtimeStatus == FocusSessionRuntimeStatus.STARTING ->
+                runtimeStatus == FocusSessionRuntimeStatus.STARTING ||
+                (runtimeStatus == FocusSessionRuntimeStatus.LIMITED && overlayCleanupUnconfirmed) ->
                 FocusSessionStartOutcome.SessionAlreadyActive
             current.targetAppsLoading || current.targetAppPickerOpen ->
                 FocusSessionStartOutcome.TargetAppsLoading
@@ -812,7 +816,11 @@ class FocusPrototypeCoordinator(
             FocusSessionStartOutcome.SelectedTargetAppsUnavailable ->
                 "Salah satu aplikasi pilihan tidak lagi tersedia. Hapus pilihan itu, lalu pilih kembali dari Android."
             FocusSessionStartOutcome.SessionAlreadyActive ->
-                "Sesi sudah aktif atau sedang dimulai. Hentikan sesi tersebut sebelum mengubah pilihan."
+                if (runtimeStatus == FocusSessionRuntimeStatus.LIMITED) {
+                    "Sesi sebelumnya belum dapat dipastikan berhenti. Gunakan Hentikan sesi pada notifikasi sebelum memulai kembali."
+                } else {
+                    "Sesi sudah aktif atau sedang dimulai. Hentikan sesi tersebut sebelum mengubah pilihan."
+                }
             FocusSessionStartOutcome.UsageAccessRequired ->
                 "Aktifkan Usage Access sebelum memulai sesi uji."
             FocusSessionStartOutcome.OverlayPermissionRequired ->
@@ -994,6 +1002,10 @@ class FocusPrototypeCoordinator(
                     "Sesi uji berjalan sebagai service dengan notifikasi aktif."
                 }
             FocusSessionRuntimeStatus.LIMITED ->
-                "Sesi uji tidak aktif karena runtime atau izin terbatas. Periksa notifikasi dan izin Android."
+                if (runtime.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED) {
+                    "Sesi dibatasi dan status gerbang belum dipastikan tertutup. Gunakan Hentikan sesi pada notifikasi sebelum memulai kembali."
+                } else {
+                    "Sesi uji tidak aktif karena runtime atau izin terbatas. Periksa notifikasi dan izin Android."
+                }
         }
 }

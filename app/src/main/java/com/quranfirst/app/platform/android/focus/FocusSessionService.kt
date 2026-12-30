@@ -185,8 +185,10 @@ class FocusSessionService : Service() {
 
         val now = System.currentTimeMillis()
         val queryStart = maxOf(sessionStartMillis, now - EVENT_LOOKBACK_MILLIS)
-        val usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = runCatching { usageStats.queryEvents(queryStart, now) }.getOrNull()
+        val events = runCatching {
+            val usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            usageStats?.queryEvents(queryStart, now)
+        }.getOrNull()
         if (events == null) {
             stopForCapabilityLoss("Data foreground tidak dapat dipastikan. Sesi masuk status terbatas.")
             return
@@ -194,7 +196,7 @@ class FocusSessionService : Service() {
 
         val currentTargetPackages = targetPackages
         val currentTargetDisplayNames = targetDisplayNames
-        run {
+        try {
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
                 if (!sessionRunning) break
@@ -236,8 +238,11 @@ class FocusSessionService : Service() {
                     FocusOverlayCommand.None -> Unit
                 }
             }
-            trimSeenEvents()
+        } catch (_: Exception) {
+            stopForCapabilityLoss("Pembacaan event foreground gagal. Sesi masuk status terbatas.")
+            return
         }
+        trimSeenEvents()
 
         if (!sessionRunning) return
         monitorHandler.removeCallbacks(pollTask)
