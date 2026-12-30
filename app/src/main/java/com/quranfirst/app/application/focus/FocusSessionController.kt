@@ -95,7 +95,9 @@ class FocusSessionController(
         val checkpoint = try {
             repository?.loadActiveSession()
         } catch (_: Exception) {
-            null
+            runtimeStateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+            runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.UNKNOWN)
+            return FocusSessionRestoreOutcome.FAIL_CLOSED
         } ?: return FocusSessionRestoreOutcome.NO_SESSION
         return restoreSession(
             checkpoint = checkpoint,
@@ -131,7 +133,7 @@ class FocusSessionController(
 
         var restored = checkpoint.copy(
             overlayStatus = BlockingOverlayRuntimeStatus.UNKNOWN.name,
-            lastObservedWallClockMillis = nowWallClockMillis,
+            lastObservedWallClockMillis = maxOf(checkpoint.lastObservedWallClockMillis, nowWallClockMillis),
         )
         var temporaryAccessActive = false
         var outcome = FocusSessionRestoreOutcome.RESTORED
@@ -269,7 +271,7 @@ class FocusSessionController(
                 timerStatus = FocusAccessTimerStatus.INTERRUPTED.name,
                 deadlineElapsedRealtimeMillis = null,
                 overlayStatus = runtimeStateStore.snapshot().overlayStatus.name,
-                lastObservedWallClockMillis = System.currentTimeMillis(),
+                lastObservedWallClockMillis = maxOf(current.lastObservedWallClockMillis, System.currentTimeMillis()),
             )
             runCatching { repository?.saveActiveSession(limited) }
             persistedCheckpoint = limited
@@ -320,7 +322,7 @@ class FocusSessionController(
                 deadlineElapsedRealtimeMillis = requireNotNull(timerSnapshot.deadlineElapsedRealtimeMillis),
                 grantStartedAtWallClockMillis = nowWallClockMillis,
                 grantDeadlineWallClockMillis = Math.addExact(nowWallClockMillis, durationMillis),
-                lastObservedWallClockMillis = nowWallClockMillis,
+                lastObservedWallClockMillis = maxOf(current.lastObservedWallClockMillis, nowWallClockMillis),
                 bootCount = currentBootCount,
             )
             try {
@@ -371,7 +373,7 @@ class FocusSessionController(
                 current.copy(
                     timerStatus = FocusAccessTimerStatus.EXPIRED.name,
                     deadlineElapsedRealtimeMillis = null,
-                    lastObservedWallClockMillis = nowWallClockMillis,
+                    lastObservedWallClockMillis = maxOf(current.lastObservedWallClockMillis, nowWallClockMillis),
                 )
             } else {
                 current.copy(lastObservedWallClockMillis = nowWallClockMillis)
@@ -419,6 +421,9 @@ class FocusSessionController(
 
     @Synchronized
     fun current(): FocusSnapshot = engine.current()
+
+    @Synchronized
+    fun currentSessionStartedAtWallClockMillis(): Long? = persistedCheckpoint?.startedAtWallClockMillis
 
     /**
      * Persisted state is deleted only for an explicit Stop action. Service
