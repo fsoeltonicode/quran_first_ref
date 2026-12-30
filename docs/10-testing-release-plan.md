@@ -96,7 +96,7 @@ Critical end-to-end paths include:
 4. qualified result → applicable access-release condition established (foreground selected app with overlay confirmed visible then removed; foreground selected app with no overlay ever confirmed visible → timer remains inactive; or no selected app foregrounded with no overlay attached/scheduled and required capabilities ready) → timer start only for valid release paths;
 5. timer expiry → re-lock request → overlay status reconciliation;
 6. permission revoked → recovery explanation → return from Android Settings → refreshed capability state;
-7. app process killed or device restarted → confirm no timer is restored and no new access grant or successful re-lock is claimed; require an explicit new session and fresh capability/overlay reconciliation;
+7. ordinary system process death or device reboot → restore only the same active session/grant and calculate remaining time from its original deadline after fresh capability/foreground/overlay reconciliation; expired grants stay expired, invalid state fails closed, and no full-duration timer or new grant is created. Force Stop, Android Task Manager stop and explicit Stop → require a fresh explicit Focus start after manual launch and never resume the old grant;
 8. activity completed → history record → independent progress update; and
 9. local data deletion → confirmation → deleted data no longer present in app storage.
 
