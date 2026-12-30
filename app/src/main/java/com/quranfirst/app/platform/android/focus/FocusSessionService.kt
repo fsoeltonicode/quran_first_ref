@@ -336,6 +336,8 @@ class FocusSessionService : Service() {
             nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
             nowWallClockMillis = System.currentTimeMillis(),
             currentBootCount = currentBootCount() ?: run {
+                runCatching { runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) } }
+                controller.markRuntimeLimited()
                 updateNotification("Sesi tidak dipulihkan: identitas boot Android tidak tersedia.")
                 mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
                 return
@@ -361,6 +363,9 @@ class FocusSessionService : Service() {
                         if (overlayResult != OverlayOperationResult.REMOVED &&
                             overlayResult != OverlayOperationResult.ALREADY_REMOVED
                         ) {
+                            runCatching {
+                                runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) }
+                            }
                             runCatching {
                                 runBlocking { app.focusPreferencesStore.setRecoverySuppressed(true) }
                             }
