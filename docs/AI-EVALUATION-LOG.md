@@ -149,3 +149,24 @@ Any outcome must identify evidence, versions, test scope, limitations, owners, a
 - Abdou-specific blockers: pin exact checkpoint/tokenizer/preprocessing artifacts and hashes; review code, model, training-data provenance, license, conversion terms and runtime compatibility.
 - No inference, download, build, benchmark, dataset collection, device measurement, or network test was performed as part of this decision update. All such evidence remains NOT_RUN.
 - Stage A remains gated by Phase 0 exit requirements and separate approval for any unresolved SDK/runtime/dependency choice. Human recordings remain blocked pending dataset governance.
+
+
+## 10. Tilawa v6 Android offline source audit — 31 December 2026
+
+**Audit status:** SOURCE_AUDIT_COMPLETE; Quran First runtime verification NOT_RUN.  
+**Upstream source:** `yazinsai/tilawa`, main commit `1250b002f6dfb47dfa79adadc06a291299e9f13a`; Android SDK documented as `dev.tilawa:tilawa-android:3.1.0`.
+
+Findings:
+- Android SDK is documented as experimental, with minSdk 24 and ONNX Runtime Android + embedded QuickJS.
+- Default asset base is hosted at `https://tilawa.dev/v6/`; SDK manifest declares `INTERNET`; telemetry defaults on.
+- Explicit `TilawaOptions(telemetry = false)` is supported.
+- Upstream Android instrumentation test copies the stream model, verifier and Quran reference into a local registry and uses the local `file://` URI as `assetBase` with telemetry disabled. This proves a source-level feasible offline loading path; it is not Quran First's test evidence.
+- The SDK caches assets in `noBackupFilesDir/tilawa`. On a cache hit, the audited Android host returns when byte length matches; it does not recompute SHA-256 on every cache hit. Cache-integrity hardening is required.
+- The Android SDK has no dedicated documented `modelDir` option; local-file `assetBase` is the evidenced path.
+- Three observed v6 assets total 41,697,136 bytes: stream 25,730,001; verifier 13,692,713; reference 2,274,422. Hashes are recorded in `docs/TILAWA-V6-ANDROID-OFFLINE-AUDIT.md`.
+
+Product-owner direction DEC-027: first-launch model initialization and recitation inference must work offline; local assets must be available before initialization; no first-run network download, telemetry, or report upload.
+
+Proposed implementation is in ADR-0012 (PROPOSED): bundle/provision local assets, pass a local `file://` `assetBase`, disable telemetry and report APIs, remove merged `INTERNET` permission if no other approved app feature needs it, and add cache integrity verification.
+
+**Not performed:** no SDK was added to Quran First; no model downloaded into Quran First; no app build or inference; no airplane-mode device test; no merged-manifest inspection; no network capture; no cache-tamper test; no commercial license clearance. All remain NOT_RUN/BLOCKED pending ADR approval and Stage A gates.
