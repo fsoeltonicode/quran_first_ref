@@ -12,7 +12,7 @@ The current Android Focus prototype keeps the configured duration, active timer 
 
 A correct process-recovery design must not treat a stored session record as proof that Android permissions, foreground observation, or an overlay are still valid. It must also avoid creating a new full-duration grant when the prior grant's state is uncertain.
 
-There is an additional product-policy conflict: DEC-026 currently requires selected target package identifiers to remain transient and not be persisted. Restoring a complete Focus session after process death requires the active session's explicitly selected target identifiers to be available again. That policy must be amended explicitly before implementing full session recovery.
+DEC-026 was narrowly amended on 31 December 2026: only package identifiers explicitly selected for the currently active Focus session may be persisted locally and they must be deleted on explicit Stop/session reset. The full launcher catalog, labels, icons, unselected apps and usage history remain transient and must never be persisted.
 
 ## Goals and non-goals
 
@@ -36,7 +36,7 @@ Non-goals:
 |---|---|---|---|
 | Keep process-local state (current behavior) | No storage dependency or migration; simplest failure model | Timer, duration and active targets are lost on process death | Safe fallback, but does not meet process-recovery expectation |
 | DataStore for a compact Focus-session record | Atomic read-modify-write; suitable for a small typed state object; simpler than a relational store | Not suitable for multi-record relational queries; idempotent side-effect history and future session records need careful modeling | Viable if the prototype persists only one compact record |
-| Room for the durable Focus-session record, DataStore for small preferences | Transactional session/grant/operation state; aligns with the proposed split in ADR-0002 | Adds a persistence dependency, schema, migrations, backup/corruption policy and tests; ADR-0002 is not accepted | **Recommended**, conditional on ADR-0002 acceptance and DEC-014/015 review |
+| Room for the durable Focus-session record, DataStore for small preferences | Transactional session/grant/operation state; aligns with the proposed split in ADR-0002 | Adds a persistence dependency, schema, migrations, backup/corruption policy and tests; ADR-0002 is approved in principle but implementation gates remain open | **Recommended**, conditional on ADR-0002 acceptance and DEC-014/015 review |
 
 ## Recommendation
 
@@ -46,7 +46,7 @@ Adopt the existing ADR-0002 candidate split only after the product owner accepts
 - Use DataStore only for the small configured-duration preference and other simple preferences.
 - Keep all Room/DataStore types and APIs in the data layer. Application code consumes an app-owned repository interface; domain timer and focus rules remain pure Kotlin.
 - Do not persist the full launcher catalog, app labels/icons, foreground event history, or diagnostic event log.
-- Persist selected package identifiers only for the active user-started session; delete them on explicit Stop or session reset. This requires an explicit amendment to DEC-026. If the owner does not approve that amendment, full process-death session recovery is out of scope and the app must require the user to select targets again.
+- Persist selected package identifiers only for the active user-started session; delete them on explicit Stop or session reset. This is authorized only within the narrow active-session amendment to DEC-026. Delete the identifiers on explicit Stop/session reset.
 
 The product owner approved Room for the durable Focus-session record, DataStore for small preferences, and the narrowly scoped persistence of selected package identifiers for the active session on 31 December 2026. The repository decision records this direction; DEC-014/015 security, encryption, backup, retention and deletion requirements remain unresolved and block implementation.
 
@@ -79,7 +79,7 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 - If wall-clock time is earlier than the last durably observed wall-clock value, or the checkpoint is missing, corrupt, inconsistent, or cannot be associated with the same active grant, fail closed: mark the grant INTERRUPTED/UNKNOWN, do not restore temporary access, and return the session to restriction-pending after platform reconciliation. Wall-clock time is not a tamper-proof clock; a clock adjustment that remains later than the last saved observation may not be detectable. Therefore this is best-effort continuity, not a cryptographic guarantee of exact elapsed time. A forward clock jump can expire access early; uncertainty must never create a fresh full-duration grant.
 - Same-boot process death uses the original `elapsedRealtime()` deadline and boot identity. Reboot recovery uses the wall-clock deadline only because the monotonic clock resets. Both paths retain the original grant ID and deadline.
 - If no session was active, do not start the service. If the user explicitly stopped the session, delete the active grant/session record and selected package identifiers; no recovery is allowed.
-- Force-stop, notification Stop, Android Task Manager stop, permission revocation, uninstall, and OEM/system restrictions must not be evaded. Android may withhold boot delivery for a force-stopped package until the user manually launches it. Never use a receiver, alarm, or loop to defeat this state. After a user manually launches the app, reconciliation may continue only if no explicit Stop was recorded and the original grant has not expired.
+- Force-stop, notification Stop, Android Task Manager stop, permission revocation, uninstall, and OEM/system restrictions must not be evaded. Force Stop and Task Manager stop require a fresh explicit Focus start after the user manually opens the app; they do not resume the previous session or grant. Android may withhold boot delivery for a force-stopped package until the user manually launches it. Never use a receiver, alarm, or loop to defeat this state. A manual app launch after Force Stop or Android Task Manager stop must not automatically resume the old service or grant; explain that monitoring stopped and require a fresh explicit Focus start. The old grant is INTERRUPTED and cannot be reused. If Android reports an ordinary system process death without an explicit user/system stop, follow the same-boot or reboot recovery path only after validating the persisted record and current platform capabilities.
 
 ### 4. Atomicity and controller ownership
 
@@ -100,11 +100,11 @@ The product owner approved Room for the durable Focus-session record, DataStore 
 ## Validation required before ACCEPTED
 
 1. Carry forward the product-owner-approved Room + DataStore direction in ADR-0002; resolve exact dependency versions, schema/migration and transaction strategy before implementation.
-2. Explicitly amend DEC-026 to allow only active-session target identifiers to be persisted locally, or retain manual re-selection and exclude full session recovery.
+2. Confirm the narrow DEC-026 amendment is honored: persist only active-session target identifiers and delete them on Stop/reset; never persist the full launcher catalog.
 3. Resolve DEC-014/015 requirements for encryption, backup exclusion, retention and deletion before persisting selected targets.
 4. Unit-test same-boot restoration, deadline already expired, exact deadline boundary, duplicate resume, duplicate grant operation ID, corrupted/missing record, and storage write failure.
 5. Test process death at grant creation, after durable commit, during countdown, at expiry, and during overlay restoration.
-6. Test same-boot sticky service recreation and reboot receiver behavior on Android 14+ and Android 15+; verify notification visibility, valid `specialUse` declaration, no Activity launch, no fresh grant, and restoration of the same unexpired grant after reboot with no deadline reset.
+6. Test same-boot sticky service recreation and reboot receiver behavior on Android 14+ and Android 15+; verify notification visibility, valid `specialUse` declaration, no Activity launch, restoration of the same unexpired grant after reboot with no deadline reset, and explicit fresh-start requirement after Force Stop/Task Manager stop.
 7. Test wall-clock changes, deep sleep, permission revocation, stale foreground observations, overlay attach failure and selected-target uninstallation.
 8. Run migration/corruption/backup tests and validate local-only data handling.
 9. Run GitHub Actions build/lint/unit tests and manual instrumentation where available; separately validate Samsung Galaxy A52 / Android 14 and representative Android/OEM devices. CI does not replace physical-device evidence.
