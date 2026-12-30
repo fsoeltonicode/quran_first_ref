@@ -45,7 +45,6 @@ data class FocusSessionTargetEntity(
 )
 
  
-@androidx.room.Transaction
 data class FocusSessionWithTargets(
     @androidx.room.Embedded val session: FocusSessionEntity,
     @androidx.room.Relation(
