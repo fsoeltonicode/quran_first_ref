@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
+import com.quranfirst.app.domain.focus.FocusAccessTimer
+import com.quranfirst.app.domain.focus.FocusAccessTimerStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +44,9 @@ fun QuranFirstHome(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
+    onAccessDurationChanged: (Int) -> Unit,
+    onTimerTest: () -> Unit,
+    showTimerTestControls: Boolean,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
@@ -71,6 +78,9 @@ fun QuranFirstHome(
             onStopOverlayTest = onStopOverlayTest,
             onStartFocusSession = onStartFocusSession,
             onStopFocusSession = onStopFocusSession,
+            onAccessDurationChanged = onAccessDurationChanged,
+            onTimerTest = onTimerTest,
+            showTimerTestControls = showTimerTestControls,
             onAddTargetApp = onAddTargetApp,
             onTargetAppSelectionChanged = onTargetAppSelectionChanged,
             onCatalogTargetAppSelectionChanged = onCatalogTargetAppSelectionChanged,
@@ -91,6 +101,9 @@ private fun QuranFirstContent(
     onStopOverlayTest: () -> Unit,
     onStartFocusSession: () -> Unit,
     onStopFocusSession: () -> Unit,
+    onAccessDurationChanged: (Int) -> Unit,
+    onTimerTest: () -> Unit,
+    showTimerTestControls: Boolean,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
@@ -173,11 +186,53 @@ private fun QuranFirstContent(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("3. Uji sesi fokus latar belakang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("3. Sesi fokus dan timer akses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Service berjalan terpisah dari layar Quran First. Ketika salah satu aplikasi yang Anda pilih dari daftar Quran First terdeteksi di depan, service mencoba memasang overlay pada area aplikasi target.")
+                Text("Service berjalan terpisah dari layar Quran First. Ketika salah satu aplikasi pilihan terdeteksi di depan dan Focus sedang membatasi akses, service mencoba memasang overlay.")
+                Spacer(Modifier.height(12.dp))
+                Text("Durasi akses setelah aktivitas lolos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FocusAccessTimer.AVAILABLE_DURATION_MINUTES.forEach { minutes ->
+                        Button(
+                            onClick = { onAccessDurationChanged(minutes) },
+                            enabled = state.canChangeAccessDuration,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (state.accessDurationMinutes == minutes) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.secondary
+                                },
+                            ),
+                        ) {
+                            Text("${minutes}m", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                Text(
+                    text = if (state.canChangeAccessDuration) {
+                        "Default 15 menit. Durasi hanya dapat diubah saat sesi berhenti; timer tidak dapat dijeda atau diperpanjang."
+                    } else {
+                        "Durasi tidak dapat diubah selama sesi fokus berlangsung."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.height(8.dp))
-                Text("Ini masih uji overlay otomatis: belum ada konten tilawah, verifikasi bacaan, pemberian waktu akses, atau penguncian oleh sistem Android. Navigasi Android dan tombol Hentikan sesi tetap tersedia.")
+                val timerStatusText = when (state.accessTimerSnapshot.status) {
+                    FocusAccessTimerStatus.IDLE -> state.accessTimerMessage
+                    FocusAccessTimerStatus.ACTIVE ->
+                        "Sisa waktu akses: ${formatTimer(state.accessTimerSnapshot.remainingSeconds ?: 0L)}"
+                    FocusAccessTimerStatus.EXPIRED ->
+                        "Waktu akses habis. Focus kembali ke kondisi pembatasan."
+                    FocusAccessTimerStatus.INTERRUPTED ->
+                        "Timer terputus. Jalankan sesi baru secara manual; timer lama tidak dipulihkan."
+                }
+                Text(timerStatusText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onStartFocusSession,
@@ -190,6 +245,20 @@ private fun QuranFirstContent(
                     Text("Hentikan sesi fokus uji")
                 }
                 Text(state.focusSessionEligibilityMessage, style = MaterialTheme.typography.bodySmall)
+                if (showTimerTestControls) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onTimerTest,
+                        enabled = state.canSimulateTemporaryAccess,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Simulasikan aktivitas lolos (uji timer)")
+                    }
+                    Text(
+                        "Khusus build debug. Ini hanya menguji alur timer, bukan verifikasi bacaan Al-Qur'an dan tidak mencatat progres.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
 
@@ -200,7 +269,7 @@ private fun QuranFirstContent(
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Pemantauan lokal dan overlay otomatis hanya diuji selama service aktif. Overlay adalah penghalang layar tingkat aplikasi, bukan penangguhan aplikasi oleh Android. Konten membaca Al-Quran, verifikasi, pembukaan akses dan timer, serta penyimpanan/pemulihan sesi belum dibuat.")
+                Text("Pemantauan lokal dan overlay otomatis berjalan selama service aktif. Overlay adalah penghalang layar tingkat aplikasi, bukan penangguhan aplikasi oleh Android. Alur tilawah dan verifikasi bacaan belum dibuat. Timer prototipe berjalan selama proses/service aktif dan tidak dipulihkan setelah proses berhenti atau perangkat restart.")
             }
         }
 
@@ -229,4 +298,11 @@ private fun QuranFirstContent(
             )
         }
     }
+}
+
+
+private fun formatTimer(totalSeconds: Long): String {
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%02d:%02d".format(minutes, seconds)
 }
