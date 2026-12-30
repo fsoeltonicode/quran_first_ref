@@ -26,7 +26,7 @@
 | Automatic overlay | Selected packages trigger gate; non-target events use a generic transition marker to dismiss the gate | Controller/service source build and JVM regression tests PASS in #103; physical runtime NOT_RUN | Selected vs unselected apps, leave-target behavior, latency, false/missed events and overlay visibility on devices |
 | Privacy | No app identifiers or usage history in report | Report schema excludes app identities by design; CI does not validate device traffic/data flows | Review exported JSON and inspect data flow on device |
 | Focus timer | Configure 5/10/15/30-minute access duration (default 15), guarded start, monotonic countdown, expiry and interruption | Implemented for Android debug feasibility prototype; DEC-005 / ADR-0009 accepted; domain/controller/state-store tests PASS; Android CI #148 lint/unit/build and architecture gate PASS | Physical timer countdown, background elapsed time, expiry with target foreground / no target, and interruption still need Samsung Galaxy A52 and broader OEM validation. Timer/setting are process-local; no reboot/process recovery. Quran flow is absent; access start is exercised only by a debug-only simulation. |
-| Session persistence | Recovery after process death/reboot | Not implemented | ADR and recovery policy required |
+| Session persistence | Recovery after process death/reboot | Deterministic pure-domain recovery policy and tests added; durable Room/SQLCipher storage, service restart and boot receiver NOT_IMPLEMENTED. Explicit cloud/device-transfer backup exclusions are configured and CI-gated. | Approve ADR-0011 encryption/key lifecycle; close DEC-014/015 scope; implement repository/schema/transactions/migrations; test key loss/corruption/backup; then process-death/reboot/Force Stop/Task Manager/OEM device tests. |
 | Quran reading/verification | Reading activity and qualification gate | Not implemented in Focus prototype | Separate feature and AI validation |
 | Google Play distribution | Special permissions, package visibility and foreground service | Review required | Written policy/distribution assessment |
 
@@ -41,7 +41,7 @@ The product owner previously reported a limited overlay test on a Samsung Galaxy
 - The sanitized local diagnostic export confirms the app build identity (0.3.0 / code 12 at that earlier test), three selected apps, Usage Access and overlay permission granted, notifications enabled, a foreground event found, manual overlay removal, and a running Focus service. It does not contain selected/foreground package identities.
 - The diagnostic snapshot reported NOT_ATTACHED at export time. The product owner clarified that this is expected when the target app is closed; it is not treated as an overlay defect.
 - This owner-reported validation applies to the described Samsung device/scenarios only. It does not establish every target app, OEM, Android version, Google Play approval, or timer behavior.
-- The new timer code was not yet present in that diagnostic report. Physical-device timer testing remains pending.
+- The new timer code was not yet present in that diagnostic report. Physical-device timer testing and all persistence/recovery device testing remain pending.
 ## GitHub Actions test execution and APK artifact
 
 All routine Android source validation, automated tests, builds, and APK assembly are executed by GitHub Actions. Do not use workstation Gradle/ADB commands as a substitute for the repository CI result.
