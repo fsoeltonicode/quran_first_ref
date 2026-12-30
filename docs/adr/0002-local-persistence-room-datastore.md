@@ -43,12 +43,12 @@ Mandatory data rules:
 - All state transitions that must be atomic (e.g., qualified activity and progress update, or access grant + deadline) use a Room transaction or a clearly designed idempotent transaction strategy.
 - Focus state is reconciled with actual platform observations after process death; stored state alone is not proof that an overlay is attached.
 - Do not store raw audio, transcripts, embeddings or phoneme outputs by default.
-- Automatic backup/restore, encryption, key lifecycle, deletion and export are separate security ADRs; Room does not automatically make data encrypted.
+- Automatic backup/restore, encryption, key lifecycle, deletion and export are separate security decisions; Room does not automatically make data encrypted. See proposed [ADR-0011](0011-local-data-encryption-key-lifecycle-and-backup.md) for the recommended SQLCipher/Android Keystore and no-backup approach; it remains unapproved.
 - No network repository is required for user data. Approved inbound-only content/model asset download must not upload user information.
 
 ## Product-owner approval record
 
-**31 December 2026:** The product owner approved the architectural choice of Room for structured relational/session records and DataStore for small preferences. This approves the storage direction, not an immediate implementation or any encryption/backup behavior. Exact dependency versions, schema/migration strategy, transaction tests, DEC-014/015 privacy controls, and device validation remain required before production use.
+**31 December 2026:** The product owner approved the architectural choice of Room for structured relational/session records and DataStore for small preferences. This approves the storage direction, not an immediate implementation or any encryption/backup behavior. Exact dependency versions, schema/migration strategy, transaction tests, DEC-014/015 privacy controls, and device validation remain required before implementation/production use. Encryption and backup details are proposed in ADR-0011 and require separate approval.
 
 ## Consequences
 
