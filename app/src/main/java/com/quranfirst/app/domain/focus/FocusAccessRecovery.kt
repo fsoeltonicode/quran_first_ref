@@ -25,6 +25,7 @@ enum class FocusAccessRecoveryStatus {
 data class FocusAccessRecoveryResult(
     val status: FocusAccessRecoveryStatus,
     val remainingSeconds: Long?,
+    val remainingMillis: Long?,
     val reason: String,
 )
 
@@ -80,6 +81,7 @@ object FocusAccessRecovery {
             return FocusAccessRecoveryResult(
                 status = FocusAccessRecoveryStatus.EXPIRED,
                 remainingSeconds = 0L,
+                remainingMillis = 0L,
                 reason = "Tenggat grant yang sama telah lewat.",
             )
         }
@@ -91,6 +93,7 @@ object FocusAccessRecovery {
             remainingSeconds = remainingSeconds.coerceAtMost(
                 checkpoint.durationMinutes.toLong() * SECONDS_PER_MINUTE,
             ),
+            remainingMillis = remainingMillis,
             reason = if (currentBootCount == checkpoint.bootCount) {
                 "Grant yang sama dipulihkan menggunakan deadline monotonik."
             } else {
@@ -102,6 +105,7 @@ object FocusAccessRecovery {
     private fun failClosed(reason: String) = FocusAccessRecoveryResult(
         status = FocusAccessRecoveryStatus.FAIL_CLOSED,
         remainingSeconds = null,
+        remainingMillis = null,
         reason = reason,
     )
 }
