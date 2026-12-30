@@ -243,6 +243,61 @@ def main() -> int:
     if "controller.isOverlayCommandCurrent(" not in service:
         fail("Android Focus service must validate queued overlay commands through the controller.")
 
+    recovery_rules = (
+        "return START_STICKY",
+        "ACTION_RECOVER_AFTER_REBOOT",
+        "controller.restoreActiveSession(",
+        "reconcileForegroundAfterRecovery()",
+        "currentBootCount()",
+        "controller.stop(clearPersistedSession = true)",
+    )
+    for rule in recovery_rules:
+        if rule not in service:
+            fail(f"Focus service recovery lifecycle is missing required rule: {rule}")
+    if "START_NOT_STICKY" in service:
+        fail("Focus service must support best-effort system process-death recovery.")
+    boot_receiver = platform_android / "focus" / "FocusBootReceiver.kt"
+    if not boot_receiver.exists():
+        fail("Narrow BOOT_COMPLETED recovery receiver is missing.")
+    else:
+        boot_source = boot_receiver.read_text(encoding="utf-8")
+        for required in ("Intent.ACTION_BOOT_COMPLETED", "recoverySuppressed", "FocusSessionService.requestRecovery"):
+            if required not in boot_source:
+                fail(f"Boot recovery receiver is missing required guard: {required}")
+        if "LOCKED_BOOT_COMPLETED" in boot_source:
+            fail("Direct Boot recovery is not authorized.")
+    if "android.permission.RECEIVE_BOOT_COMPLETED" not in manifest or "FocusBootReceiver" not in manifest:
+        fail("Manifest must register only the post-unlock boot recovery receiver.")
+    application_root = (platform_android / "QuranFirstApplication.kt").read_text(encoding="utf-8")
+    for required in (
+        "ApplicationExitInfo.REASON_USER_REQUESTED",
+        "FocusRecoveryAdmissionPolicy",
+        "setRecoverySuppressed(true)",
+        "deleteActiveSessionAndTargets()",
+    ):
+        if required not in application_root:
+            fail(f"User-stop recovery suppression is missing required control: {required}")
+
+    checkpoint_contract = application / "focus" / "FocusSessionCheckpoint.kt"
+    repository_impl = JAVA_ROOT / "data" / "local" / "RoomFocusSessionRepository.kt"
+    dao_source = JAVA_ROOT / "data" / "local" / "FocusSessionDao.kt"
+    if not checkpoint_contract.exists() or not repository_impl.exists() or not dao_source.exists():
+        fail("Focus checkpoint contract, Room repository and DAO must all exist.")
+    else:
+        repository_text = repository_impl.read_text(encoding="utf-8")
+        dao_text = dao_source.read_text(encoding="utf-8")
+        for required in ("saveActiveSession", "loadActiveSession", "deleteActiveSession"):
+            if required not in repository_text:
+                fail(f"Room Focus repository is missing operation: {required}")
+        if "@Transaction" not in dao_text or "updateSession(session)" not in dao_text:
+            fail("Room Focus checkpoint writes must be transactional and update existing rows.")
+    recovery_tests = ROOT / "app" / "src" / "test" / "java" / "com" / "quranfirst" / "app" / "application" / "focus" / "FocusSessionRecoveryIntegrationTest.kt"
+    room_tests = ROOT / "app" / "src" / "androidTest" / "java" / "com" / "quranfirst" / "app" / "data" / "local" / "RoomFocusSessionRepositoryTest.kt"
+    if not recovery_tests.exists():
+        fail("Process-death/reboot/Force Stop recovery policy tests are missing.")
+    if not room_tests.exists():
+        fail("Encrypted Room repository instrumentation test is missing.")
+
     timer_domain = domain / "focus" / "FocusAccessTimer.kt"
     if not timer_domain.exists():
         fail("Pure Kotlin Focus access timer domain component is missing.")
