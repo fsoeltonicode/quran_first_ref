@@ -91,6 +91,17 @@ class FocusAccessTimer {
     }
 
     @Synchronized
+    fun restoreInterrupted(durationMinutes: Int): FocusAccessTimerSnapshot {
+        val safeDuration = durationMinutes.takeIf { it in AVAILABLE_DURATION_MINUTES }
+            ?: DEFAULT_DURATION_MINUTES
+        currentSnapshot = FocusAccessTimerSnapshot(
+            status = FocusAccessTimerStatus.INTERRUPTED,
+            durationMinutes = safeDuration,
+        )
+        return currentSnapshot
+    }
+
+    @Synchronized
     fun restoreExpired(durationMinutes: Int): FocusAccessTimerSnapshot {
         require(durationMinutes in AVAILABLE_DURATION_MINUTES)
         currentSnapshot = FocusAccessTimerSnapshot(
