@@ -166,15 +166,13 @@ class FocusSessionService : Service() {
         if (!FocusAccess.hasUsageAccess(this)) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi tidak aktif: izin Usage Access tidak tersedia.")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             return
         }
         if (!Settings.canDrawOverlays(this)) {
             stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
             updateNotification("Sesi tidak aktif: izin overlay belum tersedia.")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
             return
         }
 
@@ -190,7 +188,7 @@ class FocusSessionService : Service() {
                     sessionId = UUID.randomUUID().toString(),
                     startedAtWallClockMillis = startedAtWallClock,
                     startedAtElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
-                    bootCount = currentBootCount(),
+                    bootCount = requireNotNull(currentBootCount()) { "Boot count Android tidak tersedia." },
                 ),
             )
             runBlocking { (application as QuranFirstApplication).focusPreferencesStore.setRecoverySuppressed(false) }
@@ -232,7 +230,7 @@ class FocusSessionService : Service() {
             controller.startTemporaryAccess(
                 nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
                 nowWallClockMillis = System.currentTimeMillis(),
-                currentBootCount = currentBootCount(),
+                currentBootCount = requireNotNull(currentBootCount()) { "Boot count Android tidak tersedia." },
             )
         ) {
             TemporaryAccessStartOutcome.STARTED -> {
@@ -335,7 +333,7 @@ class FocusSessionService : Service() {
                 mainHandler.post {
                     val overlayResult = runCatching { overlayHost.hide() }
                         .getOrElse { OverlayOperationResult.FAILED }
-                    monitorHandler.post {
+                    monitorHandler.post monitor@{
                         if (overlayResult != OverlayOperationResult.REMOVED &&
                             overlayResult != OverlayOperationResult.ALREADY_REMOVED
                         ) {
@@ -343,7 +341,7 @@ class FocusSessionService : Service() {
                             stateStore.updateOverlayStatus(overlayResult.toRuntimeStatus())
                             updateNotification("Sesi dipulihkan secara terbatas: status overlay lama tidak dapat dipastikan.")
                             mainHandler.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-                            return@post
+                            return@monitor
                         }
                         stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
                         targetPackages = controller.current().targetPackages
@@ -413,13 +411,13 @@ class FocusSessionService : Service() {
         }
     }
 
-    private fun currentBootCount(): Int =
+    private fun currentBootCount(): Int? =
         runCatching {
             android.provider.Settings.Global.getInt(
                 contentResolver,
                 android.provider.Settings.Global.BOOT_COUNT,
             )
-        }.getOrDefault(-1).coerceAtLeast(0)
+        }.getOrNull()?.takeIf { it >= 0 }
 
     private fun formatRemaining(totalSeconds: Long): String {
         val minutes = totalSeconds / 60L
@@ -524,6 +522,10 @@ class FocusSessionService : Service() {
      * be confirmed, so the user still has a visible Stop/retry control.
      */
     private fun transitionToLimited(message: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { transitionToLimited(message) }
+            return
+        }
         if (!sessionRunning) return
 
         sessionRunning = false
