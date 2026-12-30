@@ -687,7 +687,7 @@ class FocusPrototypeCoordinator(
         when (snapshot.status) {
             FocusTimerRuntimeStatus.IDLE ->
                 "Timer belum aktif. Waktu akses dimulai setelah syarat pelepasan Focus terkonfirmasi."
-            FocusAccessTimerStatus.ACTIVE ->
+            FocusTimerRuntimeStatus.ACTIVE ->
                 "Akses sementara aktif."
             FocusTimerRuntimeStatus.EXPIRED ->
                 "Waktu akses habis. Focus kembali ke kondisi pembatasan."
