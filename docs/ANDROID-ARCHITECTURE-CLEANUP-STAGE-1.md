@@ -71,7 +71,7 @@ The following Stage 1 follow-ups have since been addressed or re-scoped:
 
 - Foreground UsageStats probe and diagnostic document export are now submitted to an application-scope worker executor rather than performing their gateway I/O on the Activity/UI thread. The executor is injected from the application composition root; it retains no Activity or View reference. Work naturally terminates with the app process.
 - The Compose UI-test runner has now executed successfully in GitHub Actions run 53 (Build 53, commit `5841daa3386638e165a5ee98cdb4e228c9d6b67f`). This closes the earlier uncertainty about whether the emulator runner actually executes the Compose smoke test. It does not close service/overlay lifecycle instrumentation coverage.
-- The fixed developer allowlist has been replaced by the finite supported-target picker defined in ADR-0006. This is a limited-prototype decision, not a full installed-app inventory feature.
+- The earlier finite supported-target picker (ADR-0006) was subsequently superseded by the user-approved in-app launcher catalog under ADR-0008 / DEC-026. The active catalog remains a device-feasibility prototype, not production or Google Play distribution approval.
 
 Still open:
 - `ATTACHED` remains an app-level WindowManager result, not proof that the overlay was visibly rendered or fully consumed all input. Keep visibility evidence separate and do not overstate it.

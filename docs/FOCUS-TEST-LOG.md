@@ -17,14 +17,14 @@
 
 | Feature | Scope of the check | Implementation status | Validation still needed |
 |---|---|---|---|
-| In-app launcher catalog | Scoped ACTION_MAIN + CATEGORY_LAUNCHER query; searchable multi-select list with native labels/icons | Implemented on source branch as ADR-0008 prototype | CI, Samsung Galaxy A52 / Android 14 retest, Android/OEM matrix, and separate Google Play policy assessment |
-| App identity display | Use package identity plus Android ResolveInfo label/icon; preserve selection when metadata is incomplete | Source uses local launcher metadata; no user alias entry in active picker | Verify names/icons on device; UI tests and CI pending |
-| Selection management | Add, deduplicate, cancel and remove | Implemented in source | JVM unit tests in GitHub Actions; optional hosted-emulator instrumentation evidence; separate owner physical-device scenarios |
-| Usage Access | Permission status and foreground probe limited to selected target package IDs | Reworked in source; UI maps result back to selected friendly label | Validate Home, Recent Apps, system Settings detours, and event freshness on device |
-| Manual overlay | User-initiated show and close | Implemented for prototype | Physical-device visibility, touch and navigation tests |
-| Focus service | User-started foreground service and Stop notification | Implemented for prototype | Notification, stop action, process and OEM lifecycle tests |
-| Automatic overlay | Selected packages trigger gate; non-target events use a generic transition marker to dismiss the gate | Reworked in source; runtime validation pending | Selected vs unselected apps, leave-target behavior, latency, false/missed events |
-| Privacy | No app identifiers or usage history in report | Implemented by report schema design | Review exported JSON and inspect data flow |
+| In-app launcher catalog | Scoped ACTION_MAIN + CATEGORY_LAUNCHER query; searchable multi-select list with native labels/icons | Implemented; coordinator catalog-order regression test PASS in GitHub Actions #103 | Samsung Galaxy A52 / Android 14 retest, Android/OEM matrix, and separate Google Play policy assessment |
+| App identity display | Use package identity plus Android ResolveInfo label/icon; preserve selection when metadata is incomplete | Source uses local launcher metadata; debug APK built in CI #103; Compose instrumentation was skipped | Verify names/icons on device; optional Compose UI test and physical-device checks remain |
+| Selection management | Add, deduplicate, cancel and remove | Implemented; JVM unit tests PASS in GitHub Actions #103 | Optional hosted-emulator instrumentation and separate owner physical-device scenarios |
+| Usage Access | Permission status and foreground probe limited to selected target package IDs | Source build and JVM suite PASS in #103; UsageEvents query/cursor failures transition runtime to LIMITED | Validate Home, Recent Apps, system Settings detours, permission revocation and event freshness on device |
+| Manual overlay | User-initiated show and close | Source build/lint passed in #103; no manual overlay device validation in this cycle | Physical-device visibility, touch and navigation tests |
+| Focus service | User-started foreground service and Stop notification | Service build and JVM regression tests PASS in #103; LIMITED/cleanup state synchronized; unconfirmed overlay cleanup retains the foreground notification | Verify notification/Stop retry behavior, process and OEM lifecycle tests on devices |
+| Automatic overlay | Selected packages trigger gate; non-target events use a generic transition marker to dismiss the gate | Controller/service source build and JVM regression tests PASS in #103; physical runtime NOT_RUN | Selected vs unselected apps, leave-target behavior, latency, false/missed events and overlay visibility on devices |
+| Privacy | No app identifiers or usage history in report | Report schema excludes app identities by design; CI does not validate device traffic/data flows | Review exported JSON and inspect data flow on device |
 | Focus timer | Release duration and expiry | Not implemented | Separate product decision and state-machine implementation |
 | Session persistence | Recovery after process death/reboot | Not implemented | ADR and recovery policy required |
 | Quran reading/verification | Reading activity and qualification gate | Not implemented in Focus prototype | Separate feature and AI validation |
@@ -53,17 +53,17 @@ To locate the APK, open the successful **Android CI** run in GitHub Actions and 
 
 | Test ID | Feature | Expected behavior | Current result | Next step |
 |---|---|---|---|---|
-| FOCUS-PICKER-01 | Launcher catalog | Opening the in-app picker returns normal launcher apps using the scoped intent query | NOT_RUN — new source pending CI/device run | Install the ADR-0008 CI APK on Galaxy A52 / Android 14 and compare the catalog against the launcher |
-| FOCUS-PICKER-02 | Native app identity | Launcher app names and icons are rendered from Android ResolveInfo; package remains the target identity | NOT_RUN — new source pending CI/device run | Verify several common apps, long labels, icon masks and app aliases on the physical device |
-| FOCUS-PICKER-03 | Selection handling | Search, multi-select, unselect, package deduplication and removal are safe | Unit/UI coverage added in source; CI pending | Inspect the exact Actions run and physically validate checkbox and removal behavior |
-| FOCUS-PICKER-04 | Catalog privacy | Full launcher catalog exists only while picker is open and is cleared on dismissal; only checked apps enter the session | Source designed to clear transient list; CI/device review pending | Verify in code/data-flow review that no catalog identities enter diagnostics, exports, storage or network requests |
-| FOCUS-PERM-01 | Usage Access | Granted/denied/revoked states are reported truthfully; foreground probe returns only the latest selected target | Reworked source; pure event-selection unit coverage added; device validation pending | Check automated evidence in GitHub Actions; owner to validate permission lifecycle, Home/Recent Apps and Settings detours on the physical device |
+| FOCUS-PICKER-01 | Launcher catalog | Opening the in-app picker returns normal launcher apps using the scoped intent query | Coordinator catalog-order regression coverage PASS in Actions #103; actual Android catalog coverage NOT_RUN | Install artifact #103 on Galaxy A52 / Android 14 and compare the catalog against the launcher |
+| FOCUS-PICKER-02 | Native app identity | Launcher app names and icons are rendered from Android ResolveInfo; package remains the target identity | Build/lint PASS in Actions #103; Compose instrumentation skipped; physical identity rendering NOT_RUN | Verify several common apps, long labels, icon masks and app aliases on the physical device |
+| FOCUS-PICKER-03 | Selection handling | Search, multi-select, unselect, package deduplication and removal are safe | JVM unit suite PASS in Actions #103; Compose instrumentation skipped | Physically validate checkbox, search, multi-select and removal behavior |
+| FOCUS-PICKER-04 | Catalog privacy | Full launcher catalog exists only while picker is open and is cleared on dismissal; only checked apps enter the session | Source/JVM coordinator tests PASS in Actions #103; full privacy/data-flow and device review NOT_RUN | Verify no catalog identities enter diagnostics, exports, storage or network requests |
+| FOCUS-PERM-01 | Usage Access | Granted/denied/revoked states are reported truthfully; foreground probe returns only the latest selected target | Source build and JVM tests PASS in Actions #103; permission lifecycle/device validation NOT_RUN | Validate permission lifecycle, Home/Recent Apps and Settings detours on a physical device |
 | FOCUS-PERM-02 | Overlay permission | Granted/denied/revoked states are reported truthfully | NOT_RUN for expanded matrix | Test permission lifecycle |
 | FOCUS-PERM-03 | Notifications | Notification permission and global notification setting are reflected | NOT_RUN | Test Android 13+ and earlier OS behavior |
-| FOCUS-OVERLAY-01 | Manual overlay | Explicit show and close produce truthful status | Historical limited observation | Repeat with current build |
-| FOCUS-OVERLAY-02 | Automatic overlay | Selected apps trigger an overlay attempt; non-target transitions dismiss it without retaining their package IDs | Reworked source; device validation pending | Repeat with varied selected apps and verify leaving target restores interaction |
-| FOCUS-SERVICE-01 | Focus service | Start, ongoing notification and Stop are observable | Historical limited observation | Repeat with current build |
-| FOCUS-LIFE-01 | Lifecycle | Recent Apps, process death, force-stop and reboot have truthful behavior | Partial historical observation; recovery not implemented | Use GitHub-hosted automation where supported; record physical-device lifecycle checks separately |
+| FOCUS-OVERLAY-01 | Manual overlay | Explicit show and close produce truthful status | Current source build PASS in Actions #103; current-build physical observation NOT_RUN | Repeat with current artifact on a physical device |
+| FOCUS-OVERLAY-02 | Automatic overlay | Selected apps trigger an overlay attempt; non-target transitions dismiss it without retaining their package IDs | Source build/JVM tests PASS in Actions #103; physical overlay behavior NOT_RUN | Repeat with varied selected apps and verify leaving target restores interaction |
+| FOCUS-SERVICE-01 | Focus service | Start, ongoing notification and Stop are observable | Source build/JVM regression tests PASS in Actions #103; current-build device behavior NOT_RUN | Repeat Start, ongoing notification, Stop and cleanup-retry flow on a physical device |
+| FOCUS-LIFE-01 | Lifecycle | Recent Apps, process death, force-stop and reboot have truthful behavior | NOT_RUN for current build; automatic recovery remains NOT_IMPLEMENTED by ADR-0005 | Validate Recent Apps and service teardown on devices; do not add process/reboot recovery without an approved decision |
 | FOCUS-PRIV-01 | Report privacy | No app IDs, labels, foreground identifiers, usage history or hardware IDs | Schema designed; export review pending | Inspect a locally generated report |
 | FOCUS-POLICY-01 | Distribution | Android and Play declarations are assessed | REVIEW_REQUIRED | Obtain a dedicated policy review |
 
@@ -124,11 +124,21 @@ A passing unit or Compose CI run does not replace the physical-device selection 
 - Follow-up: reselect one common app and one app that previously returned no label/icon; inspect `L_ALL_LIST`, `L_ALL_COUNT`, `L_ALL_MATCH`, selected activity label, icon and encoding outcomes. Do not share raw app identifiers or names.
 
 
-### Test cycle — in-app launcher catalog (ADR-0008, 29 December 2026)
+### Test cycle — in-app launcher catalog (ADR-0008, 30 December 2026)
 
-- App version / source commit: 0.3.0 / pending CI commit
+- App version / source commit: 0.2.9 / `5dd60a7eb6c9567614c7a8917aafb271657e0076` (version code 11; debug build)
 - Test scope: FOCUS-PICKER-01 through FOCUS-PICKER-04
-- Environment class: GitHub CI plus Samsung Galaxy A52 / Android 14 physical retest pending
-- Result: SOURCE IMPLEMENTED; CI and physical-device outcomes NOT_RUN at documentation time
-- Evidence: ADR-0008; exact Actions evidence to be added after commit
-- Follow-up: verify that Android returns friendly labels/native icons, compare launcher coverage, check multi-select and removal, confirm temporary catalog disposal, and complete the separate Play policy assessment
+- Environment class: GitHub-hosted runner (Ubuntu 26.04, JDK 17, Gradle 9.6, Android SDK 36); Samsung Galaxy A52 / Android 14 physical retest pending
+- Result: `lintDebug`, `testDebugUnitTest` and `assembleDebug` PASS in Actions #103; optional Compose instrumentation SKIPPED; physical-device validation NOT_RUN.
+- Evidence: [Actions run #103](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623); [artifact quran-first-debug-103](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623/artifacts/18243611872).
+- Follow-up: verify Android-provided labels/icons and launcher coverage, check multi-select/removal, confirm transient catalog disposal on device, and complete the separate Google Play policy assessment.
+
+
+### Test cycle — runtime state consistency and cleanup retry (30 December 2026)
+
+- App version / source commit: 0.2.9 / `5dd60a7eb6c9567614c7a8917aafb271657e0076` (version code 11; debug build)
+- Test scope: catalog ordering, controller-to-store LIMITED publication, overlay/UsageEvents failure transitions, Stop cleanup retry, unresolved-overlay start guard.
+- Environment class: GitHub-hosted Actions runner; no physical device attached to this cycle.
+- Result: `clean lintDebug testDebugUnitTest assembleDebug` PASS in Actions #103; `:app:testDebugUnitTest` succeeded; optional Compose instrumentation SKIPPED; physical service/overlay validation NOT_RUN.
+- Evidence: [Actions run #103](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623); [debug artifact and checksum](https://github.com/fsoeltonicode/quran_first/actions/runs/52756933623/artifacts/18243611872).
+- Follow-up: validate overlay visibility/touch/navigation, notification Stop retry, permission revocation and service lifecycle on representative physical devices; retain ADR-0005's no automatic process/reboot recovery boundary.
