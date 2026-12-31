@@ -83,6 +83,55 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun completeLockedCoverageOfEveryPinnedAyahWordCanProduceMatched() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = (1..3).map { positionEvent(wordIndex = it, ayahNumber = 1) },
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request().copy(passage = singleAyah), flowOf(audioChunk())).toList()
+        val assessment = terminal(events)
+
+        assertEquals(AssessmentOutcome.MATCHED, assessment.outcome)
+        assertEquals(listOf(AyahCoordinate(1, 1)), assessment.coverage.matchedAyahs)
+        assertEquals(1.0f, assessment.coverage.estimatedCoverage)
+        verifier.dispose()
+    }
+
+    @Test
+    fun partialLockedWordCoverageNeverProducesMatched() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = listOf(
+                positionEvent(wordIndex = 1, ayahNumber = 1),
+                positionEvent(wordIndex = 2, ayahNumber = 1),
+            ),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request().copy(passage = singleAyah), flowOf(audioChunk())).toList()
+        val assessment = terminal(events)
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
+        assertTrue(assessment.coverage.matchedAyahs.isEmpty())
+        assertEquals(2f / 3f, assessment.coverage.estimatedCoverage!!, 0.0001f)
+        verifier.dispose()
+    }
+
+    @Test
     fun emptyAudioAndNoSdkEvidenceRemainUncertainNotMatched() = runBlocking {
         val session = FakeSession()
         val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
@@ -320,8 +369,13 @@ class TilawaLocalRecitationVerifierTest {
         json = json,
     )
 
-    private fun positionEvent(): TilawaEvent.Position {
-        val word = WordRef(1, 2, 1)
+    private fun positionEvent(
+        wordIndex: Int = 1,
+        ayahNumber: Int = 2,
+        expectedWordIndex: Int = wordIndex,
+    ): TilawaEvent.Position {
+        val word = WordRef(1, ayahNumber, wordIndex)
+        val expected = WordRef(1, ayahNumber, expectedWordIndex)
         val candidate = TilawaEvent.Candidate(
             word = word,
             spanStart = word,
@@ -332,17 +386,17 @@ class TilawaLocalRecitationVerifierTest {
             prefix = null,
         )
         return TilawaEvent.Position(
-            timeMs = 100,
+            timeMs = 100 + wordIndex,
             referenceVersion = "ref-v6-45",
             state = "locked",
-            expected = word,
+            expected = expected,
             observed = listOf(candidate),
             hold = null,
             relocated = null,
             spanHold = false,
             withdrawn = emptyList(),
             hypotheses = emptyList(),
-            json = """{"type":"position","state":"locked"}""",
+            json = """{"type":"position","state":"locked","word":$wordIndex}""",
         )
     }
 
