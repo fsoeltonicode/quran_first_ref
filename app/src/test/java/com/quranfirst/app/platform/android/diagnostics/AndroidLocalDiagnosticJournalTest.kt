@@ -47,6 +47,7 @@ class AndroidLocalDiagnosticJournalTest {
             assertEquals("TILAWASESSIONFEEDBACK", event.code)
             assertEquals("PARTIALLYACCURATE", event.status)
             assertTrue(event.detail.length <= 160)
+            assertTrue(!event.detail.contains("com.whatsapp"))
             assertTrue('\n' !in event.detail)
             assertEquals("session", event.sessionId)
         } finally {
