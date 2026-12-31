@@ -103,24 +103,26 @@ internal class AndroidTilawaSdkGateway private constructor(
             val appContext = context.applicationContext
             val assets = TilawaLocalAssetBundle(appContext)
             val assetBase = withContext(Dispatchers.IO) { assets.prepare() }
-            val created = Tilawa.create(
-                appContext,
-                TilawaOptions(
-                    tier = "lite",
-                    assetBase = assetBase,
-                    threads = 1,
-                    providers = listOf("cpu"),
-                    recordEvidence = false,
-                    telemetry = false,
-                ),
-            )
+            val created = withContext(Dispatchers.IO) {
+                Tilawa.create(
+                    appContext,
+                    TilawaOptions(
+                        tier = "lite",
+                        assetBase = assetBase,
+                        threads = 1,
+                        providers = listOf("cpu"),
+                        recordEvidence = false,
+                        telemetry = false,
+                    ),
+                )
+            }
 
             try {
                 validateRuntime(created)
                 withContext(Dispatchers.IO) { assets.verifySdkCache(requireAll = true) }
                 return AndroidTilawaSdkGateway(created)
             } catch (failure: Exception) {
-                created.dispose()
+                withContext(Dispatchers.IO) { created.dispose() }
                 throw failure
             }
         }
