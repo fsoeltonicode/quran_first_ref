@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         coordinator.refreshSpecialAccess()
+        coordinator.restoreActiveSessionTargets()
     }
 
     override fun onStop() {
