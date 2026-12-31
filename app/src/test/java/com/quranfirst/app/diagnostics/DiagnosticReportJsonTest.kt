@@ -10,7 +10,7 @@ class DiagnosticReportJsonTest {
         val json = DiagnosticReportJson.encode(sampleReport())
 
         assertTrue(json.contains("\"reportSchemaVersion\": 2"))
-        assertTrue(json.contains("\"reportType\": \"ANDROID_FOCUS_TEST_LOG\""))
+        assertTrue(json.contains("\"reportType\": \"QURAN_FIRST_DIAGNOSTIC_REPORT\""))
         assertTrue(json.contains("\"versionName\": \"0.2.6\""))
         assertTrue(json.contains("\"versionCode\": 8"))
         assertTrue(json.contains("\"model\": \"Test Phone\""))
@@ -34,6 +34,8 @@ class DiagnosticReportJsonTest {
                         code = "TEST_EVENT",
                         status = "NOTE",
                         detail = "Line 1\nLine 2\tTabbed",
+                        sessionId = "app-session",
+                        relatedSessionId = "tilawa-session",
                     ),
                 ),
             ),
@@ -41,6 +43,8 @@ class DiagnosticReportJsonTest {
 
         assertTrue(json.contains("Phone \\\"A\\\"\\nModel"))
         assertTrue(json.contains("Line 1\\nLine 2\\tTabbed"))
+        assertTrue(json.contains("\"sessionId\": \"app-session\""))
+        assertTrue(json.contains("\"relatedSessionId\": \"tilawa-session\""))
     }
 
     @Test
