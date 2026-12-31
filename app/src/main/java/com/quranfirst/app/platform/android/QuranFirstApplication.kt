@@ -10,6 +10,8 @@ import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.data.local.FocusPreferencesStore
+import com.quranfirst.app.data.quran.QuranCorpusRepository
+import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.data.local.QuranFirstDatabase
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
 import com.quranfirst.app.platform.android.security.AndroidKeystoreDatabasePassphraseProvider
@@ -26,6 +28,16 @@ import java.util.concurrent.Executors
  * global mutable Service state holder or a general-purpose service locator.
  */
 class QuranFirstApplication : Application() {
+    /** Process-scoped immutable Quran data cache; initialized on first reader access. */
+    internal val quranCorpusRepository: QuranCorpusRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        QuranCorpusRepository(assets)
+    }
+
+    /** Shared reference index for reader lookup and recording preparation. */
+    internal val tilawaAssetBundle: TilawaLocalAssetBundle by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        TilawaLocalAssetBundle(this)
+    }
+
     lateinit var focusSessionController: FocusSessionController
         private set
 
