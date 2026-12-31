@@ -39,7 +39,7 @@ class TilawaRecordingControllerLifecycleTest {
                 request: VerificationRequest,
                 audio: Flow<AudioChunk>,
             ): Flow<VerificationEvent> = flow {
-                audio.collect()
+                audio.collect { }
                 terminalProduced.set(true)
             }
         }
@@ -51,7 +51,7 @@ class TilawaRecordingControllerLifecycleTest {
             },
             referenceChecksumSha256 = TilawaLocalAssetBundle.REFERENCE_SHA256,
             disposeVerifier = { disposed.complete(Unit) },
-            onStateChanged = states::add,
+            onStateChanged = { states.add(it) },
         )
 
         try {
