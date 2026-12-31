@@ -97,6 +97,8 @@ data class QuranPassageReference(
     val canonicalOrderStart: Int,
     val canonicalOrderEndInclusive: Int,
     val referenceChecksumSha256: String,
+    /** Exact 1-based word count from the pinned Tilawa v6 reference for a single ayah. */
+    val expectedWordCount: Int? = null,
 ) {
     init {
         require(editionId.isNotBlank())
@@ -104,6 +106,7 @@ data class QuranPassageReference(
         require(canonicalOrderStart >= 1)
         require(canonicalOrderEndInclusive >= canonicalOrderStart)
         require(referenceChecksumSha256.matches(Regex("^[a-fA-F0-9]{64}$")))
+        require(expectedWordCount == null || expectedWordCount > 0)
     }
 }
 
