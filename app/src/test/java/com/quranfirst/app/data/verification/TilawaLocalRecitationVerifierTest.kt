@@ -3,6 +3,7 @@ package com.quranfirst.app.data.verification
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import com.quranfirst.app.domain.verification.AudioChunk
 import com.quranfirst.app.domain.verification.AyahCoordinate
+import com.quranfirst.app.domain.verification.FindingCertainty
 import com.quranfirst.app.domain.verification.ModelIdentity
 import com.quranfirst.app.domain.verification.QuranActivityType
 import com.quranfirst.app.domain.verification.QuranPassageReference
