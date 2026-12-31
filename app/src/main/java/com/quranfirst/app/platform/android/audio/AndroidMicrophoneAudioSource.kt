@@ -15,7 +15,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -53,24 +52,25 @@ internal class AndroidMicrophoneAudioSource(
                 )
                 check(minimumBufferBytes > 0) { "This device does not support the required microphone format." }
 
-                recorder = AudioRecord(
+                val createdRecorder = AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     SAMPLE_RATE_HZ,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
                     maxOf(minimumBufferBytes, CHUNK_SAMPLES * BYTES_PER_SAMPLE * 2),
                 )
-                check(recorder.state == AudioRecord.STATE_INITIALIZED) {
+                recorder = createdRecorder
+                check(createdRecorder.state == AudioRecord.STATE_INITIALIZED) {
                     "Android could not initialize the microphone."
                 }
-                check(recorder.sampleRate == SAMPLE_RATE_HZ) {
+                check(createdRecorder.sampleRate == SAMPLE_RATE_HZ) {
                     "The microphone did not open at the required 16 kHz sample rate."
                 }
 
-                activeRecorder.set(recorder)
+                activeRecorder.set(createdRecorder)
                 if (stopRequested.get()) return@launch
-                recorder.startRecording()
-                check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                createdRecorder.startRecording()
+                check(createdRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                     "Android did not start microphone recording."
                 }
                 onRecordingStarted()
@@ -78,7 +78,7 @@ internal class AndroidMicrophoneAudioSource(
                 var sequenceNumber = 0L
                 var totalSamples = 0L
                 while (currentCoroutineContext().isActive && !stopRequested.get()) {
-                    val count = recorder.read(
+                    val count = createdRecorder.read(
                         pcmBuffer,
                         0,
                         pcmBuffer.size,
