@@ -28,9 +28,9 @@ class MainActivityTest {
             composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
-        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
             .assertIsDisplayed()
 
