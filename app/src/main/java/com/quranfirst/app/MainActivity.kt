@@ -169,19 +169,18 @@ class MainActivity : ComponentActivity() {
         surah: Int,
         ayahNumber: Int,
         canonicalOrderStart: Int,
+        expectedWordCount: Int,
     ) {
-        val referenceWordCount = runCatching {
-            TilawaLocalAssetBundle(this).referenceWordCount(surah, ayahNumber)
-        }.getOrElse {
+        if (expectedWordCount < 1) {
             tilawaRecordingController.preparationFailed(
-                "Aset referensi Tilawa v6 belum tersedia atau tidak valid. Jalankan build DEBUG dengan -PtilawaExperimentalAssets=true."
+                "Referensi kata untuk ayat yang dipilih belum siap."
             )
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
+            tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart, expectedWordCount)
         } else {
-            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
+            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart, expectedWordCount)
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
