@@ -3,6 +3,7 @@ package com.quranfirst.app
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -15,7 +16,12 @@ class MainActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun showsFocusCapabilityProbesAndDiagnosticExport() {
+    fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
+        composeRule.onNodeWithText("Quran First").assertIsDisplayed()
+        composeRule.onNodeWithText("Uji baca Al-Qur'an").assertIsDisplayed()
+        composeRule.onNodeWithText("Kesiapan uji baca").assertIsDisplayed()
+        composeRule.onNodeWithText("Belum siap untuk merekam dan menilai bacaan.").assertIsDisplayed()
+        composeRule.onNodeWithText("Android Focus").performClick()
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Aplikasi untuk sesi ini")
             .performScrollTo().assertIsDisplayed()
