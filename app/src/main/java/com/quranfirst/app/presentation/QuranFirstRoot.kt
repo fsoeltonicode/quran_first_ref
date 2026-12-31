@@ -336,16 +336,16 @@ private fun TilawaHomeScreen(
                     )
                     when (val state = recordingState) {
                         TilawaRecordingState.Idle -> Text(
-                            text = "Tekan Mulai untuk merekam bacaan surah yang sedang dipilih. Mikrofon hanya aktif setelah izin diberikan dan tindakan ini dilakukan.",
+                            text = "Pilih satu ayat, tekan Mulai, lalu baca sampai selesai. Tekan Selesai ayat & periksa untuk mendapatkan hasil ayat tersebut. Mikrofon hanya aktif setelah izin diberikan.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         is TilawaRecordingState.Starting -> Text(
-                            text = "Menyiapkan mesin Tilawa untuk Surah ${state.surah}…",
+                            text = "Menyiapkan pemeriksaan Surah ${state.surah}, Ayat ${state.ayah}…",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         is TilawaRecordingState.Recording -> {
                             Text(
-                                text = "Mikrofon aktif • Surah ${state.surah} • ${formatRecordingDuration(state.elapsedMs)}",
+                                text = "● MENDENGARKAN • Surah ${state.surah} : Ayat ${state.ayah} • ${formatRecordingDuration(state.elapsedMs)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -377,7 +377,7 @@ private fun TilawaHomeScreen(
                             }
                         }
                         is TilawaRecordingState.Processing -> Text(
-                            text = "Merekam selesai. Menyelesaikan analisis Surah ${state.surah}…",
+                            text = "Bacaan Surah ${state.surah}, Ayat ${state.ayah} selesai. Sedang memeriksa ayat…",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         is TilawaRecordingState.Completed -> {
@@ -389,7 +389,7 @@ private fun TilawaHomeScreen(
                                     "Bacaan belum dapat dipastikan oleh mesin. Hasil ini bukan penilaian lulus."
                                 AssessmentOutcome.TECHNICAL_FAILURE ->
                                     if (assessment.model.modelId == "unavailable") {
-                                        "Perekaman belum dimulai: aset model, verifier, dan reference Tilawa belum disertakan di APK karena masih menunggu penyelesaian izin distribusi."
+                                        "Pemeriksaan belum berjalan: aset model Tilawa dan referensi resminya belum tersedia di APK. Hasil benar/salah belum dapat diberikan."
                                     } else {
                                         "Pemeriksaan gagal secara teknis. Periksa kesiapan mesin Tilawa dan input audio."
                                     }
@@ -397,6 +397,11 @@ private fun TilawaHomeScreen(
                                     "Sinyal bacaan selesai diproses, tetapi belum menjadi keputusan kelulusan."
                             }
                             Text(resultText, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Hasil hanya berlaku untuk Ayat ${state.ayah}. Ayat lain harus diperiksa pada sesi masing-masing.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
                             if (assessment.findings.isNotEmpty()) {
                                 Text(
                                     text = "Indikasi yang perlu ditinjau: ${assessment.findings.size}",
@@ -417,7 +422,7 @@ private fun TilawaHomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onStopRecording,
                         ) {
-                            Text("Hentikan & periksa bacaan")
+                            Text("Selesai ayat & periksa")
                         }
                         is TilawaRecordingState.Starting,
                         is TilawaRecordingState.Processing -> Button(
@@ -434,8 +439,8 @@ private fun TilawaHomeScreen(
                                 val loadedChapter = chapter ?: return@Button
                                 onStartRecording(
                                     selectedSurah,
-                                    loadedChapter.verses.size,
-                                    canonicalOrderStart,
+                                    selectedAyah,
+                                    canonicalOrderStart + selectedAyah - 1,
                                 )
                             },
                         ) {
@@ -467,20 +472,23 @@ private fun TilawaHomeScreen(
                 val unclear = assessment?.coverage?.unclearAyahs.orEmpty().any {
                     it.surahNumber == loadedChapter.number && it.ayahNumber == verse.number
                 }
-                val ayahResult = assessment?.let {
-                    when {
-                        it.outcome == AssessmentOutcome.TECHNICAL_FAILURE ->
-                            "Tidak dinilai: pemeriksaan gagal secara teknis."
-                        findings.isNotEmpty() ->
-                            "Perlu diperbaiki: ada indikasi ketidaksesuaian bacaan (${findings.size})."
-                        unclear ->
-                            "Belum dapat dinilai: posisi atau kecocokan bacaan ayat ini belum pasti."
-                        it.outcome == AssessmentOutcome.MATCHED ->
-                            "Sesuai dengan referensi pada cakupan yang berhasil diperiksa."
-                        else ->
-                            "Belum ada kesalahan terkonfirmasi. Ini belum cukup untuk menyatakan ayat benar."
+                val ayahResult = assessment
+                    ?.takeIf { it.passage.start.ayahNumber == verse.number }
+                    ?.let {
+                        when {
+                            it.outcome == AssessmentOutcome.TECHNICAL_FAILURE ->
+                                "TIDAK DINILAI • Pemeriksaan gagal secara teknis."
+                            findings.isNotEmpty() ->
+                                "PERLU DIPERBAIKI • Ada ${findings.size} indikasi ketidaksesuaian."
+                            unclear || it.outcome == AssessmentOutcome.UNCERTAIN ->
+                                "BELUM DAPAT DIPASTIKAN • AI belum memiliki bukti cukup untuk menyatakan ayat benar."
+                            it.outcome == AssessmentOutcome.MISMATCHED ->
+                                "PERLU DITINJAU • AI mendeteksi ketidaksesuaian pada ayat ini."
+                            it.outcome == AssessmentOutcome.MATCHED ->
+                                "SESUAI • Hasil cocok dengan referensi pada cakupan yang diperiksa."
+                            else -> "BELUM DINILAI"
+                        }
                     }
-                }
                 TilawaVerseCard(verse, wordIndex, ayahResult)
             }
         }
