@@ -92,6 +92,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                                                     category = category,
                                                     location = event.location.toAyahCoordinate(),
                                                     audioOffsetMs = event.timeMs,
+                                                    wordIndex = event.location.word,
                                                 )
                                             } else {
                                                 activeFindings.remove(event.id)
@@ -235,6 +236,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 category = StageAFindingCategory.UNCLEAR_ALIGNMENT,
                 location = observedLocation ?: expectedLocation,
                 audioOffsetMs = event.timeMs,
+                wordIndex = observedWord?.word ?: expectedWord?.word,
             )
         }
         return VerificationEvent.LiveFeedback(
@@ -308,7 +310,11 @@ class TilawaLocalRecitationVerifier internal constructor(
                 if (sequence.lastOrNull() != wordIndex) sequence.add(wordIndex)
                 sequence
             }
-        val finalPosition = positions.maxByOrNull { it.timeMs }
+        // For equal event timestamps, the later item in the SDK's merged sequence wins.
+        // This matters when a final "lost" event follows a same-time "locked" event.
+        val finalPosition = positions.withIndex()
+            .maxWithOrNull(compareBy<IndexedValue<TilawaEvent.Position>> { it.value.timeMs }.thenBy { it.index })
+            ?.value
         val reachedFinalExpectedWord = expectedWordCount != null &&
             finalPosition?.takeIf { it.state == "locked" }?.let { position ->
                 position.expected?.let { expected ->
@@ -324,12 +330,22 @@ class TilawaLocalRecitationVerifier internal constructor(
             (1..expectedWordCount).all { it in lockedWordIndexes } &&
             reachedFinalExpectedWord
 
-        val findings = confirmedStageA.map { checker ->
+        val findings = latestCheckers.mapNotNull { checker ->
+            val category = TilawaStageAFindingMapper.category(checker.errorClass)
+                ?: return@mapNotNull null
+            val certainty = when (checker.state) {
+                "confirmed" -> FindingCertainty.CONFIRMED
+                "suspected" -> FindingCertainty.SUSPECTED
+                "uncertain" -> FindingCertainty.UNCERTAIN
+                else -> return@mapNotNull null
+            }
             AssessmentFinding(
-                category = requireNotNull(TilawaStageAFindingMapper.category(checker.errorClass)),
+                category = category,
                 location = checker.location.toAyahCoordinate(),
                 audioOffsetMs = checker.timeMs,
                 evidenceCode = "tilawa:${checker.errorClass}:${checker.state}",
+                wordIndex = checker.location.word,
+                certainty = certainty,
             )
         }
 
