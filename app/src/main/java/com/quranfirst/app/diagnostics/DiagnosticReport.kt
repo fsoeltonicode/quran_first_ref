@@ -107,6 +107,7 @@ object DiagnosticReportJson {
             append("\"status\": \"" + escape(event.status) + "\", ")
             append("\"detail\": \"" + escape(event.detail) + "\"")
             event.sessionId?.let { append(", \"sessionId\": \"" + escape(it) + "\"") }
+            event.relatedSessionId?.let { append(", \"relatedSessionId\": \"" + escape(it) + "\"") }
             append("}")
             if (index != report.events.lastIndex) append(',')
             appendLine()
