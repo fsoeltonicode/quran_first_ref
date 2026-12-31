@@ -111,7 +111,7 @@ jobs:
         run: yes | sdkmanager --licenses
       - name: Install Android SDK packages
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-      - name: Run Compose UI tests
+      - name: Run Compose UI and pinned Tilawa ONNX runtime tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -121,7 +121,7 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -cores 2 -memory 2048
-          script: gradle --no-daemon connectedDebugAndroidTest --stacktrace
+          script: gradle --no-daemon connectedDebugAndroidTest -PtilawaExperimentalAssets=true --stacktrace
       - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v4
