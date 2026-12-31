@@ -38,9 +38,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.data.quran.QuranChapter
-import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
-import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.application.verification.TilawaRecordingState
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.domain.verification.AssessmentOutcome
@@ -438,6 +436,14 @@ private fun TilawaHomeScreen(
                         is TilawaRecordingState.Failed -> Text(
                             text = state.message,
                             style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    referenceWordsLoadError?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
