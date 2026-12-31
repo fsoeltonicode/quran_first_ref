@@ -277,9 +277,22 @@ private fun TilawaHomeScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = state.currentAyah?.let { "Posisi bacaan terdeteksi: ayat $it" }
-                                    ?: "Menangkap audio bacaan…",
+                                text = state.currentAyah?.let { ayah ->
+                                    "Posisi bacaan terdeteksi: ayat $ayah" +
+                                        (state.currentWordIndex?.let { ", kata ke-$it" } ?: "")
+                                } ?: "Mendengarkan bacaan dan mencari posisi ayat…",
                                 style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                text = when {
+                                    state.currentAyah != null && state.currentWordIndex != null ->
+                                        "Penanda kata aktif: ayat ${state.currentAyah}, kata ${state.currentWordIndex}. Penanda bersifat sementara."
+                                    state.currentAyah != null ->
+                                        "Ayat terdeteksi; menunggu posisi kata yang terkunci."
+                                    else -> "Belum ada posisi bacaan yang dapat dipastikan."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
                             )
                             if (state.provisionalFindingCount > 0) {
                                 Text(
