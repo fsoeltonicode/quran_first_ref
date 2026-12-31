@@ -18,27 +18,29 @@ No production AI model or Android app-restriction mechanism is approved solely b
 - A Focus overlay is best-effort and must be described honestly, including Android navigation, permissions, lifecycle, OEM, and policy limitations.
 - Open technology choices require an ADR and explicit product-owner approval.
 
-## Experiment and branch map
+## Feature branch and production handoff
 
-The two feature branches answer separate feasibility questions. They are evidence-producing experiments, not production application branches.
+The feature branches remain isolated workstreams and are not production application branches.
 
-| Branch | Responsibility | Expected output |
+| Branch | Responsibility | Current outcome |
 |---|---|---|
-| `feat/android-focus-prototype` | Test whether Android app selection, foreground observation, overlay behavior, permissions, lifecycle, and device/OEM behavior can meet the defined Focus expectations | Focus test evidence and a PROCEED / REVISE / STOP recommendation with limitations |
-| `feat/ai-local-evaluation` | Test whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy, and device performance | Model/runtime evaluation report, dataset/evidence manifest, and a recommendation |
-| `main` | Preserve the shared product and architecture baseline while the experiments run; later host the integrated production app after both relevant evidence sets are reviewed and approved | Product implementation based on approved findings and decisions |
+| `feat/android-focus-prototype` | Android app selection, foreground observation, overlay behavior, permissions, lifecycle, persistence and recovery feasibility | **Prototype exit accepted at v0.3.2 / versionCode 14.** Core behavior was owner-tested on Samsung Galaxy A52 / Android 14. See [Android Focus Prototype Results](docs/ANDROID-FOCUS-PROTOTYPE-RESULTS.md), [device test closeout](docs/ANDROID-FOCUS-DEVICE-TEST-REPORT.md), and [Focus Test Log](docs/FOCUS-TEST-LOG.md). |
+| `feat/ai-local-evaluation` | Determine whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy and device performance | Separate evaluation workstream; its own evidence and approval gates apply. |
+| `main` | Shared product and architecture baseline; later host the integrated production app after explicit review and approval | **Not modified by the Android Focus prototype closeout.** Production integration remains a separate owner-authorized task. |
 
-Do not copy prototype source trees wholesale into `main`. Promote only the findings, requirements, architecture decisions, contracts, and implementation changes explicitly selected after review.
+The Android Focus prototype is technical feasibility evidence, not a universal Android compatibility claim, Google Play approval, or an OS-level app lock. The overlay is best-effort and remains subject to Android navigation, permission revocation, Force Stop, system UI and OEM lifecycle behavior.
+
+Do not copy prototype source trees wholesale into `main`. Promote only reviewed findings, requirements, architecture decisions, domain contracts, platform-adapter boundaries, persistence/privacy rules and tests.
 
 ## Decision path toward the product
 
-1. Complete the Android Focus feasibility evaluation and record the limits of the tested Android versions, devices, permissions, and OEMs.
-2. Complete the local AI evaluation with governed data, qualified review where required, false-qualified analysis, offline/privacy checks, and representative device measurements.
-3. Review both reports against the Decision Register, product requirements, architecture, licensing, privacy, and distribution gates.
-4. The product owner explicitly approves which approaches and constraints may proceed.
+1. Android Focus prototype exit is accepted at v0.3.2. Use its results as evidence for architecture and product planning; broader device/OEM, privacy/security and Google Play gates remain open before production distribution.
+2. Complete the local AI evaluation with governed data, qualified review where required, false-qualified analysis, offline/privacy checks and representative device measurements.
+3. Review both workstreams against the Decision Register, product requirements, architecture, licensing, privacy and distribution gates.
+4. The product owner explicitly approves which approaches and constraints may proceed into production.
 5. Build the integrated production application on `main` from those approved decisions. Prototype implementation is not automatically production-ready.
 
-A failed or inconclusive experiment is a valid outcome. It should lead to a revised product scope or a decision not to use that mechanism, rather than an assumption that the technology works.
+A failed or inconclusive gate remains a valid outcome. Do not convert a prototype success on one reference device into an unsupported promise of universal compatibility.
 
 ## Documentation
 
@@ -58,6 +60,7 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Focus experiment plan |
 | [Android Architecture Cleanup & Quality Gate](docs/ANDROID-ARCHITECTURE-CLEANUP-QUALITY-GATE.md) | Focus prototype refactoring and automated architecture/privacy checks |
 | [Android Focus Timer Implementation](docs/ANDROID-FOCUS-TIMER-IMPLEMENTATION.md) | Approved temporary-access timer policy, architecture, automated validation, and device test plan |
+| [Android Focus Prototype Results](docs/ANDROID-FOCUS-PROTOTYPE-RESULTS.md) | Final v0.3.2 feasibility findings, reference-device evidence, limitations and production handoff |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
 
@@ -73,4 +76,6 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 
 ## Current delivery status
 
-The repository is in the feasibility and product-definition stage. The Android Focus and local AI questions are assigned to separate feature branches. No production model or integrated production implementation is approved by this README. The live branch contents and Decision Register, plus the branch-specific handoff and evidence reports for the assigned workstream, must be checked before any current-status claim is made.
+The Android Focus feasibility prototype is closed at **v0.3.2 / versionCode 14** on `feat/android-focus-prototype`. GitHub Actions #412 passed the architecture/privacy gates, lint, JVM unit tests, debug APK build, checksum/metadata and artifact upload. The product owner reports successful hands-on Focus, Instagram/TikTok overlay, session recovery and reboot recovery behavior on a Samsung Galaxy A52 / Android 14. See the branch-specific results and test log for the distinction between CI evidence, sanitized JSON observations and owner-reported device outcomes.
+
+This is a prototype feasibility result, not a Google Play approval, universal OEM compatibility claim or OS-enforced app lock. Broader device/OEM, timer edge-case, privacy/security and Play-policy reviews remain gates before production distribution. The Android Focus closeout did not modify `main`; the integrated production application still requires a separate explicit product-owner decision. The local AI evaluation remains a separate workstream.
