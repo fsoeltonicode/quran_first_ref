@@ -63,6 +63,7 @@ A failed or inconclusive gate remains a valid outcome. Do not convert a prototyp
 | [Android Focus Prototype Results](docs/ANDROID-FOCUS-PROTOTYPE-RESULTS.md) | Final v0.3.2 feasibility findings, reference-device evidence, limitations and production handoff |
 | [Android Focus Production Integration Design](docs/ANDROID-FOCUS-PRODUCTION-INTEGRATION-DESIGN.md) | Proposed component disposition, app-owned contracts and Quran Reading / AI Verification integration boundaries |
 | [Android Focus Decision Reconciliation](docs/ANDROID-FOCUS-DECISION-RECONCILIATION.md) | Proposed canonical mapping for colliding Focus / AI decision IDs; requires owner approval |
+| [Android Focus Phase 0A Review](docs/ANDROID-FOCUS-PHASE-0A-REVIEW.md) | Read-only repository/decision audit, provisional crosswalk review, permissions planning assumption and branch-safe change plan |
 | [Android Focus Production Implementation Plan](docs/ANDROID-FOCUS-PRODUCTION-IMPLEMENTATION-PLAN.md) | Phased implementation sequence, dependency gates, and acceptance criteria; not implementation authorization |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
