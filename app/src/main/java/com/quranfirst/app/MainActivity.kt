@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             QuranFirstTheme {
                 QuranFirstRoot(
+                    quranCorpusRepository = quranFirstApplication.quranCorpusRepository,
+                    tilawaAssetBundle = quranFirstApplication.tilawaAssetBundle,
                     tilawaState = tilawaState,
                     onStartTilawaRecording = ::requestStartTilawaRecording,
                     onStopTilawaRecording = tilawaRecordingController::stop,
