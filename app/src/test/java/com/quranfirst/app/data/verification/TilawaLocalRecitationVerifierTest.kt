@@ -318,6 +318,29 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun suspectedCheckerRetainsExactWordIndexWithoutClaimingConfirmedError() = runBlocking {
+        val session = FakeSession(
+            endEvents = listOf(
+                checker(
+                    state = "suspected",
+                    location = WordRef(1, 2, 3),
+                    id = "suspected-word-3",
+                    json = """{"type":"checker","id":"suspected-word-3","state":"suspected"}""",
+                ),
+            ),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val assessment = terminal(verifier.evaluate(request(), emptyFlow()).toList())
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
+        assertEquals(1, assessment.findings.size)
+        assertEquals(3, assessment.findings.single().wordIndex)
+        assertEquals(FindingCertainty.SUSPECTED, assessment.findings.single().certainty)
+        verifier.dispose()
+    }
+
+    @Test
     fun checkerOutsideRequestedPassageCannotAffectAssessment() = runBlocking {
         val outside = checker(
             location = WordRef(surah = 1, ayah = 4, word = 1),
