@@ -73,6 +73,13 @@ class MainActivityTest {
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Surah 1 / 114"))
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
+
+        // The surah selector is available before the offline corpus finishes loading.
+        // Wait for the first chapter to become usable before switching chapters so
+        // this test does not cancel an in-flight initial load as an incidental race.
+        awaitQuranCorpusReady("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Surah 1 / 114"))
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Surah 2 / 114"))
