@@ -124,14 +124,19 @@ class TilawaLocalRecitationVerifier internal constructor(
                 var lastSequence: Long? = null
                 var totalSamples = 0L
                 audio.collect { chunk ->
-                    validateChunk(chunk, lastSequence, totalSamples)
-                    // pushAudio is suspendable and runs away from the real-time capture callback.
-                    activeSession.pushAudio(
-                        samples = chunk.samples,
-                        sampleRate = VerificationAudioContract.SAMPLE_RATE_HZ,
-                    )
-                    lastSequence = chunk.sequenceNumber
-                    totalSamples += chunk.samples.size
+                    try {
+                        validateChunk(chunk, lastSequence, totalSamples)
+                        // pushAudio is suspendable and runs away from the real-time capture callback.
+                        activeSession.pushAudio(
+                            samples = chunk.samples,
+                            sampleRate = VerificationAudioContract.SAMPLE_RATE_HZ,
+                        )
+                        lastSequence = chunk.sequenceNumber
+                        totalSamples += chunk.samples.size
+                    } finally {
+                        // The SDK has consumed this chunk; do not retain user audio in memory.
+                        chunk.samples.fill(0.0f)
+                    }
                 }
 
                 // end() drains inference and returns its final events. The same events can
