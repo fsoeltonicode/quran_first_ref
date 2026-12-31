@@ -188,6 +188,35 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun sdkEndFailureBecomesOneTechnicalTerminalAssessment() = runBlocking {
+        val session = FakeSession(endFailure = IllegalStateException("SDK end failed"))
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request(), emptyFlow()).toList()
+
+        assertEquals(AssessmentOutcome.TECHNICAL_FAILURE, terminal(events).outcome)
+        assertEquals(1, terminalCount(events))
+        assertEquals(1, session.disposeCalls)
+        verifier.dispose()
+    }
+
+    @Test
+    fun nonIncreasingAudioSequenceBecomesTechnicalFailure() = runBlocking {
+        val session = FakeSession()
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+        val audio = flowOf(
+            audioChunk(sequence = 2, offsetMs = 0),
+            audioChunk(sequence = 2, offsetMs = 10),
+        )
+
+        val events = verifier.evaluate(request(), audio).toList()
+
+        assertEquals(AssessmentOutcome.TECHNICAL_FAILURE, terminal(events).outcome)
+        assertEquals(1, terminalCount(events))
+        verifier.dispose()
+    }
+
+    @Test
     fun cancellationPropagatesWithoutTerminalAssessmentAndDisposesSession() = runBlocking {
         val pushStarted = CompletableDeferred<Unit>()
         val session = FakeSession(
@@ -332,6 +361,7 @@ class TilawaLocalRecitationVerifierTest {
         private val streamEvents: List<TilawaEvent> = emptyList(),
         private val endEvents: List<TilawaEvent> = emptyList(),
         private val pushFailure: Exception? = null,
+        private val endFailure: Exception? = null,
         private val eventFlow: Flow<TilawaEvent>? = null,
         private val onPush: suspend () -> Unit = {},
     ) : TilawaSdkSession {
@@ -348,6 +378,7 @@ class TilawaLocalRecitationVerifierTest {
 
         override suspend fun end(): List<TilawaEvent> {
             endCalls += 1
+            endFailure?.let { throw it }
             endEvents.forEach { channel.send(it) }
             channel.close()
             return endEvents
