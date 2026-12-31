@@ -70,8 +70,12 @@ class MainActivityTest {
         // correctly restores that user choice when the Activity task is relaunched.
         // Navigate explicitly so this test does not assume a fresh-install state.
         composeRule.onNodeWithTag("navigation-tilawa").performClick()
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Surah 1 / 114"))
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.onNodeWithText("Berikutnya").performClick()
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Surah 2 / 114"))
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
         awaitQuranCorpusReady("Alif Lām Mīm.4)")
         composeRule.onNodeWithTag("tilawa-content")
