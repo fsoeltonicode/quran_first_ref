@@ -408,6 +408,11 @@ private fun TilawaHomeScreen(
                             text = "Bacaan Surah ${state.surah}, Ayat ${state.ayah} selesai. Sedang memeriksa ayat…",
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        is TilawaRecordingState.Cancelled -> Text(
+                            text = "Sesi bacaan Surah ${state.surah}, Ayat ${state.ayah} dibatalkan karena aplikasi berpindah ke latar belakang. Mulai ulang untuk melanjutkan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
                         is TilawaRecordingState.Completed -> {
                             val assessment = state.assessment
                             val resultText = when (assessment.outcome) {
