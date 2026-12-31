@@ -51,6 +51,7 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Android Platform Assessment](docs/04-android-first-platform-assessment.md) | Android capabilities, constraints, policy risks, and feasibility questions |
 | [Technical Architecture](docs/05-technical-architecture.md) | Normative component boundaries, dependency rules, and data flows |
 | [Quran Data & Progress](docs/06-quran-data-progress-specification.md) | Quran reference content, passage mapping, history, and progress |
+| [Tilawa Quran Corpus PoC](docs/12-tilawa-corpus-poc.md) | Pinned MSI/Kemenag Arabic and Indonesian translation snapshots, offline packaging, checksums, and limitations |
 | [AI Recitation Verification](docs/07-ai-recitation-verification-specification.md) | On-device evaluation scope, candidate approaches, privacy, and qualification risks |
 | [Stage A Tilawa Contract](docs/08-stage-a-tilawa-contract.md) | Frozen live-feedback and terminal-assessment contract plus SDK-neutral Kotlin interfaces |
 | [ADR-0012: Tilawa v6 Android SDK](docs/adr/0012-tilawa-v6-android-sdk.md) | Approved Stage A SDK, model/verifier/reference pins, local-only runtime constraints and validation gates |
