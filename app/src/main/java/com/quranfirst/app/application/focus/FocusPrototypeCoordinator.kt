@@ -60,6 +60,7 @@ data class FocusDiagnosticEvent(
     val status: String,
     val detail: String,
     val sessionId: String? = null,
+    val relatedSessionId: String? = null,
 )
 
 data class FocusDiagnosticSnapshot(
