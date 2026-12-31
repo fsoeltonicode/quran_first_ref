@@ -59,6 +59,7 @@ data class FocusDiagnosticEvent(
     val code: String,
     val status: String,
     val detail: String,
+    val sessionId: String? = null,
 )
 
 data class FocusDiagnosticSnapshot(
@@ -69,6 +70,7 @@ data class FocusDiagnosticSnapshot(
     val manualOverlayOutcome: String,
     val events: List<FocusDiagnosticEvent>,
     val droppedEventCount: Int,
+    val appSessionId: String? = null,
 )
 
 interface FocusPrototypeGateway {
@@ -176,10 +178,13 @@ class FocusPrototypeCoordinator(
     private val sessionStateStore: FocusSessionStateStore,
     private val worker: Executor = Executor { command -> command.run() },
     private val allowTimerTest: Boolean = false,
+    private val diagnosticEventSink: (FocusDiagnosticEvent) -> Unit = {},
+    private val diagnosticEventProvider: () -> List<FocusDiagnosticEvent> = { emptyList() },
+    private val diagnosticSessionId: String? = null,
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
-    private val diagnosticRecorder = FocusDiagnosticRecorder()
+    private val diagnosticRecorder = FocusDiagnosticRecorder(onRecord = diagnosticEventSink)
 
     @Volatile
     private var lastDiagnosticRuntimeSnapshot = sessionStateStore.snapshot()
@@ -580,14 +585,19 @@ class FocusPrototypeCoordinator(
     fun diagnosticSnapshot(): FocusDiagnosticSnapshot {
         val current = state()
         val diagnostics = diagnosticRecorder.snapshot()
+        val persistedEvents = runCatching { diagnosticEventProvider() }.getOrDefault(emptyList())
+        val allEvents = (persistedEvents + diagnostics.events)
+            .distinctBy { listOf(it.occurredAtUtc, it.code, it.status).joinToString("|") }
+            .takeLast(5_000)
         return FocusDiagnosticSnapshot(
             selectedAppCount = current.selectedTargetPackages.size,
             pickerOutcome = current.pickerOutcome,
             foregroundProbeOutcome = current.foregroundProbeOutcome,
             foregroundEventAgeBucket = current.foregroundEventAgeBucket,
             manualOverlayOutcome = current.manualOverlayOutcome,
-            events = diagnostics.events,
+            events = allEvents,
             droppedEventCount = diagnostics.droppedEventCount,
+            appSessionId = diagnosticSessionId,
         )
     }
 
