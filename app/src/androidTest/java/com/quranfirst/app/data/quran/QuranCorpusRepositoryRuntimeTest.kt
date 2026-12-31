@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,11 +41,16 @@ class QuranCorpusRepositoryRuntimeTest {
                 val secondCanonicalStart = repository.canonicalOrderStart(2)
                 first to (firstCanonicalStart to (second to secondCanonicalStart))
             }
-            val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+            val coldElapsedMs = SystemClock.elapsedRealtime() - startedAt
+            val warmStartedAt = SystemClock.elapsedRealtime()
+            val cachedFirst = withContext(Dispatchers.IO) { repository.loadChapter(1) }
+            val warmElapsedMs = SystemClock.elapsedRealtime() - warmStartedAt
             val first = results.first
             val firstCanonicalStart = results.second.first
             val second = results.second.second.first
             val secondCanonicalStart = results.second.second.second
+
+            assertSame("A loaded surah should be returned from the repository cache.", first, cachedFirst)
 
             assertEquals(1, first.number)
             assertEquals(7, first.verses.size)
@@ -52,7 +58,11 @@ class QuranCorpusRepositoryRuntimeTest {
             assertEquals(2, second.number)
             assertEquals(286, second.verses.size)
             assertEquals(8, secondCanonicalStart)
-            Log.i(TAG, "QURAN_CORPUS_DIAGNOSTIC elapsed_ms=$elapsedMs surah1=7 surah2=286")
+            Log.i(
+                TAG,
+                "QURAN_CORPUS_DIAGNOSTIC cold_elapsed_ms=$coldElapsedMs warm_cache_elapsed_ms=$warmElapsedMs " +
+                    "surah1=7 surah2=286 cache_identity=true",
+            )
         }
     }
 
