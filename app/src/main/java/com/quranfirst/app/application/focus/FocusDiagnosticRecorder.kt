@@ -14,6 +14,7 @@ internal data class FocusDiagnosticRecorderSnapshot(
  */
 internal class FocusDiagnosticRecorder(
     private val capacity: Int = 100,
+    private val onRecord: (FocusDiagnosticEvent) -> Unit = {},
 ) {
     private val lock = Any()
     private val events = ArrayDeque<FocusDiagnosticEvent>()
@@ -29,14 +30,14 @@ internal class FocusDiagnosticRecorder(
                 events.removeFirst()
                 droppedEventCount += 1
             }
-            events.addLast(
-                FocusDiagnosticEvent(
-                    occurredAtUtc = Instant.now().toString(),
-                    code = code.take(64),
-                    status = status.take(40),
-                    detail = detail.take(240),
-                ),
+            val event = FocusDiagnosticEvent(
+                occurredAtUtc = Instant.now().toString(),
+                code = code.take(64),
+                status = status.take(40),
+                detail = detail.take(240),
             )
+            events.addLast(event)
+            runCatching { onRecord(event) }
         }
     }
 
