@@ -13,11 +13,13 @@ import com.quranfirst.app.domain.verification.QuranPassageReference
 import com.quranfirst.app.domain.verification.RecitationTradition
 import com.quranfirst.app.domain.verification.VerificationEvent
 import com.quranfirst.app.domain.verification.VerificationRequest
+import com.quranfirst.app.data.quran.QuranCorpusRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +62,30 @@ class TilawaV6AssetRuntimeTest {
         }
         val actualSha = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         assertEquals(TilawaLocalAssetBundle.MODEL_SHA256, actualSha)
+    }
+
+    @Test
+    fun pinnedReferenceMapsEveryAyahInTheBundledQuranCorpus() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = TilawaLocalAssetBundle(context)
+        val corpus = QuranCorpusRepository(context.assets)
+
+        val mappedAyahCount = withContext(Dispatchers.IO) {
+            var count = 0
+            for (surah in 1..114) {
+                val chapter = corpus.loadChapter(surah)
+                chapter.verses.forEach { verse ->
+                    assertTrue(
+                        "Missing Tilawa reference for Surah $surah, Ayah ${verse.number}.",
+                        assets.referenceWordCount(surah, verse.number) > 0,
+                    )
+                    count += 1
+                }
+            }
+            count
+        }
+
+        assertEquals(6_236, mappedAyahCount)
     }
 
     @Test
