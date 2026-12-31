@@ -57,6 +57,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             var session: TilawaSdkSession? = null
             var eventCollector: Job? = null
             val observedEvents = mutableListOf<TilawaEvent>()
+            val observedEventJson = hashSetOf<String>()
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
             var terminalSent = false
             var eventCollectionFailure: Exception? = null
@@ -71,7 +72,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 eventCollector = launch(start = CoroutineStart.UNDISPATCHED) {
                     try {
                         activeSession.events.collect { event ->
-                            observedEvents += event
+                            if (observedEventJson.add(event.json)) observedEvents += event
                             when (event) {
                                 is TilawaEvent.Position -> {
                                     send(positionFeedback(request, event, activeFindings.values.toList()))
@@ -91,8 +92,11 @@ class TilawaLocalRecitationVerifier internal constructor(
                                                     location = event.location.toAyahCoordinate(),
                                                     audioOffsetMs = event.timeMs,
                                                 )
+                                            } else {
+                                                activeFindings.remove(event.id)
                                             }
                                         }
+                                        else -> activeFindings.remove(event.id)
                                     }
                                     send(
                                         VerificationEvent.LiveFeedback(
@@ -135,8 +139,9 @@ class TilawaLocalRecitationVerifier internal constructor(
                 val endEvents = activeSession.end()
                 eventCollector.join()
                 eventCollectionFailure?.let { throw it }
-                val knownJson = observedEvents.mapTo(hashSetOf()) { it.json }
-                endEvents.filterNot { it.json in knownJson }.forEach(observedEvents::add)
+                endEvents.forEach { event ->
+                    if (observedEventJson.add(event.json)) observedEvents += event
+                }
 
                 send(
                     terminalAssessment(
@@ -261,8 +266,8 @@ class TilawaLocalRecitationVerifier internal constructor(
         // The Android SDK has no explicit positive terminal-completion event or
         // completion ratio. No checker warning is therefore not proof of MATCHED.
         val outcome = when {
-            confirmedStageA.isNotEmpty() -> AssessmentOutcome.MISMATCHED
             unsupportedOrUnknown || unresolved -> AssessmentOutcome.UNCERTAIN
+            confirmedStageA.isNotEmpty() -> AssessmentOutcome.MISMATCHED
             else -> AssessmentOutcome.UNCERTAIN
         }
 
