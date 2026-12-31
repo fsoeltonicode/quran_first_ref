@@ -41,7 +41,9 @@ import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
 import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.application.verification.TilawaRecordingState
+import com.quranfirst.app.domain.verification.AssessmentFinding
 import com.quranfirst.app.domain.verification.AssessmentOutcome
+import com.quranfirst.app.domain.verification.FindingCertainty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -536,6 +538,7 @@ private fun TilawaHomeScreen(
                     liveWordIndex = wordIndex,
                     ayahResult = ayahResult,
                     referenceWords = if (verse.number == selectedAyah) tilawaReferenceWords else emptyList(),
+                    wordFindings = findings,
                 )
             }
         }
@@ -549,6 +552,7 @@ private fun TilawaVerseCard(
     liveWordIndex: Int? = null,
     ayahResult: String? = null,
     referenceWords: List<String> = emptyList(),
+    wordFindings: List<AssessmentFinding> = emptyList(),
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -580,30 +584,45 @@ private fun TilawaVerseCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (referenceWords.isNotEmpty()) {
-                    val referenceDisplay = buildAnnotatedString {
-                        referenceWords.forEachIndexed { index, word ->
-                            if (index > 0) append(" ")
-                            if (liveWordIndex == index + 1) {
-                                withStyle(
-                                    SpanStyle(
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        background = MaterialTheme.colorScheme.primaryContainer,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                ) { append(word) }
-                            } else {
-                                append(word)
-                            }
+            }
+            if (referenceWords.isNotEmpty() && (liveWordIndex != null || wordFindings.isNotEmpty())) {
+                val findingsByWord = wordFindings.filter { it.wordIndex != null }.associateBy { it.wordIndex }
+                val referenceDisplay = buildAnnotatedString {
+                    referenceWords.forEachIndexed { index, word ->
+                        if (index > 0) append(" ")
+                        val finding = findingsByWord[index + 1]
+                        when {
+                            finding != null && finding.certainty == FindingCertainty.CONFIRMED ->
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onErrorContainer, background = MaterialTheme.colorScheme.errorContainer, fontWeight = FontWeight.Bold)) { append(word) }
+                            finding != null ->
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onTertiaryContainer, background = MaterialTheme.colorScheme.tertiaryContainer, fontWeight = FontWeight.Bold)) { append(word) }
+                            liveWordIndex == index + 1 ->
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onPrimaryContainer, background = MaterialTheme.colorScheme.primaryContainer, fontWeight = FontWeight.Bold)) { append(word) }
+                            else -> append(word)
                         }
                     }
-                    Text(
-                        text = referenceDisplay,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.End,
-                    )
                 }
+                Text(text = referenceDisplay, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
+            }
+            wordFindings.forEach { finding ->
+                val wordLabel = finding.wordIndex?.let { "Kata ke-$it" } ?: "Lokasi kata belum tersedia"
+                val categoryLabel = when (finding.category) {
+                    com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_SUBSTITUTION -> "kemungkinan kata tertukar"
+                    com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_OMISSION -> "kemungkinan kata terlewat"
+                    com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_INSERTION -> "kemungkinan ada kata tambahan"
+                    com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_REPETITION -> "kemungkinan pengulangan"
+                    com.quranfirst.app.domain.verification.StageAFindingCategory.UNCLEAR_ALIGNMENT -> "posisi bacaan belum jelas"
+                }
+                val certaintyLabel = when (finding.certainty) {
+                    FindingCertainty.CONFIRMED -> "terkonfirmasi oleh mesin"
+                    FindingCertainty.SUSPECTED -> "indikasi, perlu konfirmasi"
+                    FindingCertainty.UNCERTAIN -> "belum cukup yakin"
+                }
+                Text(
+                    text = "$wordLabel • $categoryLabel • $certaintyLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (finding.certainty == FindingCertainty.CONFIRMED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                )
             }
             ayahResult?.let { result ->
                 Text(
