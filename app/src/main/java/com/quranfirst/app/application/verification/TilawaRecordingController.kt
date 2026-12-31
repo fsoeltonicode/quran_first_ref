@@ -3,10 +3,10 @@ package com.quranfirst.app.application.verification
 import android.content.Context
 import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.data.verification.TilawaLocalRecitationVerifier
-import com.quranfirst.app.domain.verification.AssessmentOutcome
 import com.quranfirst.app.domain.verification.AyahCoordinate
 import com.quranfirst.app.domain.verification.QuranActivityType
 import com.quranfirst.app.domain.verification.QuranPassageReference
+import com.quranfirst.app.domain.verification.RecitationAssessment
 import com.quranfirst.app.domain.verification.RecitationTradition
 import com.quranfirst.app.domain.verification.VerificationEvent
 import com.quranfirst.app.domain.verification.VerificationRequest
@@ -34,7 +34,7 @@ internal sealed interface TilawaRecordingState {
     data class Processing(val surah: Int) : TilawaRecordingState
     data class Completed(
         val surah: Int,
-        val assessment: com.quranfirst.app.domain.verification.RecitationAssessment,
+        val assessment: RecitationAssessment,
     ) : TilawaRecordingState
     data class Failed(val message: String) : TilawaRecordingState
 }
@@ -56,14 +56,14 @@ internal class TilawaRecordingController(
     private var audioSource: AndroidMicrophoneAudioSource? = null
     @Volatile private var currentState: TilawaRecordingState = TilawaRecordingState.Idle
 
-    fun start(surah: Int, verseCount: Int) {
+    fun start(surah: Int, verseCount: Int, canonicalOrderStart: Int) {
         if (recordingJob?.isActive == true) return
-        if (surah !in 1..114 || verseCount < 1) {
+        if (surah !in 1..114 || verseCount < 1 || canonicalOrderStart < 1) {
             publish(TilawaRecordingState.Failed("Data surah belum siap untuk diperiksa."))
             return
         }
 
-        val request = runCatching { createRequest(surah, verseCount) }.getOrElse {
+        val request = runCatching { createRequest(surah, verseCount, canonicalOrderStart) }.getOrElse {
             publish(TilawaRecordingState.Failed("Referensi surah tidak dapat disiapkan."))
             return
         }
@@ -145,16 +145,19 @@ internal class TilawaRecordingController(
         scope.cancel()
     }
 
-    private fun createRequest(surah: Int, verseCount: Int): VerificationRequest {
-        val canonicalStart = (1 until surah).sumOf(::surahVerseCount) + 1
+    private fun createRequest(
+        surah: Int,
+        verseCount: Int,
+        canonicalOrderStart: Int,
+    ): VerificationRequest {
         val passage = QuranPassageReference(
             editionId = "quran-kemenag-msi",
             editionVersion = "sha256-01788dff3f4eeae066238f54a2f5ad111a088dd526fdd49fdbb780570c5d10c1",
             recitationTradition = RecitationTradition.HAFS_AN_ASIM,
             start = AyahCoordinate(surah, 1),
             endInclusive = AyahCoordinate(surah, verseCount),
-            canonicalOrderStart = canonicalStart,
-            canonicalOrderEndInclusive = canonicalStart + verseCount - 1,
+            canonicalOrderStart = canonicalOrderStart,
+            canonicalOrderEndInclusive = canonicalOrderStart + verseCount - 1,
             referenceChecksumSha256 = TilawaLocalAssetBundle.REFERENCE_SHA256,
         )
         return VerificationRequest(
@@ -163,12 +166,6 @@ internal class TilawaRecordingController(
             passage = passage,
         )
     }
-
-    /**
-     * Canonical order counts are sourced from the same pinned local corpus.
-     * This keeps the selected surah range tied to actual Quran data, not UI text.
-     */
-    private fun surahVerseCount(surah: Int): Int = SURAH_VERSE_COUNTS[surah - 1]
 
     private fun publish(state: TilawaRecordingState) {
         currentState = state
@@ -188,18 +185,5 @@ internal class TilawaRecordingController(
                 "Mikrofon gagal dibuka atau audio tidak dapat dibaca pada perangkat ini."
             else -> "Pemeriksaan bacaan gagal secara teknis. Tidak ada hasil kelulusan yang diberikan."
         }
-    }
-
-    private companion object {
-        // Standard Hafs ayah counts for canonical Quran order, 1-indexed by surah.
-        val SURAH_VERSE_COUNTS = intArrayOf(
-            7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128,
-            111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30,
-            73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29,
-            18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18,
-            12, 12, 30, 52, 52, 44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42,
-            29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19,
-            5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6,
-        )
     }
 }
