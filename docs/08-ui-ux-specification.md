@@ -61,17 +61,20 @@ The app must not design its own UI to cover or compete with Android Home, Back, 
 
 ### 3.1 Primary navigation
 
-Proposed top-level navigation has three destinations:
+The approved Android prototype navigation has two destinations in one APK:
 
 | Destination | Main content |
 |---|---|
-| **Beranda** | Focus status, selected-app summary, temporary-access status, and entry points for tilawah and memorization. |
-| **Progres** | Separate tilawah and memorization summaries, activity history, and daily/weekly views. |
-| **Pengaturan** | Selected apps, access duration, permission/capability status, Quran content information, and privacy/help information. |
+| **Tilawa** | Default landing/home module for Quran reading, passage selection, user-started recording, local verification, and result review as each capability becomes available. |
+| **Android Focus** | Separate secondary module for selected-app configuration, permission/capability status, focus-session controls, and temporary-access status. |
 
-A Quran activity is a task flow launched from Beranda, not a separate permanent navigation destination.
+Tilawa MUST be the initial destination whenever the app is launched or restored without a previously selected destination. Android Focus MUST remain separately reachable from the bottom navigation. The two modules share one application package and diagnostic foundation, but their application/domain responsibilities remain independent.
 
-The exact navigation component may adapt to screen size. On compact phones, use a simple bottom navigation pattern. On larger windows, the implementation may use a navigation rail or another adaptive pattern without changing the information architecture.
+Opening Tilawa MUST NOT automatically start microphone capture or a Focus session. A verifier assessment MUST NOT call Focus directly, grant access, or update Focus state. Any future access-release coordination belongs to an application-level policy and remains blocked until the relevant qualification and Focus gates are closed.
+
+Progress and history remain Quran activity capabilities and may be reached from the Tilawa experience when implemented; they are not a third top-level module in this two-module prototype navigation.
+
+The exact navigation component may adapt to screen size. On compact phones, use a simple bottom navigation pattern. On larger windows, the implementation may use a navigation rail or another adaptive pattern without changing the two-module information architecture.
 
 ### 3.2 Global navigation behavior
 
@@ -95,7 +98,7 @@ The following screens form the proposed initial Android experience.
 | UX-05 | App selection | Let the user choose the supported apps to restrict. |
 | UX-06 | Access-duration setup | Choose how much temporary access is granted after a qualifying task. |
 | UX-07 | Setup completion | Confirm what is configured and what remains unavailable. |
-| UX-08 | Beranda | Provide the main entry point and current focus/access state. |
+| UX-08 | Tilawa home | Provide the default landing point and primary Quran-reading entry point; show readiness and a secondary route to Android Focus. |
 | UX-09 | Activity type selection | Choose tilawah or memorization. |
 | UX-10 | Passage selection | Choose continuation, surah/ayah, page range, or sequential journey. |
 | UX-11 | Passage review | Confirm the selected canonical passage before starting. |
@@ -211,50 +214,38 @@ Show:
 
 Use distinct copy for "setup completed" and "focus control ready". Setup can be completed while focus control is still unavailable or limited.
 
-## 6. Beranda
+## 6. Tilawa home
 
-Beranda is the app's main operational screen. It should answer three questions immediately:
+Tilawa is the app's default landing and primary operational screen. It should answer three questions immediately:
 
-1. Is focus control configured and what is its current state?
-2. Which Quran activity can I start?
-3. If I already made progress, where can I continue?
+1. Which Quran passage can I read or continue?
+2. Is the Quran text, microphone, and local verifier ready for a real session?
+3. Where can I open the separate Android Focus module if I want to configure it?
 
 ### 6.1 Recommended content hierarchy
 
-1. **Focus/access status card:** show pending, active, limited, unavailable, or unknown status.
-2. **Temporary access countdown:** show only when access has actually been confirmed active.
-3. **Activity entry points:** two clear primary options—Tilawah and Hafalan.
-4. **Continue suggestions:** show independent continuation suggestions for tilawah and memorization when saved positions exist.
-5. **Small progress summary:** optionally show a concise daily activity summary, linking to Progres.
+1. **Tilawa entry point:** a clear primary action to choose a surah and ayah range or continue a valid saved Tilawa position.
+2. **Content/readiness status:** show whether the authorized Quran reference, microphone permission/capture adapter, and pinned local verifier assets are ready. Never show a ready state when any required component is missing or unverified.
+3. **Continue suggestion:** show the last successfully verified Tilawa passage only when it can be resolved against the active authorized content edition.
+4. **Recent Tilawa activity:** optionally show a concise local summary, distinguishing attempts from verified outcomes.
+5. **Android Focus shortcut/status:** provide a secondary route to the Focus module without making Focus setup the primary home-screen task.
 
-Do not overload Beranda with complex analytics, long explanations, or multiple competing primary buttons.
+Do not overload the Tilawa home with Focus configuration, complex analytics, or multiple competing primary buttons.
 
-### 6.2 Focus-status card states
+### 6.2 Tilawa readiness states
 
 | State | Suggested user-facing label | Expected action |
 |---|---|---|
-| Not configured | "Atur aplikasi yang ingin dibatasi" | Open Focus settings/setup. |
-| Ready/pending | "Fokus aktif — selesaikan aktivitas Al-Qur'an untuk membuka akses sementara" | Start tilawah or memorization. |
-| Overlay confirmed visible | "Aplikasi pilihan sedang tertutup oleh penghalang Quran First" | Continue Quran activity. |
-| Overlay requested / status not yet confirmed | "Quran First sedang mengaktifkan pembatasan" | Show honest pending status; do not claim it is already blocked. |
-| Temporary access active | "Akses sementara aktif" with remaining time | Show countdown and access details. |
-| Access release pending | "Bacaan memenuhi syarat. Menyiapkan akses..." | Wait for the applicable access-release condition to be established. |
-| Re-lock pending | "Waktu akses habis. Mengaktifkan kembali fokus..." | Reconcile overlay state. |
-| Limited/unavailable | Explain the missing permission or device limitation | Open relevant recovery step. |
-| Unknown | "Status pembatasan belum dapat dipastikan" | Explain what can be checked or retried. |
+| Quran reference unavailable or rights unresolved | "Teks Al-Qur'an belum tersedia untuk sesi ini" | Keep passage reading/recording unavailable; explain that an authorized reference is required. |
+| Microphone permission missing | "Izin mikrofon diperlukan saat mulai merekam" | Request permission only after an explicit recording action. |
+| Audio capture adapter unavailable | "Perekaman belum siap di perangkat ini" | Do not start capture. |
+| Model, verifier, or reference asset missing/mismatched | "Mesin pemeriksa belum siap" | Fail closed; do not attempt remote download or cloud fallback. |
+| All required components verified | "Siap untuk Tilawa" | Allow the user to review the passage and explicitly start recording. |
+| Verification uncertain or technically failed | Explain that the app could not assess the recitation | Offer a safe retry; do not imply a Quran judgement or Focus access. |
 
-The wording above is illustrative and must be validated with Indonesian users.
+### 6.3 Android Focus entry point
 
-### 6.3 Continue suggestions
-
-If a last-verified position exists, Beranda may show a separate continuation card for each activity type:
-
-- "Lanjutkan Tilawah" with its saved passage;
-- "Lanjutkan Hafalan" with its saved passage.
-
-These suggestions must not imply that the user must continue in sequence. Provide an equally clear route to choose another passage.
-
-Do not show a continuation card when no valid position exists or when the saved reference cannot be resolved against the active content edition.
+Android Focus is a separate secondary module. Its tab opens the existing Focus controls and capability information. Tilawa remains usable as the app's initial landing destination even when Focus permissions are not configured. Opening the Focus tab or configuring Focus must not start a Tilawa recording.
 
 ## 7. Activity type selection
 
