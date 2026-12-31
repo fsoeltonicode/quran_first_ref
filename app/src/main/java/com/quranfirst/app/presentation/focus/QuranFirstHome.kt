@@ -35,6 +35,7 @@ import com.quranfirst.app.application.focus.FocusTimerRuntimeStatus
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuranFirstHome(
+    modifier: Modifier = Modifier,
     state: FocusPrototypeUiState,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
@@ -59,6 +60,7 @@ fun QuranFirstHome(
     }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text("Quran First", fontWeight = FontWeight.SemiBold) },
