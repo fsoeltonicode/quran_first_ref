@@ -74,6 +74,7 @@ internal fun QuranFirstRoot(
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
+                    modifier = Modifier.testTag("navigation-tilawa"),
                     selected = activeModule == QuranFirstModule.TILAWA,
                     onClick = { selectedModule = QuranFirstModule.TILAWA.name },
                     icon = { Text("📖") },
