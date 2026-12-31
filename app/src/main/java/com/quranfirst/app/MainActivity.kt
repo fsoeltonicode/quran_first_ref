@@ -18,6 +18,9 @@ import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.application.verification.TilawaRecordingController
 import com.quranfirst.app.application.verification.TilawaRecordingState
+import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
+import com.quranfirst.app.data.verification.TilawaLocalRecitationVerifier
+import com.quranfirst.app.platform.android.audio.AndroidMicrophoneAudioSource
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.presentation.QuranFirstRoot
 import com.quranfirst.app.presentation.focus.QuranFirstHome
@@ -64,9 +67,16 @@ class MainActivity : ComponentActivity() {
         quranFirstApplication.recordMainActivityCreated()
         coordinator = quranFirstApplication.focusPrototypeCoordinator
         uiState = coordinator.state()
-        tilawaRecordingController = TilawaRecordingController(this) { state ->
-            tilawaState = state
-        }
+        val tilawaVerifier = TilawaLocalRecitationVerifier(this)
+        tilawaRecordingController = TilawaRecordingController(
+            verifier = tilawaVerifier,
+            audioSourceFactory = { onStarted, onDuration ->
+                AndroidMicrophoneAudioSource(this, onStarted, onDuration)
+            },
+            referenceChecksumSha256 = TilawaLocalAssetBundle.REFERENCE_SHA256,
+            disposeVerifier = tilawaVerifier::dispose,
+            onStateChanged = { state -> tilawaState = state },
+        )
 
         setContent {
             QuranFirstTheme {
