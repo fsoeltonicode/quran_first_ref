@@ -150,9 +150,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         stateSubscription?.close()
         stateSubscription = null
-        if (::tilawaRecordingController.isInitialized && tilawaRecordingController.isBusy()) {
-            // Do not keep the microphone open after the app leaves the foreground.
-            tilawaRecordingController.stop()
+        if (::tilawaRecordingController.isInitialized) {
+            // Leaving the foreground interrupts capture; it must not finalize an assessment.
+            tilawaRecordingController.interrupt()
         }
         super.onStop()
     }
