@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -109,6 +111,7 @@ private fun TilawaHomeScreen(
     val context = LocalContext.current
     val repository = remember(context) { QuranCorpusRepository(context.assets) }
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
+    var surahMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
     val listState = rememberLazyListState()
     var chapter by remember { mutableStateOf<QuranChapter?>(null) }
@@ -227,13 +230,37 @@ private fun TilawaHomeScreen(
                         ) {
                             Text("Sebelumnya")
                         }
-                        Text(
-                            text = "Surah " + selectedSurah + " / 114",
+                        Column(
                             modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "Surah " + selectedSurah + " / 114",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Button(
+                                enabled = !recordingInProgress,
+                                onClick = { surahMenuExpanded = true },
+                            ) {
+                                Text("Pilih surah")
+                            }
+                            DropdownMenu(
+                                expanded = surahMenuExpanded,
+                                onDismissRequest = { surahMenuExpanded = false },
+                            ) {
+                                (1..114).forEach { surahNumber ->
+                                    DropdownMenuItem(
+                                        text = { Text("Surah $surahNumber") },
+                                        onClick = {
+                                            selectedSurah = surahNumber
+                                            surahMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         Button(
                             modifier = Modifier.weight(1f),
                             enabled = selectedSurah < 114 && !recordingInProgress,
