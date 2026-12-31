@@ -45,8 +45,11 @@ internal class TilawaLocalAssetBundle(
         }
         val packedAyahs = reference.optJSONArray("packedAyahs")
             ?: throw IOException("Tilawa reference has no packed ayah index.")
-        val dictionary = reference.optJSONObject("dict")
-            ?: throw IOException("Tilawa reference has no word dictionary.")
+        // ref-v6-45 stores "dict" as a positional JSON array. The packed
+        // ayah rows contain integer indexes into this array; it is not an
+        // object keyed by string IDs.
+        val dictionary = reference.optJSONArray("dict")
+            ?: throw IOException("Tilawa reference has no word dictionary array.")
         val ayahs = HashMap<Long, List<String>>(packedAyahs.length())
         for (index in 0 until packedAyahs.length()) {
             val row = packedAyahs.getJSONArray(index)
@@ -55,7 +58,10 @@ internal class TilawaLocalAssetBundle(
             val wordIds = row.getJSONArray(2)
             val words = buildList(wordIds.length()) {
                 for (wordIndex in 0 until wordIds.length()) {
-                    val dictionaryId = wordIds.getInt(wordIndex).toString()
+                    val dictionaryId = wordIds.getInt(wordIndex)
+                    if (dictionaryId !in 0 until dictionary.length()) {
+                        throw IOException("Tilawa word dictionary index is out of range: $dictionaryId")
+                    }
                     val dictionaryEntry = dictionary.optJSONArray(dictionaryId)
                         ?: throw IOException("Missing Tilawa word dictionary entry: $dictionaryId")
                     val word = dictionaryEntry.optString(0)
