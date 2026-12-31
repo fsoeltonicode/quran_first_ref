@@ -1,145 +1,79 @@
-# Android Focus — Panduan Uji Perangkat & Laporan Otomatis
+# Android Focus — Panduan Uji Perangkat & Catatan Penutupan Prototype
 
-> **Build yang diuji:** Debug APK v0.3.1 (versionCode 13)
+> **Build final prototype:** Debug APK v0.3.2 (versionCode 14)
 >
 > **Branch:** `feat/android-focus-prototype`
 >
-> **Commit APK:** `49d5a5eed0a9dee67e2b3e9306cf530bd882ea45`
+> **Commit:** `4949cc483cacf29fbe7bb1d8db850def10663ba8`
+>
+> **GitHub Actions:** [Run #412 — success](https://github.com/fsoeltonicode/quran_first/actions/runs/52941213602)
+>
+> **Artifact:** [quran-first-debug-412](https://github.com/fsoeltonicode/quran_first/actions/runs/52941213602/artifacts/18319014254)
+>
+> **Artifact ZIP SHA-256:** `ed16f3a7c0dcb35153987db6fd434a3bf827c12ed662b8fff7c5b1b5f9b40016`
 
-## 1. Unduh APK
+## 1. Status dan ruang lingkup
 
-APK berasal dari GitHub Actions run yang berhasil:
+Versi 0.3.2 ditetapkan sebagai versi final untuk **prototype Android Focus**. Penetapan ini menutup iterasi prototype pada branch ini; bukan persetujuan rilis Google Play atau klaim bahwa Focus merupakan penguncian OS.
 
-- **[Unduh artifact APK (quran-first-debug-330)](https://github.com/fsoeltonicode/quran_first/actions/runs/52829843729/artifacts/18274092284)**
-- [Lihat hasil GitHub Actions #330](https://github.com/fsoeltonicode/quran_first/actions/runs/52829843729)
-- Nama artifact: `quran-first-debug-330`
-- Berlaku sampai: **13 Januari 2027** (artifact GitHub akan kedaluwarsa setelah tanggal ini).
+Product owner melaporkan telah menguji sendiri skenario Focus yang relevan pada Samsung Galaxy A52 dan menyatakan seluruhnya berjalan sesuai harapan, termasuk penggunaan Instagram dan TikTok sebagai target, pemulihan sesi, serta pemulihan setelah reboot. Catatan ini merekam hasil uji manual yang dilaporkan oleh tester; tidak semua skenario recovery memiliki ekspor JSON terpisah sebagai bukti mesin.
 
-Setelah mengunduh ZIP, ekstrak lalu pasang file `quran-first-debug.apk`.
-
-**Identitas build untuk dicocokkan di aplikasi/laporan:**
+## 2. Identitas build
 
 | Properti | Nilai |
 |---|---|
-| Version name / code | `0.3.1` / `13` |
+| Version name / code | `0.3.2` / `14` |
 | Build type | `debug` |
-| Git commit | `49d5a5eed0a9dee67e2b3e9306cf530bd882ea45` |
-| GitHub Actions run | `52829843729` (#330) |
-| APK SHA-256 | `7e75a9f5ce36131d246115d30f90be8d87d4f259bfea4e9d54d6c328480f5176` |
-| Target / compile SDK | `36` / `36` |
+| Git commit | `4949cc483cacf29fbe7bb1d8db850def10663ba8` |
+| GitHub Actions run | `52941213602` (#412) |
+| Artifact | `quran-first-debug-412` |
+| Target SDK | `36` |
+| Minimum SDK | `26` |
 
-## 2. Tujuan pengujian
+CI #412 berhasil untuk architecture/privacy quality gates, lint, unit tests, pembuatan debug APK, checksum/metadata, dan upload artifact. Optional Compose instrumentation pada emulator berstatus skipped. Hasil CI bukan pengganti pengujian perangkat fisik.
 
-Pengujian ini memeriksa prototipe Android Focus pada perangkat nyata, terutama pencatatan aktivitas otomatis, Focus normal, pemulihan proses pada boot yang sama, pemulihan setelah reboot, serta perilaku fail-closed setelah Force Stop atau Task Manager Stop.
+## 3. Ringkasan pengujian perangkat
 
-**Pengguna tidak perlu mengisi formulir hasil pengujian.** Aplikasi membuat jurnal peristiwa secara otomatis. Pengguna hanya menjalankan skenario, lalu mengekspor laporan JSON dari aplikasi.
+Perangkat pada laporan JSON yang diterima:
+- Samsung SM-A525F / Galaxy A52
+- Android 14 (API 34)
+- Security patch 2025-04-01
+- Usage Access dan Display over other apps: GRANTED
+- Dua aplikasi target dipilih; identitas aplikasi tidak dimasukkan ke laporan.
 
-## 3. Persiapan perangkat
+Pengamatan manual yang dilaporkan tester:
+- Overlay muncul pada Instagram dan TikTok ketika Focus aktif.
+- Overlay hilang ketika pengguna meninggalkan aplikasi target.
+- Pengujian recovery sesi dan recovery setelah reboot dinyatakan berhasil oleh tester.
+- Penghentian sesi normal menghapus checkpoint aktif dan menutup overlay.
 
-1. Instal APK hasil unduhan. Jika Android meminta izin instalasi dari sumber tersebut, izinkan sementara sesuai pengaturan perangkat.
-2. Buka Quran First, lalu masuk ke **Laporan Pengujian Perangkat**.
-3. Tekan **Perbarui laporan**.
-4. Pastikan informasi versi/commit sesuai bagian 1 dan status penyimpanan jurnal menunjukkan tersedia.
-5. Berikan izin yang diminta prototipe saat menjalankan Focus: Usage Access, tampil di atas aplikasi lain/overlay, dan notifikasi bila diminta Android.
-6. Pilih satu aplikasi uji yang aman dan tidak berisi pekerjaan penting, misalnya Calculator.
+Laporan JSON `quran-first-device-test-report.json` mencatat lima rangkaian status overlay ATTACHED / DRAW_CONFIRMED / NOT_ATTACHED dan penghentian sesi normal yang dikonfirmasi. Namun, field `foregroundProbeOutcome` dan `pickerOutcome` di JSON masih `NOT_TESTED`; event log tidak mengidentifikasi aplikasi target demi privasi. Karena itu, laporan tersebut mendukung observasi runtime, tetapi tidak secara mandiri membuktikan identitas Instagram/TikTok atau hasil recovery. Hasil recovery di atas merupakan konfirmasi manual tester, bukan hasil yang dapat disimpulkan dari file JSON tersebut.
 
-Jangan uninstall aplikasi atau menghapus data aplikasi selama rangkaian pengujian. Jurnal disimpan di penyimpanan privat aplikasi dan akan hilang jika data aplikasi dihapus.
+## 4. Batasan dan interpretasi
 
-## 4. Skenario uji
+- Focus overlay adalah penghalang tingkat layar yang best-effort, bukan penguncian OS yang tidak dapat dilewati.
+- Android Home, Back, Overview, system UI, pencabutan izin, Force Stop, uninstall, dan kebijakan OEM tetap berada di bawah kendali sistem/pengguna.
+- `DRAW_CONFIRMED` adalah sinyal aplikasi bahwa callback gambar/frame telah terjadi; bukan bukti independen bahwa compositor Android menampilkan setiap piksel.
+- Pemulihan proses dan boot dapat dipengaruhi versi Android, pembatasan baterai, dan kebijakan OEM.
+- Pengujian pada satu model perangkat tidak membuktikan kompatibilitas semua perangkat Android.
+- Google Play policy/distribution review tetap terpisah dan belum dinyatakan lulus oleh laporan ini.
+- Prototype tidak melakukan telemetry, analytics, atau upload diagnostik. Laporan JSON diekspor secara eksplisit oleh pengguna.
 
-Lakukan berurutan. Ekspor laporan setelah setiap kelompok skenario agar bukti tiap tahap tidak tercampur.
-
-### A — Instalasi, pembukaan aplikasi, dan jurnal
-
-1. Buka Quran First setelah instalasi.
-2. Masuk ke **Laporan Pengujian Perangkat** dan tekan **Perbarui laporan**.
-3. Pastikan metadata perangkat, versi aplikasi, commit, dan status jurnal tampil.
-4. Periksa apakah event awal aplikasi muncul pada timeline.
-
-**Bukti yang diharapkan:** event `APP_PROCESS_STARTED` dan status jurnal tersedia. Event tertentu dapat berbeda menurut versi Android.
-
-### B — Focus normal
-
-1. Kembali ke halaman utama.
-2. Pilih Calculator sebagai aplikasi uji.
-3. Mulai sesi Focus singkat.
-4. Buka Calculator dan amati perilaku Focus/overlay.
-5. Kembali ke Quran First.
-6. Hentikan sesi melalui kontrol normal di aplikasi.
-7. Buka kembali laporan dan tekan **Perbarui laporan**.
-
-**Periksa:** event service dibuat, permintaan/mulai sesi, timer, perubahan overlay/foreground yang teramati, dan permintaan/konfirmasi berhenti. Pastikan sesi tidak terus berjalan setelah dihentikan secara normal.
-
-### C — Pemulihan proses pada boot yang sama (bukan Force Stop)
-
-Skenario ini berbeda dari Force Stop. Tujuannya memeriksa checkpoint ketika proses aplikasi berakhir tetapi Android tidak menandainya sebagai penghentian eksplisit oleh pengguna.
-
-1. Mulai sesi Focus baru dan pastikan sesi benar-benar aktif.
-2. Hentikan proses aplikasi melalui mekanisme pengujian proses sistem yang tidak menggunakan tombol **Force stop**. Jika tidak memiliki cara yang aman untuk melakukannya, lewati tahap ini dan jangan menggantinya dengan Force Stop.
-3. Buka Quran First kembali bila diperlukan.
-4. Perbarui laporan dan ekspor JSON.
-
-**Periksa:** apakah checkpoint dibaca dan sesi yang sama dipulihkan dengan deadline asli, atau pemulihan ditolak secara aman. Jangan menyimpulkan pemulihan berhasil hanya dari aplikasi yang bisa dibuka kembali.
-
-### D — Pemulihan setelah reboot normal
-
-1. Mulai sesi Focus baru dan pastikan masih aktif.
-2. Lakukan reboot perangkat secara normal (menu daya Android).
-3. Setelah perangkat menyala dan selesai dibuka kuncinya, tunggu sebentar agar broadcast dan layanan sistem yang diizinkan Android berjalan.
-4. Buka Quran First secara manual bila aplikasi tidak terbuka sendiri.
-5. Buka laporan, perbarui, lalu ekspor JSON.
-
-**Periksa:** event `BOOT_COMPLETED`, keputusan pemulihan boot, hasil pembacaan checkpoint, serta apakah grant yang sama dipulihkan atau dinyatakan kedaluwarsa/ditolak. Deadline wall-clock asli harus tetap menjadi acuan; sesi yang sudah kedaluwarsa tidak boleh hidup kembali.
-
-### E — Force Stop dan Task Manager Stop (uji terpisah)
-
-1. Mulai sesi Focus baru dan pastikan aktif.
-2. Lakukan **Force stop** dari Android Settings, bukan dari tombol Stop normal di aplikasi.
-3. Buka Quran First secara manual.
-4. Pastikan Focus lama **tidak** otomatis berjalan kembali. Mulai sesi baru hanya melalui tindakan eksplisit pengguna.
-5. Ekspor laporan.
-6. Jika perangkat menyediakan **Task Manager Stop**, ulangi sebagai skenario terpisah dan ekspor laporan lagi.
-
-**Ekspektasi:** penghentian eksplisit oleh pengguna tidak boleh dilewati atau diakali. Sistem harus meminta pengguna memulai Focus baru secara sadar. Tidak semua perangkat menyediakan event diagnostik yang sama untuk skenario ini.
-
-## 5. Cara membuat dan mengirim laporan
+## 5. Panduan ekspor laporan
 
 1. Buka Quran First → **Laporan Pengujian Perangkat**.
 2. Tekan **Perbarui laporan**.
-3. Periksa ringkasan event tersimpan dan event yang sudah tergeser dari batas jurnal.
+3. Periksa ringkasan event dan jumlah event yang tersimpan.
 4. Tekan **Ekspor laporan JSON lengkap**.
-5. Pilih lokasi penyimpanan melalui pemilih file Android dan simpan file JSON.
-6. Unggah file JSON ke percakapan ini agar urutan event dan hasil tiap skenario dapat dianalisis.
+5. Tinjau isi laporan sebelum membagikannya. Jangan memasukkan laporan perangkat mentah ke repository atau CI.
 
-Ekspor satu file setelah tahap B, lalu ekspor lagi setelah setiap skenario C, D, dan E. Jika memungkinkan, gunakan nama file yang membedakan tahap, misalnya `focus-test-B-normal.json` dan `focus-test-D-reboot.json`.
+## 6. Riwayat penutupan
 
-## 6. Cara membaca hasil
-
-- `NOT_RUN` / `NOT_OBSERVED`: belum ada bukti yang tercatat untuk skenario tersebut; bukan berarti lulus.
-- `OBSERVED`: event tercatat; bukan otomatis berarti skenario lulus.
-- `RESTORED`, `EXPIRED`, atau `NOT_RESUMED`: hasil pemulihan yang dilaporkan aplikasi; cocokkan dengan urutan event dan ekspektasi skenario.
-- Event yang tidak tercatat tidak selalu membuktikan tindakan tidak terjadi. Android/OEM dapat tidak mengirim callback tertentu.
-- `onDestroy` bukan bukti bahwa proses mati secara normal atau bahwa semua jenis process death teramati.
-- Tidak adanya `BOOT_COMPLETED` di jurnal bukan bukti pasti bahwa perangkat tidak reboot.
-- Kategori `ApplicationExitInfo` adalah informasi yang disediakan Android, bukan identifikasi pasti tindakan pengguna.
-
-Jurnal dibatasi hingga **300 event terbaru**. Event yang lebih lama dapat tergeser; jumlahnya ditampilkan pada layar laporan.
-
-## 7. Privasi dan batasan
-
-- Jurnal disimpan lokal di direktori privat aplikasi.
-- Tidak ada telemetry, analytics, upload server, cloud sync, atau remote crash reporting.
-- Laporan tidak menyimpan nama paket aplikasi yang dipilih/berada di foreground, riwayat penggunaan aplikasi, audio, transkrip, atau identitas serial perangkat.
-- Data perangkat yang dicantumkan terbatas pada metadata diagnostik seperti pabrikan/model, versi Android/API, security patch, serta versi/build aplikasi.
-- Focus overlay adalah penghalang tingkat layar yang best-effort, bukan penguncian OS yang tidak dapat dilewati.
-- Force Stop, Task Manager Stop, pencabutan izin, dan kontrol sistem/OEM tidak dapat dan tidak boleh dilewati.
-- Hasil CI (build, lint, unit test) berbeda dari bukti pengujian emulator dan bukti perangkat fisik.
-- Laporan ini merupakan bukti diagnostik prototipe, bukan sertifikasi keamanan atau persetujuan produksi.
-
-## 8. Status validasi build
-
-GitHub Actions run #330 pada commit `49d5a5eed0a9dee67e2b3e9306cf530bd882ea45` selesai dengan **success** untuk job build, lint, dan unit test. Job Compose instrumentation pada run push ini **skipped**, sehingga belum menjadi bukti uji UI emulator. Pengujian perangkat fisik tetap harus dilakukan dan dibuktikan dengan JSON hasil dari perangkat.
+- Build #412 pada commit `4949cc4` berhasil.
+- Product owner menetapkan v0.3.2 (versionCode 14) sebagai versi final prototype Android Focus dan menyatakan pengujian manual perangkat telah memuaskan.
+- Pekerjaan lanjutan pada branch ini, jika diperlukan, harus berupa perbaikan terarah/bugfix baru; tidak mengubah penetapan versi final ini tanpa keputusan product owner.
+- Branch `feat/android-focus-prototype` tetap terpisah. Tidak ada merge ke `main` sebagai bagian dari penutupan ini.
 
 ---
 
-Dokumen ini berlaku untuk APK dan commit yang dicantumkan di bagian 1. Jika APK diperbarui, periksa kembali commit, nomor run, checksum, dan masa berlaku artifact sebelum menggunakannya.
+Dokumen ini berlaku untuk build v0.3.2 / versionCode 14 pada commit yang dicantumkan di atas.
