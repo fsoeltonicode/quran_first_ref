@@ -109,6 +109,9 @@ private fun TilawaHomeScreen(
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var canonicalOrderStart by remember { mutableIntStateOf(1) }
+    val recordingInProgress = recordingState is TilawaRecordingState.Starting ||
+        recordingState is TilawaRecordingState.Recording ||
+        recordingState is TilawaRecordingState.Processing
 
     LaunchedEffect(selectedSurah, repository) {
         isLoading = true
