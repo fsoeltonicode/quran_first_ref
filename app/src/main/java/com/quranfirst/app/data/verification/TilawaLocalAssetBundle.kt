@@ -98,7 +98,7 @@ internal class TilawaLocalAssetBundle(
         }
     }
 
-    private data class PinnedAsset(
+    internal data class PinnedAsset(
         val urlPath: String,
         val cachePath: String,
         val bytes: Long,
