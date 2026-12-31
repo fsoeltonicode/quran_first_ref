@@ -46,6 +46,7 @@ internal sealed interface TilawaRecordingState {
         val provisionalFindingCount: Int = 0,
     ) : TilawaRecordingState
     data class Processing(val surah: Int, val ayah: Int) : TilawaRecordingState
+    data class Cancelled(val surah: Int, val ayah: Int) : TilawaRecordingState
     data class Completed(
         val surah: Int,
         val ayah: Int,
@@ -147,6 +148,23 @@ internal class TilawaRecordingController(
                 recordingJob = null
             }
         }
+    }
+
+    /**
+     * Interrupts an active capture because the Activity is leaving the foreground.
+     * Unlike [stop], this cancels evaluation and must not produce a terminal assessment.
+     * Processing after an explicit user stop is allowed to finish.
+     */
+    fun interrupt() {
+        val state = currentState
+        val passage = when (state) {
+            is TilawaRecordingState.Starting -> state.surah to state.ayah
+            is TilawaRecordingState.Recording -> state.surah to state.ayah
+            else -> return
+        }
+        publish(TilawaRecordingState.Cancelled(passage.first, passage.second))
+        audioSource?.stop()
+        recordingJob?.cancel()
     }
 
     /** Ends capture normally; verifier then calls TilawaSession.end(). */
