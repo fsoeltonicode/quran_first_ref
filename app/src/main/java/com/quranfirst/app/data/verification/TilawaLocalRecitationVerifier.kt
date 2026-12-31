@@ -213,7 +213,9 @@ class TilawaLocalRecitationVerifier internal constructor(
         event: TilawaEvent.Position,
         activeFindings: List<ProvisionalFinding>,
     ): VerificationEvent.LiveFeedback {
-        val observedWord = event.observed.firstOrNull { request.containsWord(it.word) }?.word
+        val observedWord = event.observed.firstOrNull {
+            event.state == "locked" && request.containsWord(it.word)
+        }?.word
         val expectedWord = event.expected?.takeIf { request.containsWord(it) }
         val observedLocation = observedWord?.let { AyahCoordinate(it.surah, it.ayah) }
         val expectedLocation = expectedWord?.let { AyahCoordinate(it.surah, it.ayah) }
@@ -256,9 +258,43 @@ class TilawaLocalRecitationVerifier internal constructor(
                 TilawaStageAFindingMapper.category(it.errorClass) == null ||
                     it.state !in setOf("confirmed", "resolved", "uncertain", "suspected")
             }
-        val unresolved = latestCheckers.any {
-            it.state == "resolved" || it.state == "uncertain" || it.state == "suspected"
+        val unresolved = latestCheckers.any { it.state == "uncertain" || it.state == "suspected" }
+
+        // A positive result requires every word index in the exact pinned Tilawa
+        // reference to have a locked, expected==observed alignment in this ayah.
+        // The final locked position must also reach the reference's final word.
+        val expectedWordCount = request.passage.expectedWordCount
+        val lockedWordIndexes = buildSet {
+            positions.filter { it.state == "locked" }.forEach { position ->
+                val expected = position.expected ?: return@forEach
+                if (!request.containsWord(expected)) return@forEach
+                position.observed.forEach { candidate ->
+                    val word = candidate.word
+                    if (word != expected || !request.containsWord(word)) return@forEach
+                    val start = candidate.spanStart
+                    val end = candidate.spanEnd
+                    if (start.surah == word.surah && start.ayah == word.ayah &&
+                        end.surah == word.surah && end.ayah == word.ayah &&
+                        start.word in 1..word.word && end.word in word.word..(expectedWordCount ?: Int.MAX_VALUE)
+                    ) {
+                        (start.word..end.word).forEach { add(it) }
+                    } else {
+                        add(word.word)
+                    }
+                }
+            }
         }
+        val finalLockedPosition = positions.lastOrNull { it.state == "locked" }
+        val reachedFinalExpectedWord = expectedWordCount != null &&
+            finalLockedPosition?.expected?.let { expected ->
+                expected.surah == request.passage.start.surahNumber &&
+                    expected.ayah == request.passage.start.ayahNumber &&
+                    expected.word == expectedWordCount &&
+                    finalLockedPosition.observed.any { it.word == expected }
+            } == true
+        val completeAyahCoverage = expectedWordCount != null &&
+            (1..expectedWordCount).all { it in lockedWordIndexes } &&
+            reachedFinalExpectedWord
 
         val findings = confirmedStageA.map { checker ->
             AssessmentFinding(
@@ -274,6 +310,7 @@ class TilawaLocalRecitationVerifier internal constructor(
         val outcome = when {
             unsupportedOrUnknown || unresolved -> AssessmentOutcome.UNCERTAIN
             confirmedStageA.isNotEmpty() -> AssessmentOutcome.MISMATCHED
+            completeAyahCoverage -> AssessmentOutcome.MATCHED
             else -> AssessmentOutcome.UNCERTAIN
         }
 
@@ -284,7 +321,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 position.observed.firstOrNull { request.containsWord(it.word) }?.word
                     ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
             }
-            latestCheckers.filter { it.state in setOf("resolved", "uncertain", "suspected") }
+            latestCheckers.filter { it.state in setOf("uncertain", "suspected") }
                 .forEach { add(it.location.toAyahCoordinate()) }
         }.distinct()
 
@@ -295,9 +332,12 @@ class TilawaLocalRecitationVerifier internal constructor(
                 passage = request.passage,
                 outcome = outcome,
                 coverage = CoverageSummary(
-                    estimatedCoverage = null,
-                    // A locked word position is not proof that the complete ayah was recited.
-                    matchedAyahs = emptyList(),
+                    estimatedCoverage = expectedWordCount?.let { count ->
+                        (lockedWordIndexes.size.toFloat() / count.toFloat()).coerceIn(0.0f, 1.0f)
+                    },
+                    matchedAyahs = if (outcome == AssessmentOutcome.MATCHED) {
+                        listOf(request.passage.start)
+                    } else emptyList(),
                     unclearAyahs = unclearAyahs,
                 ),
                 findings = findings,
