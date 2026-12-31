@@ -32,7 +32,7 @@ Total: 41,697,136 bytes. The task places the files under generated DEBUG assets;
 5. Tap **Selesai ayat & periksa**. The session is ended and the SDK drains its verifier before the result appears.
 6. Repeat with a clean recitation, a deliberate word substitution, an omitted word, silence, and a noisy/ambiguous recording. Record the device model, Android version, ayah, result, and whether the word cursor followed the audio.
 
-The current UX uses an explicit end-of-ayah action. The SDK does not provide a reliable automatic ayah-end signal for this flow.
+A full comparison of all 6,236 Kemenag ayahs against the Tilawa packed reference found 1,848 verses with different whitespace-token counts. Therefore the Kemenag text is preserved verbatim and the live word highlight is rendered on the corresponding exact Tilawa reference word line; the model's word index is never applied directly to Kemenag whitespace tokens.\n\nThe current UX uses an explicit end-of-ayah action. The SDK does not provide a reliable automatic ayah-end signal for this flow.
 
 ## 3. Verdict contract
 
