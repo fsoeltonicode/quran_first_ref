@@ -71,6 +71,18 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun consumedAudioChunkIsClearedAfterSdkPush() = runBlocking {
+        val chunk = audioChunk()
+        val session = FakeSession()
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        verifier.evaluate(request(), flowOf(chunk)).toList()
+
+        assertTrue(chunk.samples.all { it == 0.0f })
+        verifier.dispose()
+    }
+
+    @Test
     fun emptyAudioAndNoSdkEvidenceRemainUncertainNotMatched() = runBlocking {
         val session = FakeSession()
         val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
