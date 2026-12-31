@@ -47,7 +47,7 @@ class TilawaLocalRecitationVerifier internal constructor(
 
     private val evaluationMutex = Mutex()
     private val runtimeMutex = Mutex()
-    private var runtime: Tilawa? = null
+    private var runtime: TilawaSdkGateway? = null
 
     override fun evaluate(
         request: VerificationRequest,
