@@ -106,6 +106,31 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun observedWordMustMatchExpectedWordBeforeItCountsAsCoverage() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = listOf(
+                positionEvent(wordIndex = 1, ayahNumber = 1),
+                positionEvent(wordIndex = 2, ayahNumber = 1, expectedWordIndex = 3),
+                positionEvent(wordIndex = 3, ayahNumber = 1),
+            ),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request().copy(passage = singleAyah), flowOf(audioChunk())).toList()
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, terminal(events).outcome)
+        assertTrue(terminal(events).coverage.matchedAyahs.isEmpty())
+        verifier.dispose()
+    }
+
+    @Test
     fun partialLockedWordCoverageNeverProducesMatched() = runBlocking {
         val singleAyah = passage().copy(
             start = AyahCoordinate(1, 1),
