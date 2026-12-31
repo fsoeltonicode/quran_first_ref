@@ -29,6 +29,8 @@ internal class AndroidDiagnosticExporter(
 
     fun export(destination: Uri, focusSnapshot: FocusDiagnosticSnapshot): Result<Unit> = runCatching {
         val runtime = sessionStateStore.snapshot()
+        val processRuntime = Runtime.getRuntime()
+        val processMemoryUsedBytes = processRuntime.totalMemory() - processRuntime.freeMemory()
         val manager = appContext.getSystemService(NotificationManager::class.java)
         val notificationsEnabled = manager?.areNotificationsEnabled() == true
         val notificationPermissionStatus = when {
@@ -89,10 +91,13 @@ internal class AndroidDiagnosticExporter(
             sessionStatus = runtime.sessionStatus.name,
             overlayStatus = runtime.overlayStatus.name,
             events = focusSnapshot.events.map {
-                DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail)
+                DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail, it.sessionId)
             },
             droppedEventCount = focusSnapshot.droppedEventCount,
             checks = checks,
+            appSessionId = focusSnapshot.appSessionId,
+            processMemoryUsedBytes = processMemoryUsedBytes,
+            processMemoryMaxBytes = processRuntime.maxMemory(),
         )
 
         val output = appContext.contentResolver.openOutputStream(destination)
