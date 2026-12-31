@@ -1,6 +1,7 @@
 package com.quranfirst.app.platform.android.diagnostics
 
 import com.quranfirst.app.application.focus.FocusDiagnosticEvent
+import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,6 +55,24 @@ class AndroidLocalDiagnosticJournalTest {
     }
 
     @Test
+    fun tilawaFeedbackIsLinkedToItsCompletedActivitySession() {
+        val directory = Files.createTempDirectory("quran-first-diagnostics").toFile()
+        try {
+            val journal = AndroidLocalDiagnosticJournal(directory, "app-session")
+            val activitySessionId = "12345678-1234-1234-1234-123456789abc"
+            journal.recordTilawaFeedback(activitySessionId, TilawaSessionFeedback.PARTIALLY_ACCURATE)
+
+            val event = journal.snapshot().single()
+            assertEquals("TILAWA_SESSION_FEEDBACK", event.code)
+            assertEquals("PARTIALLY_ACCURATE", event.status)
+            assertEquals("app-session", event.sessionId)
+            assertEquals(activitySessionId, event.relatedSessionId)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun journalRotatesToOnePreviousFileWhenBoundIsReached() {
         val directory = Files.createTempDirectory("quran-first-diagnostics").toFile()
         try {
@@ -65,7 +84,7 @@ class AndroidLocalDiagnosticJournalTest {
             val events = journal.snapshot()
             assertTrue(events.isNotEmpty())
             assertEquals("EVENT_11", events.last().code)
-            assertTrue(directory.listFiles()?.size ?: 0 <= 2)
+            assertTrue((directory.listFiles()?.size ?: 0) <= 2)
         } finally {
             directory.deleteRecursively()
         }
