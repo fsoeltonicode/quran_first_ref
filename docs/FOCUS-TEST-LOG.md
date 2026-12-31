@@ -39,7 +39,7 @@
 
 Still open before production distribution: wider Android/OEM matrix, service/notification and battery-policy validation, timer-specific edge cases, privacy/security review, and written Google Play policy assessment. Overlay remains best-effort, not OS-level app suspension or an unbypassable lock.
 
-## Current implementation checkpoint
+## Historical implementation checkpoint — superseded by final v0.3.2 snapshot above
 
 | Feature | Scope of the check | Implementation status | Validation still needed |
 |---|---|---|---|
