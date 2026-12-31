@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.quranfirst.app.BuildConfig
+import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
@@ -120,6 +121,14 @@ class QuranFirstApplication : Application() {
             diagnosticEventProvider = diagnosticJournal::snapshot,
             diagnosticSessionId = diagnosticSessionId,
         )
+    }
+
+    /**
+     * Records the user's subjective rating for a completed Tilawa activity.
+     * The rating is local diagnostic evidence, not a verified correctness label.
+     */
+    fun recordTilawaSessionFeedback(activitySessionId: String, feedback: TilawaSessionFeedback) {
+        diagnosticJournal.recordTilawaFeedback(activitySessionId, feedback)
     }
 
     override fun onLowMemory() {
