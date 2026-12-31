@@ -1,11 +1,14 @@
 package com.quranfirst.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -22,13 +25,14 @@ class MainActivityTest {
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText(
-                "Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.",
-            ).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
+                .fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
         composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
 
         composeRule.onNodeWithText("Android Focus").performClick()
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
@@ -64,10 +68,12 @@ class MainActivityTest {
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Alif Lām Mīm.4)")
+            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Alif Lām Mīm.4)"))
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
     }
 }
