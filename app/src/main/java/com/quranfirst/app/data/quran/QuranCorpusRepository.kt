@@ -1,6 +1,7 @@
 package com.quranfirst.app.data.quran
 
 import android.content.res.AssetManager
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONObject
 
 data class QuranVerse(
@@ -21,6 +22,9 @@ data class QuranChapter(
  *
  * Source strings are returned verbatim. The translation is joined to Arabic
  * by the explicit (chapter, verse) key, never by array offset alone.
+ *
+ * One repository is owned by the Application so parsed corpora and immutable
+ * chapter results survive Activity recreation within the same process.
  */
 class QuranCorpusRepository(
     private val assets: AssetManager,
@@ -33,6 +37,21 @@ class QuranCorpusRepository(
         readJsonAsset("tilawa/translation-indonesian-kemenag.json")
     }
 
+    private val chapterCache = ConcurrentHashMap<Int, QuranChapter>()
+
+    private val canonicalStarts: IntArray by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        IntArray(115).also { starts ->
+            var nextCanonicalIndex = 1
+            for (chapter in 1..114) {
+                starts[chapter] = nextCanonicalIndex
+                nextCanonicalIndex += arabicCorpus.getJSONArray(chapter.toString()).length()
+            }
+            check(nextCanonicalIndex - 1 == 6_236) {
+                "Pinned Quran corpus must contain exactly 6,236 ayahs."
+            }
+        }
+    }
+
     /**
      * Returns the 1-based canonical ayah index at which this surah begins.
      * Counts come from the same pinned Arabic corpus used to render the reader.
@@ -41,18 +60,21 @@ class QuranCorpusRepository(
         require(chapterNumber in 1..114) {
             "Nomor surah harus berada pada rentang 1 sampai 114."
         }
-        var start = 1
-        for (chapter in 1 until chapterNumber) {
-            start += arabicCorpus.getJSONArray(chapter.toString()).length()
-        }
-        return start
+        return canonicalStarts[chapterNumber]
     }
 
+    /**
+     * Returns a cached immutable chapter when it has already been parsed.
+     * Concurrent callers for the same chapter share one parse operation.
+     */
     fun loadChapter(chapterNumber: Int): QuranChapter {
         require(chapterNumber in 1..114) {
             "Nomor surah harus berada pada rentang 1 sampai 114."
         }
+        return chapterCache.computeIfAbsent(chapterNumber, ::parseChapter)
+    }
 
+    private fun parseChapter(chapterNumber: Int): QuranChapter {
         val chapterKey = chapterNumber.toString()
         val arabicVerses = arabicCorpus.getJSONArray(chapterKey)
         val translationVerses = translationCorpus.getJSONArray(chapterKey)
