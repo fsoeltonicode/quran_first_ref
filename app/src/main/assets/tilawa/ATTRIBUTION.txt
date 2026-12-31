@@ -1,0 +1,31 @@
+QURAN FIRST — TILAWA CORPUS ATTRIBUTION (DEVELOPMENT SNAPSHOT)
+
+ARABIC TEXT
+Source: Qur'an Kemenag / Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ)
+Edition: Mushaf Standar Indonesia (MSI), Hafs, 6,236 ayat
+Source snapshot mirror: https://github.com/risan/quran-json
+Upstream source: https://quran.kemenag.go.id/
+The Quran JSON manifest identifies the Kemenag script as the Ministry's Rasm Usmani text carrying Indonesian-standard waqf signs. The source text is plain UTF-8 only; no fonts, page layout, calligraphy or ornaments are bundled.
+Pinned SHA-256: 01788dff3f4eeae066238f54a2f5ad111a088dd526fdd49fdbb780570c5d10c1
+
+INDONESIAN TRANSLATION
+Publisher: Ministry of Religious Affairs of the Republic of Indonesia
+Edition key: indonesian_affairs
+Version: 1.0.1
+Source: https://quranenc.com/id/browse/indonesian_affairs/
+Data snapshot: https://github.com/risan/quran-json
+QuranEnc republication conditions: do not modify, add to, or delete translation content; credit the publisher and QuranEnc.com; state the version; preserve transcript/footnote information; report translation notes to the source; keep the edition up to date; and do not place it alongside inappropriate advertising.
+Pinned SHA-256: 5990a1522965daef7fd721d21e4f9c3d7ac77404060cf1343a8fedc07cc72406
+
+DATASET PROJECT
+Project: https://github.com/risan/quran-json
+Project licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+The underlying Quran text and translation retain their respective source terms; the project licence does not replace those terms.
+
+IMPLEMENTATION NOTES
+- Both source snapshots are downloaded during the Android build and SHA-256 checked before packaging.
+- The APK reads the bundled files locally; it does not fetch Quran text during app use.
+- Arabic and translation are joined by explicit surah and ayah numbers.
+- Source text and translation strings are not rewritten by the app.
+- This development integration is not a Tashih, scholarly text verification, or LPMQ distribution approval.
+- Before public distribution, confirm the applicable LPMQ review/Tashih and source-specific distribution requirements.
