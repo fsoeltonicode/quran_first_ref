@@ -307,8 +307,9 @@ class TilawaLocalRecitationVerifier internal constructor(
             )
         }
 
-        // The Android SDK has no explicit positive terminal-completion event or
-        // completion ratio. No checker warning is therefore not proof of MATCHED.
+        // The Android SDK has no explicit positive terminal-completion event.
+        // MATCHED is derived only from complete locked word coverage plus final-word
+        // evidence; absence of checker warnings alone can never produce MATCHED.
         val outcome = when {
             unsupportedOrUnknown || unresolved -> AssessmentOutcome.UNCERTAIN
             confirmedStageA.isNotEmpty() -> AssessmentOutcome.MISMATCHED
