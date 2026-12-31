@@ -246,15 +246,6 @@ private fun TilawaHomeScreen(
             }
         }
 
-        chapter?.let { loadedChapter ->
-            items(
-                items = loadedChapter.verses,
-                key = { verse -> verse.number },
-            ) { verse ->
-                TilawaVerseCard(verse)
-            }
-        }
-
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -369,6 +360,15 @@ private fun TilawaHomeScreen(
                 }
             }
         }
+        chapter?.let { loadedChapter ->
+            items(
+                items = loadedChapter.verses,
+                key = { verse -> verse.number },
+            ) { verse ->
+                TilawaVerseCard(verse)
+            }
+        }
+
     }
 }
 
