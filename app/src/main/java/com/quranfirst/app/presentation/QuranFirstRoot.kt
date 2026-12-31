@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.quranfirst.app.data.quran.QuranChapter
 import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
+import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.application.verification.TilawaRecordingState
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ private enum class QuranFirstModule {
 @Composable
 internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
-    onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
+    onStartTilawaRecording: (Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
     focusContent: @Composable (Modifier) -> Unit,
 ) {
@@ -105,7 +106,7 @@ internal fun QuranFirstRoot(
 private fun TilawaHomeScreen(
     modifier: Modifier = Modifier,
     recordingState: TilawaRecordingState,
-    onStartRecording: (Int, Int, Int, Int) -> Unit,
+    onStartRecording: (Int, Int, Int) -> Unit,
     onStopRecording: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -118,12 +119,21 @@ private fun TilawaHomeScreen(
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var canonicalOrderStart by remember { mutableIntStateOf(1) }
+    var tilawaReferenceWords by remember { mutableStateOf<List<String>>(emptyList()) }
     val recordingInProgress = recordingState is TilawaRecordingState.Starting ||
         recordingState is TilawaRecordingState.Recording ||
         recordingState is TilawaRecordingState.Processing
 
     LaunchedEffect(selectedSurah) {
         selectedAyah = 1
+    }
+
+    LaunchedEffect(selectedSurah, selectedAyah) {
+        tilawaReferenceWords = withContext(Dispatchers.IO) {
+            runCatching {
+                TilawaLocalAssetBundle(context).referenceWords(selectedSurah, selectedAyah)
+            }.getOrDefault(emptyList())
+        }
     }
 
     LaunchedEffect(selectedAyah, chapter, isLoading) {
@@ -437,16 +447,10 @@ private fun TilawaHomeScreen(
                             enabled = chapter != null && !isLoading && loadError == null,
                             onClick = {
                                 val loadedChapter = chapter ?: return@Button
-                                val selectedVerse = loadedChapter.verses.firstOrNull { it.number == selectedAyah }
-                                    ?: return@Button
-                                val displayWordCount = selectedVerse.arabicText.trim()
-                                    .split(Regex("\\s+"))
-                                    .size
                                 onStartRecording(
                                     selectedSurah,
                                     selectedAyah,
                                     canonicalOrderStart + selectedAyah - 1,
-                                    displayWordCount,
                                 )
                             },
                         ) {
@@ -495,7 +499,12 @@ private fun TilawaHomeScreen(
                             else -> "BELUM DINILAI"
                         }
                     }
-                TilawaVerseCard(verse, wordIndex, ayahResult)
+                TilawaVerseCard(
+                    verse = verse,
+                    liveWordIndex = wordIndex,
+                    ayahResult = ayahResult,
+                    referenceWords = if (verse.number == selectedAyah) tilawaReferenceWords else emptyList(),
+                )
             }
         }
 
@@ -507,6 +516,7 @@ private fun TilawaVerseCard(
     verse: QuranVerse,
     liveWordIndex: Int? = null,
     ayahResult: String? = null,
+    referenceWords: List<String> = emptyList(),
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
