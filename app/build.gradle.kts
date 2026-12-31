@@ -1,4 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -7,6 +10,106 @@ plugins {
 }
 
 val gitCommit = providers.environmentVariable("GITHUB_SHA").orElse("local").get()
+
+// Frozen upstream snapshots are downloaded only while building the APK. The
+// Android app itself remains offline and does not receive INTERNET permission.
+val tilawaGeneratedAssets = layout.buildDirectory.dir("generated/assets/tilawa")
+val downloadAndVerifyTilawaCorpus = tasks.register("downloadAndVerifyTilawaCorpus") {
+    outputs.dir(tilawaGeneratedAssets)
+
+    doLast {
+        val targetDir = tilawaGeneratedAssets.get().dir("tilawa").get().asFile
+        targetDir.mkdirs()
+
+        fun downloadVerified(url: String, expectedSha256: String, target: File) {
+            val connection = URI(url).toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 90_000
+                setRequestProperty("User-Agent", "QuranFirst-Offline-Corpus-Build")
+            }
+            val bytes = connection.getInputStream().use { it.readBytes() }
+            val actualSha256 = MessageDigest.getInstance("SHA-256")
+                .digest(bytes)
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            check(actualSha256 == expectedSha256) {
+                "Tilawa corpus checksum mismatch for " + target.name +
+                    ". Expected " + expectedSha256 + " but received " + actualSha256 +
+                    ". Review the upstream source and update the pin deliberately."
+            }
+            target.writeBytes(bytes)
+        }
+
+        val arabicFile = File(targetDir, "quran-kemenag-msi.json")
+        val translationFile = File(targetDir, "translation-indonesian-kemenag.json")
+
+        downloadVerified(
+            "https://raw.githubusercontent.com/risan/quran-json/main/data/kemenag/quran.json",
+            "01788dff3f4eeae066238f54a2f5ad111a088dd526fdd49fdbb780570c5d10c1",
+            arabicFile,
+        )
+        downloadVerified(
+            "https://raw.githubusercontent.com/risan/quran-json/main/data/quranenc/indonesian_affairs.json",
+            "5990a1522965daef7fd721d21e4f9c3d7ac77404060cf1343a8fedc07cc72406",
+            translationFile,
+        )
+
+        val arabicRoot = groovy.json.JsonSlurper().parse(arabicFile) as? Map<*, *>
+            ?: error("Kemenag Arabic corpus root must be a JSON object.")
+        val translationRoot = groovy.json.JsonSlurper().parse(translationFile) as? Map<*, *>
+            ?: error("Indonesian translation root must be a JSON object.")
+        val expectedChapters = (1..114).map { it.toString() }.toSet()
+        check(arabicRoot.keys.map { it.toString() }.toSet() == expectedChapters) {
+            "Kemenag Arabic corpus must contain exactly 114 surah keys."
+        }
+        check(translationRoot.keys.map { it.toString() }.toSet() == expectedChapters) {
+            "Indonesian translation must contain exactly 114 surah keys."
+        }
+
+        var arabicTotal = 0
+        var translationTotal = 0
+        for (chapter in 1..114) {
+            val chapterKey = chapter.toString()
+            val arabicVerses = arabicRoot[chapterKey] as? List<*>
+                ?: error("Missing Arabic verses for surah " + chapterKey)
+            val translationVerses = translationRoot[chapterKey] as? List<*>
+                ?: error("Missing translation verses for surah " + chapterKey)
+            check(arabicVerses.size == translationVerses.size) {
+                "Verse count mismatch in surah " + chapterKey
+            }
+
+            for (index in arabicVerses.indices) {
+                val expectedVerse = index + 1
+                val arabicVerse = arabicVerses[index] as? Map<*, *>
+                    ?: error("Invalid Arabic verse object in surah " + chapterKey)
+                val translationVerse = translationVerses[index] as? Map<*, *>
+                    ?: error("Invalid translation verse object in surah " + chapterKey)
+
+                check(arabicVerse["chapter"].toString().toInt() == chapter)
+                check(translationVerse["chapter"].toString().toInt() == chapter)
+                check(arabicVerse["verse"].toString().toInt() == expectedVerse)
+                check(translationVerse["verse"].toString().toInt() == expectedVerse)
+                check(arabicVerse["text"].toString().isNotBlank()) {
+                    "Blank Arabic text at " + chapterKey + ":" + expectedVerse
+                }
+                check(translationVerse["text"].toString().isNotBlank()) {
+                    "Blank Indonesian translation at " + chapterKey + ":" + expectedVerse
+                }
+            }
+            arabicTotal += arabicVerses.size
+            translationTotal += translationVerses.size
+        }
+
+        check(arabicTotal == 6236) {
+            "Expected 6,236 MSI Arabic verses, found " + arabicTotal
+        }
+        check(translationTotal == 6236) {
+            "Expected 6,236 Indonesian translation verses, found " + translationTotal
+        }
+        logger.lifecycle(
+            "Tilawa corpus verified: 114 surahs, 6,236 aligned verses, SHA-256 pins matched."
+        )
+    }
+}
 
 android {
     namespace = "com.quranfirst.app"
@@ -28,12 +131,18 @@ android {
         buildConfig = true
     }
 
+    sourceSets.getByName("main").assets.srcDir(tilawaGeneratedAssets)
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     testOptions { animationsDisabled = true }
+}
+
+tasks.named("preBuild") {
+    dependsOn(downloadAndVerifyTilawaCorpus)
 }
 
 ksp {
