@@ -71,6 +71,84 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun multiAyahPassageCannotUseSingleAyahWordCountToProduceMatched() = runBlocking {
+        var factoryCalls = 0
+        val verifier = TilawaLocalRecitationVerifier {
+            factoryCalls += 1
+            FakeGateway(FakeSession())
+        }
+        val invalidPassage = passage().copy(expectedWordCount = 3)
+
+        val events = verifier.evaluate(
+            request(passageReference = invalidPassage),
+            emptyFlow(),
+        ).toList()
+
+        assertEquals(0, factoryCalls)
+        assertEquals(AssessmentOutcome.TECHNICAL_FAILURE, terminal(events).outcome)
+        assertEquals(1, terminalCount(events))
+    }
+
+    @Test
+    fun outOfOrderLockedWordCoverageCannotProduceMatched() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = listOf(
+                positionEvent(wordIndex = 1, ayahNumber = 1, timeMs = 101),
+                positionEvent(wordIndex = 3, ayahNumber = 1, timeMs = 102),
+                positionEvent(wordIndex = 2, ayahNumber = 1, timeMs = 103),
+                positionEvent(wordIndex = 3, ayahNumber = 1, timeMs = 104),
+            ),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(
+            request(passageReference = singleAyah),
+            flowOf(audioChunk()),
+        ).toList()
+        val assessment = terminal(events)
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
+        assertTrue(assessment.coverage.matchedAyahs.isEmpty())
+        assertEquals(1.0f, assessment.coverage.estimatedCoverage)
+        verifier.dispose()
+    }
+
+    @Test
+    fun latestCheckerIsSelectedByEventTimeNotMergeArrivalOrder() = runBlocking {
+        val laterResolved = checker(
+            state = "resolved",
+            id = "same-checker",
+            timeMs = 200,
+            json = """{"type":"checker","id":"same-checker","state":"resolved"}""",
+        )
+        val staleConfirmed = checker(
+            state = "confirmed",
+            id = "same-checker",
+            timeMs = 100,
+            json = """{"type":"checker","id":"same-checker","state":"confirmed"}""",
+        )
+        val session = FakeSession(
+            streamEvents = listOf(laterResolved),
+            endEvents = listOf(staleConfirmed),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request(), flowOf(audioChunk())).toList()
+        val assessment = terminal(events)
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
+        assertTrue(assessment.findings.isEmpty())
+        verifier.dispose()
+    }
+
+    @Test
     fun consumedAudioChunkIsClearedAfterSdkPush() = runBlocking {
         val chunk = audioChunk()
         val session = FakeSession()
@@ -399,10 +477,11 @@ class TilawaLocalRecitationVerifierTest {
 
     private fun request(
         activityType: QuranActivityType = QuranActivityType.TILAWAH,
+        passageReference: QuranPassageReference = passage(),
     ) = VerificationRequest(
         activityId = "activity-test",
         activityType = activityType,
-        passage = passage(),
+        passage = passageReference,
     )
 
     private fun passage() = QuranPassageReference(
@@ -430,10 +509,11 @@ class TilawaLocalRecitationVerifierTest {
         errorClass: String = "wrong_word",
         location: WordRef = WordRef(1, 2, 1),
         id: String = "checker-1",
+        timeMs: Long = 100,
         json: String = """{"type":"checker","id":"$id","state":"$state"}""",
     ) = TilawaEvent.Checker(
         id = id,
-        timeMs = 100,
+        timeMs = timeMs,
         state = state,
         errorClass = errorClass,
         location = location,
@@ -452,6 +532,7 @@ class TilawaLocalRecitationVerifierTest {
         state: String = "locked",
         spanStartWord: Int = wordIndex,
         spanEndWord: Int = wordIndex,
+        timeMs: Long = 100L + wordIndex,
     ): TilawaEvent.Position {
         val word = WordRef(1, ayahNumber, wordIndex)
         val expected = WordRef(1, ayahNumber, expectedWordIndex)
@@ -465,7 +546,7 @@ class TilawaLocalRecitationVerifierTest {
             prefix = null,
         )
         return TilawaEvent.Position(
-            timeMs = 100L + wordIndex,
+            timeMs = timeMs,
             referenceVersion = "ref-v6-45",
             state = state,
             expected = expected,
