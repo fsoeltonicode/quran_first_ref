@@ -19,18 +19,20 @@ internal class TilawaLocalAssetBundle(
 ) {
     private val sourceRoot = File(context.noBackupFilesDir, "tilawa-v6-assets")
     private val sdkCacheRoot = File(context.noBackupFilesDir, "tilawa")
-    private val referenceWordCounts: Map<Long, Int> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        loadReferenceWordCounts()
+    private val referenceAyahs: Map<Long, List<String>> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        loadReferenceAyahs()
     }
 
-    /** Exact word count from the same pinned reference that the SDK evaluates. */
-    fun referenceWordCount(surah: Int, ayah: Int): Int {
+    /** Exact 1-based word list from the same pinned reference that the SDK evaluates. */
+    fun referenceWords(surah: Int, ayah: Int): List<String> {
         require(surah in 1..114 && ayah >= 1)
-        return referenceWordCounts[referenceKey(surah, ayah)]
+        return referenceAyahs[referenceKey(surah, ayah)]
             ?: throw IOException("Ayah is missing from the pinned Tilawa reference: $surah:$ayah")
     }
 
-    private fun loadReferenceWordCounts(): Map<Long, Int> {
+    fun referenceWordCount(surah: Int, ayah: Int): Int = referenceWords(surah, ayah).size
+
+    private fun loadReferenceAyahs(): Map<Long, List<String>> {
         val path = "$ASSET_DIRECTORY/reference/ref-v6-45.json"
         val reference = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { reader ->
             JSONObject(reader.readText())
@@ -40,18 +42,30 @@ internal class TilawaLocalAssetBundle(
         }
         val packedAyahs = reference.optJSONArray("packedAyahs")
             ?: throw IOException("Tilawa reference has no packed ayah index.")
-        val counts = HashMap<Long, Int>(packedAyahs.length())
+        val dictionary = reference.optJSONObject("dict")
+            ?: throw IOException("Tilawa reference has no word dictionary.")
+        val ayahs = HashMap<Long, List<String>>(packedAyahs.length())
         for (index in 0 until packedAyahs.length()) {
             val row = packedAyahs.getJSONArray(index)
             val surah = row.getInt(0)
             val ayah = row.getInt(1)
-            val wordCount = row.getJSONArray(2).length()
-            if (wordCount < 1 || counts.put(referenceKey(surah, ayah), wordCount) != null) {
+            val wordIds = row.getJSONArray(2)
+            val words = buildList(wordIds.length()) {
+                for (wordIndex in 0 until wordIds.length()) {
+                    val dictionaryId = wordIds.getInt(wordIndex).toString()
+                    val dictionaryEntry = dictionary.optJSONArray(dictionaryId)
+                        ?: throw IOException("Missing Tilawa word dictionary entry: $dictionaryId")
+                    val word = dictionaryEntry.optString(0)
+                    if (word.isBlank()) throw IOException("Blank Tilawa word in reference dictionary.")
+                    add(word)
+                }
+            }
+            if (words.isEmpty() || ayahs.put(referenceKey(surah, ayah), words) != null) {
                 throw IOException("Invalid or duplicate ayah in the Tilawa reference.")
             }
         }
-        if (counts.size != 6_236) throw IOException("Tilawa reference must contain 6,236 ayahs.")
-        return counts
+        if (ayahs.size != 6_236) throw IOException("Tilawa reference must contain 6,236 ayahs.")
+        return ayahs
     }
 
     private fun referenceKey(surah: Int, ayah: Int): Long = surah.toLong() * 1_000L + ayah.toLong()
