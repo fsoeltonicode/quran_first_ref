@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,6 +52,18 @@ class QuranCorpusRepositoryRuntimeTest {
             val secondCanonicalStart = results.second.second.second
 
             assertSame("A loaded surah should be returned from the repository cache.", first, cachedFirst)
+
+            withContext(Dispatchers.IO) {
+                repository.loadChapter(3)
+                repository.loadChapter(4)
+                repository.loadChapter(5)
+            }
+            val reloadedFirst = withContext(Dispatchers.IO) { repository.loadChapter(1) }
+            assertNotSame(
+                "Old chapter objects should be evicted after the bounded LRU cache fills.",
+                first,
+                reloadedFirst,
+            )
 
             assertEquals(1, first.number)
             assertEquals(7, first.verses.size)
