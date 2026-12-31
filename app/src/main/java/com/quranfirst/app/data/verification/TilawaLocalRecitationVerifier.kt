@@ -265,12 +265,12 @@ class TilawaLocalRecitationVerifier internal constructor(
         // The final locked position must also reach the reference's final word.
         val expectedWordCount = request.passage.expectedWordCount
         val lockedWordIndexes = buildSet {
-            positions.filter { it.state == "locked" }.forEach { position ->
-                val expected = position.expected ?: return@forEach
-                if (!request.containsWord(expected)) return@forEach
-                position.observed.forEach { candidate ->
+            positions.filter { it.state == "locked" }.forEach positionLoop@ { position ->
+                val expected = position.expected ?: return@positionLoop
+                if (!request.containsWord(expected)) return@positionLoop
+                position.observed.forEach candidateLoop@ { candidate ->
                     val word = candidate.word
-                    if (word != expected || !request.containsWord(word)) return@forEach
+                    if (word != expected || !request.containsWord(word)) return@candidateLoop
                     val start = candidate.spanStart
                     val end = candidate.spanEnd
                     if (start.surah == word.surah && start.ayah == word.ayah &&
@@ -284,13 +284,15 @@ class TilawaLocalRecitationVerifier internal constructor(
                 }
             }
         }
-        val finalLockedPosition = positions.lastOrNull { it.state == "locked" }
+        val finalPosition = positions.lastOrNull()
         val reachedFinalExpectedWord = expectedWordCount != null &&
-            finalLockedPosition?.expected?.let { expected ->
-                expected.surah == request.passage.start.surahNumber &&
-                    expected.ayah == request.passage.start.ayahNumber &&
-                    expected.word == expectedWordCount &&
-                    finalLockedPosition.observed.any { it.word == expected }
+            finalPosition?.takeIf { it.state == "locked" }?.let { position ->
+                position.expected?.let { expected ->
+                    expected.surah == request.passage.start.surahNumber &&
+                        expected.ayah == request.passage.start.ayahNumber &&
+                        expected.word == expectedWordCount &&
+                        position.observed.any { it.word == expected }
+                } == true
             } == true
         val completeAyahCoverage = expectedWordCount != null &&
             (1..expectedWordCount).all { it in lockedWordIndexes } &&
