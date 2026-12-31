@@ -42,6 +42,7 @@ import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
 import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.application.verification.TilawaRecordingState
+import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -58,7 +59,7 @@ private enum class QuranFirstModule {
 @Composable
 internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
-    onStartTilawaRecording: (Int, Int, Int) -> Unit,
+    onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
     focusContent: @Composable (Modifier) -> Unit,
 ) {
@@ -106,12 +107,13 @@ internal fun QuranFirstRoot(
 private fun TilawaHomeScreen(
     modifier: Modifier = Modifier,
     recordingState: TilawaRecordingState,
-    onStartRecording: (Int, Int, Int) -> Unit,
+    onStartRecording: (Int, Int, Int, Int) -> Unit,
     onStopRecording: () -> Unit,
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { QuranCorpusRepository(context.assets) }
-    val tilawaAssets = remember(context) { TilawaLocalAssetBundle(context) }
+    val application = remember(context) { context.applicationContext as QuranFirstApplication }
+    val repository = remember(application) { application.quranCorpusRepository }
+    val tilawaAssets = remember(application) { application.tilawaAssetBundle }
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
     var surahMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
@@ -121,6 +123,10 @@ private fun TilawaHomeScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var canonicalOrderStart by remember { mutableIntStateOf(1) }
     var tilawaReferenceWords by remember { mutableStateOf<List<String>>(emptyList()) }
+    var referenceWordsCoordinate by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var referenceWordsLoadError by remember { mutableStateOf<String?>(null) }
+    val referenceWordsReady = referenceWordsCoordinate == (selectedSurah to selectedAyah) &&
+        tilawaReferenceWords.isNotEmpty()
     val recordingInProgress = recordingState is TilawaRecordingState.Starting ||
         recordingState is TilawaRecordingState.Recording ||
         recordingState is TilawaRecordingState.Processing
@@ -130,10 +136,18 @@ private fun TilawaHomeScreen(
     }
 
     LaunchedEffect(selectedSurah, selectedAyah) {
-        tilawaReferenceWords = withContext(Dispatchers.IO) {
-            runCatching {
-                tilawaAssets.referenceWords(selectedSurah, selectedAyah)
-            }.getOrDefault(emptyList())
+        tilawaReferenceWords = emptyList()
+        referenceWordsCoordinate = null
+        referenceWordsLoadError = null
+        val requestedCoordinate = selectedSurah to selectedAyah
+        val result = withContext(Dispatchers.IO) {
+            runCatching { tilawaAssets.referenceWords(requestedCoordinate.first, requestedCoordinate.second) }
+        }
+        result.onSuccess { words ->
+            tilawaReferenceWords = words
+            referenceWordsCoordinate = requestedCoordinate
+        }.onFailure {
+            referenceWordsLoadError = "Referensi kata ayat tidak dapat dimuat. Pemeriksaan bacaan dinonaktifkan."
         }
     }
 
@@ -445,17 +459,18 @@ private fun TilawaHomeScreen(
                         }
                         else -> Button(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = chapter != null && !isLoading && loadError == null,
+                            enabled = chapter != null && !isLoading && loadError == null && referenceWordsReady,
                             onClick = {
-                                if (chapter == null) return@Button
+                                if (chapter == null || !referenceWordsReady) return@Button
                                 onStartRecording(
                                     selectedSurah,
                                     selectedAyah,
                                     canonicalOrderStart + selectedAyah - 1,
+                                    tilawaReferenceWords.size,
                                 )
                             },
                         ) {
-                            Text("Mulai rekam bacaan")
+                            Text(if (referenceWordsReady) "Mulai rekam bacaan" else "Menyiapkan referensi ayat…")
                         }
                     }
                     Text(
