@@ -2,6 +2,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 plugins {
     id("com.android.application")
@@ -11,14 +15,15 @@ plugins {
 
 val gitCommit = providers.environmentVariable("GITHUB_SHA").orElse("local").get()
 
-// Frozen upstream snapshots are downloaded only while building the APK. The
-// Android app itself remains offline and does not receive INTERNET permission.
-val tilawaGeneratedAssets = layout.buildDirectory.dir("generated/assets/tilawa")
-val downloadAndVerifyTilawaCorpus = tasks.register("downloadAndVerifyTilawaCorpus") {
-    outputs.dir(tilawaGeneratedAssets)
+// Generated corpus assets are registered through the AGP Variant API. Each
+// variant gets its own output directory, while the app remains offline at runtime.
+abstract class DownloadAndVerifyTilawaCorpusTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
 
-    doLast {
-        val targetDir = tilawaGeneratedAssets.get().asFile.resolve("tilawa")
+    @TaskAction
+    fun downloadAndVerify() {
+        val targetDir = outputDirectory.get().asFile.resolve("tilawa")
         targetDir.mkdirs()
 
         fun downloadVerified(url: String, expectedSha256: String, target: File) {
@@ -131,8 +136,6 @@ android {
         buildConfig = true
     }
 
-    sourceSets.getByName("main").assets.srcDir(tilawaGeneratedAssets)
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -141,8 +144,23 @@ android {
     testOptions { animationsDisabled = true }
 }
 
-tasks.named("preBuild") {
-    dependsOn(downloadAndVerifyTilawaCorpus)
+androidComponents {
+    onVariants { variant ->
+        val variantSuffix = variant.name.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        }
+        val corpusTask = tasks.register<DownloadAndVerifyTilawaCorpusTask>(
+            "downloadAndVerify${variantSuffix}TilawaCorpus"
+        ) {
+            outputDirectory.set(
+                layout.buildDirectory.dir("generated/assets/tilawa/${variant.name}")
+            )
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            corpusTask,
+            DownloadAndVerifyTilawaCorpusTask::outputDirectory,
+        )
+    }
 }
 
 ksp {
