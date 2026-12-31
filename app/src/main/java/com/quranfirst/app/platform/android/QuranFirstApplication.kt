@@ -1,6 +1,8 @@
 package com.quranfirst.app.platform.android
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
@@ -9,6 +11,9 @@ import com.quranfirst.app.data.local.FocusPreferencesStore
 import com.quranfirst.app.data.local.QuranFirstDatabase
 import com.quranfirst.app.platform.android.focus.AndroidFocusPrototypeGateway
 import com.quranfirst.app.platform.android.security.AndroidKeystoreDatabasePassphraseProvider
+import com.quranfirst.app.platform.android.diagnostics.AndroidLocalDiagnosticJournal
+import java.io.File
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -40,9 +45,48 @@ class QuranFirstApplication : Application() {
         private set
 
     private lateinit var applicationWorker: ExecutorService
+    private lateinit var diagnosticJournal: AndroidLocalDiagnosticJournal
+    private lateinit var diagnosticSessionId: String
+    private var startedActivityCount: Int = 0
 
     override fun onCreate() {
         super.onCreate()
+        diagnosticSessionId = UUID.randomUUID().toString()
+        diagnosticJournal = AndroidLocalDiagnosticJournal(
+            directory = File(noBackupFilesDir, "diagnostics"),
+            sessionId = diagnosticSessionId,
+        )
+        val previousSessionId = diagnosticJournal.snapshot().lastOrNull()?.sessionId
+        if (previousSessionId != null && previousSessionId != diagnosticSessionId) {
+            diagnosticJournal.record(
+                "PREVIOUS_PROCESS_END_UNOBSERVED",
+                "UNKNOWN",
+                "Previous process ended without a reliable shutdown signal; not classified as a crash.",
+            )
+        }
+        diagnosticJournal.record("APP_PROCESS_START", "STARTED", "Application process started.")
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                startedActivityCount += 1
+                if (startedActivityCount == 1) {
+                    diagnosticJournal.record("APP_FOREGROUND", "ACTIVE", "Application entered foreground.")
+                }
+            }
+
+            override fun onActivityStopped(activity: Activity) {
+                startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
+                if (startedActivityCount == 0) {
+                    diagnosticJournal.record("APP_BACKGROUND", "INACTIVE", "Application left foreground.")
+                }
+            }
+
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+        installDiagnosticExceptionHandler()
         focusSessionStateStore = FocusSessionStateStore()
         focusSessionController = FocusSessionController(packageName, focusSessionStateStore)
         focusPreferencesStore = FocusPreferencesStore(this)
@@ -72,6 +116,33 @@ class QuranFirstApplication : Application() {
             sessionStateStore = focusSessionStateStore,
             worker = applicationWorker,
             allowTimerTest = BuildConfig.DEBUG,
+            diagnosticEventSink = diagnosticJournal::record,
+            diagnosticEventProvider = diagnosticJournal::snapshot,
+            diagnosticSessionId = diagnosticSessionId,
         )
+    }
+
+    override fun onLowMemory() {
+        diagnosticJournal.record("APP_LOW_MEMORY", "WARNING", "Android reported low memory.")
+        super.onLowMemory()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        diagnosticJournal.record("APP_TRIM_MEMORY", "LEVEL_$level", "Android requested memory trimming.")
+        super.onTrimMemory(level)
+    }
+
+    private fun installDiagnosticExceptionHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler() ?: return
+        Thread.setDefaultUncaughtExceptionHandler { thread, failure ->
+            runCatching {
+                diagnosticJournal.record(
+                    "UNCAUGHT_EXCEPTION",
+                    "CRASH",
+                    failure.javaClass.simpleName,
+                )
+            }
+            previous.uncaughtException(thread, failure)
+        }
     }
 }
