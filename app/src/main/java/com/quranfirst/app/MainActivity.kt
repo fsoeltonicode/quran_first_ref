@@ -16,6 +16,7 @@ import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.platform.android.QuranFirstApplication
+import com.quranfirst.app.presentation.QuranFirstRoot
 import com.quranfirst.app.presentation.focus.QuranFirstHome
 import com.quranfirst.app.ui.theme.QuranFirstTheme
 
@@ -48,8 +49,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             QuranFirstTheme {
-                QuranFirstHome(
-                    state = uiState,
+                QuranFirstRoot { focusModifier ->
+                    QuranFirstHome(
+                        modifier = focusModifier,
+                        state = uiState,
                     onOpenUsageSettings = {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     },
@@ -72,8 +75,9 @@ class MainActivity : ComponentActivity() {
                     onAccessDurationChanged = coordinator::setAccessDurationMinutes,
                     onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
                     showTimerTestControls = BuildConfig.DEBUG,
-                    onExport = coordinator::exportDiagnostic,
-                )
+                        onExport = coordinator::exportDiagnostic,
+                    )
+                }
             }
         }
     }
