@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.security.MessageDigest
+import org.json.JSONObject
 
 /**
  * Copies the pinned model/reference files from packaged Android assets into a
@@ -18,6 +19,42 @@ internal class TilawaLocalAssetBundle(
 ) {
     private val sourceRoot = File(context.noBackupFilesDir, "tilawa-v6-assets")
     private val sdkCacheRoot = File(context.noBackupFilesDir, "tilawa")
+    private val referenceWordCounts: Map<Long, Int> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        loadReferenceWordCounts()
+    }
+
+    /** Exact word count from the same pinned reference that the SDK evaluates. */
+    fun referenceWordCount(surah: Int, ayah: Int): Int {
+        require(surah in 1..114 && ayah >= 1)
+        return referenceWordCounts[referenceKey(surah, ayah)]
+            ?: throw IOException("Ayah is missing from the pinned Tilawa reference: $surah:$ayah")
+    }
+
+    private fun loadReferenceWordCounts(): Map<Long, Int> {
+        val path = "$ASSET_DIRECTORY/reference/ref-v6-45.json"
+        val reference = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { reader ->
+            JSONObject(reader.readText())
+        }
+        if (reference.optString("version") != "ref-v6-45") {
+            throw IOException("Unexpected Tilawa reference version.")
+        }
+        val packedAyahs = reference.optJSONArray("packedAyahs")
+            ?: throw IOException("Tilawa reference has no packed ayah index.")
+        val counts = HashMap<Long, Int>(packedAyahs.length())
+        for (index in 0 until packedAyahs.length()) {
+            val row = packedAyahs.getJSONArray(index)
+            val surah = row.getInt(0)
+            val ayah = row.getInt(1)
+            val wordCount = row.getJSONArray(2).length()
+            if (wordCount < 1 || counts.put(referenceKey(surah, ayah), wordCount) != null) {
+                throw IOException("Invalid or duplicate ayah in the Tilawa reference.")
+            }
+        }
+        if (counts.size != 6_236) throw IOException("Tilawa reference must contain 6,236 ayahs.")
+        return counts
+    }
+
+    private fun referenceKey(surah: Int, ayah: Int): Long = surah.toLong() * 1_000L + ayah.toLong()
 
     fun prepare(): String {
         if (!sourceRoot.exists() && !sourceRoot.mkdirs()) {
