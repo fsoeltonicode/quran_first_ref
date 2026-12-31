@@ -87,7 +87,7 @@ internal class TilawaLocalAssetBundle(
         PINNED_ASSETS.forEach(::copyAndVerifyPackagedAsset)
         // The SDK cache is verified once after Tilawa.create() has populated it.
         // Rechecking an optional cache here would hash the same 41.7 MB twice.
-        return sourceRoot.toURI().toString
+        return sourceRoot.toURI().toString()
     }
 
     fun verifySdkCache(requireAll: Boolean) {
