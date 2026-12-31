@@ -66,6 +66,10 @@ class MainActivityTest {
 
     @Test
     fun tilawaLoadsTheNextSurahFromTheBundledCorpus() {
+        // The preceding test deliberately leaves Focus selected; rememberSaveable
+        // correctly restores that user choice when the Activity task is relaunched.
+        // Navigate explicitly so this test does not assume a fresh-install state.
+        composeRule.onNodeWithTag("navigation-tilawa").performClick()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
