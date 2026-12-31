@@ -11,6 +11,7 @@ import com.quranfirst.app.domain.verification.CoverageSummary
 import com.quranfirst.app.domain.verification.LocalRecitationVerifier
 import com.quranfirst.app.domain.verification.ModelIdentity
 import com.quranfirst.app.domain.verification.ProvisionalFinding
+import com.quranfirst.app.domain.verification.RecitationAssessment
 import com.quranfirst.app.domain.verification.StageAFindingCategory
 import com.quranfirst.app.domain.verification.VerificationAudioContract
 import com.quranfirst.app.domain.verification.VerificationEvent
