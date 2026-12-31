@@ -207,6 +207,12 @@ class TilawaLocalRecitationVerifier internal constructor(
         require(request.passage.endInclusive.ayahNumber >= request.passage.start.ayahNumber) {
             "Passage end precedes passage start."
         }
+        require(
+            request.passage.expectedWordCount == null ||
+                request.passage.start == request.passage.endInclusive,
+        ) {
+            "An expected word count can only validate a single ayah."
+        }
         require(request.passage.referenceChecksumSha256.equals(TilawaLocalAssetBundle.REFERENCE_SHA256, ignoreCase = true)) {
             "Canonical passage reference does not match the pinned Tilawa v6 reference."
         }
@@ -252,7 +258,11 @@ class TilawaLocalRecitationVerifier internal constructor(
         }
         val checkers = events.filterIsInstance<TilawaEvent.Checker>()
             .filter { request.containsWord(it.location) }
-        val latestCheckers = checkers.groupBy { it.id }.values.map { it.last() }
+        // The event channel and pushAudio/end return values are merged and de-duplicated.
+        // Their collection order is not guaranteed to be the event-time order.
+        val latestCheckers = checkers.groupBy { it.id }.values.map { group ->
+            group.sortedBy { it.timeMs }.last()
+        }
         val confirmedStageA = latestCheckers.filter {
             it.state == "confirmed" && TilawaStageAFindingMapper.category(it.errorClass) != null
         }
@@ -281,7 +291,24 @@ class TilawaLocalRecitationVerifier internal constructor(
                 }
             }
         }
-        val finalPosition = positions.lastOrNull()
+        val orderedLockedWordIndexes = positions
+            .asSequence()
+            .filter { it.state == "locked" }
+            .sortedBy { it.timeMs }
+            .mapNotNull { position ->
+                val expected = position.expected ?: return@mapNotNull null
+                if (!request.containsWord(expected)) return@mapNotNull null
+                if (position.observed.any { it.word == expected && request.containsWord(it.word) }) {
+                    expected.word
+                } else {
+                    null
+                }
+            }
+            .fold(mutableListOf<Int>()) { sequence, wordIndex ->
+                if (sequence.lastOrNull() != wordIndex) sequence.add(wordIndex)
+                sequence
+            }
+        val finalPosition = positions.maxByOrNull { it.timeMs }
         val reachedFinalExpectedWord = expectedWordCount != null &&
             finalPosition?.takeIf { it.state == "locked" }?.let { position ->
                 position.expected?.let { expected ->
@@ -291,7 +318,9 @@ class TilawaLocalRecitationVerifier internal constructor(
                         position.observed.any { it.word == expected }
                 } == true
             } == true
+        val expectedWordSequence = expectedWordCount?.let { (1..it).toList() }
         val completeAyahCoverage = expectedWordCount != null &&
+            orderedLockedWordIndexes == expectedWordSequence &&
             (1..expectedWordCount).all { it in lockedWordIndexes } &&
             reachedFinalExpectedWord
 
