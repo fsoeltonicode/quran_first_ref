@@ -106,6 +106,28 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun lostFinalPositionCannotProduceMatchedEvenAfterEveryWordWasSeen() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = (1..3).map { positionEvent(wordIndex = it, ayahNumber = 1) } +
+                positionEvent(wordIndex = 3, ayahNumber = 1, state = "lost"),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request().copy(passage = singleAyah), flowOf(audioChunk())).toList()
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, terminal(events).outcome)
+        assertTrue(terminal(events).coverage.matchedAyahs.isEmpty())
+        verifier.dispose()
+    }
+
+    @Test
     fun observedWordMustMatchExpectedWordBeforeItCountsAsCoverage() = runBlocking {
         val singleAyah = passage().copy(
             start = AyahCoordinate(1, 1),
@@ -398,6 +420,7 @@ class TilawaLocalRecitationVerifierTest {
         wordIndex: Int = 1,
         ayahNumber: Int = 2,
         expectedWordIndex: Int = wordIndex,
+        state: String = "locked",
     ): TilawaEvent.Position {
         val word = WordRef(1, ayahNumber, wordIndex)
         val expected = WordRef(1, ayahNumber, expectedWordIndex)
@@ -413,7 +436,7 @@ class TilawaLocalRecitationVerifierTest {
         return TilawaEvent.Position(
             timeMs = 100 + wordIndex,
             referenceVersion = "ref-v6-45",
-            state = "locked",
+            state = state,
             expected = expected,
             observed = listOf(candidate),
             hold = null,
@@ -421,7 +444,7 @@ class TilawaLocalRecitationVerifierTest {
             spanHold = false,
             withdrawn = emptyList(),
             hypotheses = emptyList(),
-            json = """{"type":"position","state":"locked","word":$wordIndex}""",
+            json = """{"type":"position","state":"$state","word":$wordIndex}""",
         )
     }
 
