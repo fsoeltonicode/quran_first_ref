@@ -146,7 +146,7 @@ internal class AndroidLocalDiagnosticJournal(
         private const val FIELD_COUNT = 6
         private const val MAX_DETAIL_LENGTH = 160
         private val UUID_SESSION_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-        private val PACKAGE_LIKE_TOKEN = Regex("\\b[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+){2,}\\b")
+        private val PACKAGE_LIKE_TOKEN = Regex("\\b[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+\\b")
         private const val DEFAULT_MAX_FILE_BYTES = 512 * 1024L
     }
 }
