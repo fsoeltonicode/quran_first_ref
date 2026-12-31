@@ -36,17 +36,19 @@ internal interface MicrophoneAudioSource {
 
 internal sealed interface TilawaRecordingState {
     data object Idle : TilawaRecordingState
-    data class Starting(val surah: Int) : TilawaRecordingState
+    data class Starting(val surah: Int, val ayah: Int) : TilawaRecordingState
     data class Recording(
         val surah: Int,
+        val ayah: Int,
         val elapsedMs: Long = 0L,
         val currentAyah: Int? = null,
         val currentWordIndex: Int? = null,
         val provisionalFindingCount: Int = 0,
     ) : TilawaRecordingState
-    data class Processing(val surah: Int) : TilawaRecordingState
+    data class Processing(val surah: Int, val ayah: Int) : TilawaRecordingState
     data class Completed(
         val surah: Int,
+        val ayah: Int,
         val assessment: RecitationAssessment,
     ) : TilawaRecordingState
     data class Failed(val message: String) : TilawaRecordingState
@@ -70,23 +72,27 @@ internal class TilawaRecordingController(
     private var audioSource: MicrophoneAudioSource? = null
     @Volatile private var currentState: TilawaRecordingState = TilawaRecordingState.Idle
 
-    fun start(surah: Int, verseCount: Int, canonicalOrderStart: Int) {
+    /**
+     * One user attempt evaluates exactly one ayah. The caller passes the
+     * canonical order index for that ayah, not the surah's first ayah.
+     */
+    fun start(surah: Int, ayahNumber: Int, canonicalAyahOrder: Int) {
         if (recordingJob?.isActive == true) return
-        if (surah !in 1..114 || verseCount < 1 || canonicalOrderStart < 1) {
-            publish(TilawaRecordingState.Failed("Data surah belum siap untuk diperiksa."))
+        if (surah !in 1..114 || ayahNumber < 1 || canonicalAyahOrder < 1) {
+            publish(TilawaRecordingState.Failed("Data ayat belum siap untuk diperiksa."))
             return
         }
 
         val request = runCatching {
-            createRequest(surah, verseCount, canonicalOrderStart)
+            createRequest(surah, ayahNumber, canonicalAyahOrder)
         }.getOrElse {
-            publish(TilawaRecordingState.Failed("Referensi surah tidak dapat disiapkan."))
+            publish(TilawaRecordingState.Failed("Referensi ayat tidak dapat disiapkan."))
             return
         }
-        publish(TilawaRecordingState.Starting(surah))
+        publish(TilawaRecordingState.Starting(surah, ayahNumber))
 
         val source = audioSourceFactory(
-            { publish(TilawaRecordingState.Recording(surah)) },
+            { publish(TilawaRecordingState.Recording(surah, ayahNumber)) },
             { elapsed ->
                 val state = currentState
                 if (state is TilawaRecordingState.Recording) {
@@ -124,6 +130,7 @@ internal class TilawaRecordingController(
                             publish(
                                 TilawaRecordingState.Completed(
                                     surah = surah,
+                                    ayah = ayahNumber,
                                     assessment = event.assessment,
                                 ),
                             )
@@ -146,11 +153,11 @@ internal class TilawaRecordingController(
     fun stop() {
         val state = currentState
         val surah = when (state) {
-            is TilawaRecordingState.Recording -> state.surah
-            is TilawaRecordingState.Starting -> state.surah
+            is TilawaRecordingState.Recording -> state.surah to state.ayah
+            is TilawaRecordingState.Starting -> state.surah to state.ayah
             else -> return
         }
-        publish(TilawaRecordingState.Processing(surah))
+        publish(TilawaRecordingState.Processing(surah.first, surah.second))
         audioSource?.stop()
     }
 
@@ -171,17 +178,17 @@ internal class TilawaRecordingController(
 
     private fun createRequest(
         surah: Int,
-        verseCount: Int,
-        canonicalOrderStart: Int,
+        ayahNumber: Int,
+        canonicalAyahOrder: Int,
     ): VerificationRequest {
         val passage = QuranPassageReference(
             editionId = "quran-kemenag-msi",
             editionVersion = "sha256-01788dff3f4eeae066238f54a2f5ad111a088dd526fdd49fdbb780570c5d10c1",
             recitationTradition = RecitationTradition.HAFS_AN_ASIM,
-            start = AyahCoordinate(surah, 1),
-            endInclusive = AyahCoordinate(surah, verseCount),
-            canonicalOrderStart = canonicalOrderStart,
-            canonicalOrderEndInclusive = canonicalOrderStart + verseCount - 1,
+            start = AyahCoordinate(surah, ayahNumber),
+            endInclusive = AyahCoordinate(surah, ayahNumber),
+            canonicalOrderStart = canonicalAyahOrder,
+            canonicalOrderEndInclusive = canonicalAyahOrder,
             referenceChecksumSha256 = referenceChecksumSha256,
         )
         return VerificationRequest(
