@@ -24,10 +24,7 @@ class MainActivityTest {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitQuranCorpusReady()
         composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
@@ -69,13 +66,22 @@ class MainActivityTest {
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Alif Lām Mīm.4)"))
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
             .assertIsDisplayed()
     }
+    private fun awaitQuranCorpusReady() {
+        composeRule.waitUntil(30_000) {
+            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
+                .fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
+                    .fetchSemanticsNodes().isNotEmpty()
+        }
+        // Fail immediately with a meaningful assertion if loading completed
+        // with an error; do not let a data failure masquerade as a timeout.
+        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
+    }
+
 }
