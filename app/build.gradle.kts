@@ -116,6 +116,94 @@ abstract class DownloadAndVerifyTilawaCorpusTask : DefaultTask() {
     }
 }
 
+
+/**
+ * Downloads the exact official Tilawa v6 test assets into generated DEBUG assets.
+ *
+ * This is deliberately opt-in: pass -PtilawaExperimentalAssets=true. Release
+ * variants never receive these generated assets. Runtime downloads remain
+ * prohibited; the APK contains the verified files and runs offline.
+ */
+abstract class DownloadAndVerifyTilawaV6AssetsTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun downloadAndVerify() {
+        val root = outputDirectory.get().asFile.resolve("tilawa/v6")
+
+        fun downloadVerified(
+            relativePath: String,
+            expectedBytes: Long,
+            expectedSha256: String,
+        ) {
+            val target = root.resolve(relativePath)
+            target.parentFile.mkdirs()
+            val temporary = File(target.parentFile, target.name + ".part")
+            val digest = MessageDigest.getInstance("SHA-256")
+            var byteCount = 0L
+            try {
+                val url = "https://tilawa.dev/v6/" + relativePath
+                val connection = URI(url).toURL().openConnection().apply {
+                    connectTimeout = 30_000
+                    readTimeout = 180_000
+                    setRequestProperty("User-Agent", "QuranFirst-Tilawa-Feasibility")
+                }
+                connection.getInputStream().use { input ->
+                    temporary.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            if (read == 0) continue
+                            byteCount += read
+                            check(byteCount <= expectedBytes) {
+                                "Tilawa asset is larger than its pinned size: " + relativePath
+                            }
+                            digest.update(buffer, 0, read)
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                val actualSha256 = digest.digest()
+                    .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+                check(byteCount == expectedBytes && actualSha256 == expectedSha256) {
+                    "Tilawa asset integrity check failed for " + relativePath +
+                        ". Expected " + expectedBytes + " bytes / " + expectedSha256 +
+                        ", received " + byteCount + " bytes / " + actualSha256
+                }
+                if (target.exists()) check(target.delete()) {
+                    "Unable to replace previous Tilawa asset: " + target
+                }
+                check(temporary.renameTo(target)) {
+                    "Unable to finalize Tilawa asset: " + target
+                }
+                logger.lifecycle("Verified Tilawa v6 asset: " + relativePath)
+            } catch (failure: Exception) {
+                temporary.delete()
+                throw failure
+            }
+        }
+
+        downloadVerified(
+            "models/tilawa-v6-lite-int8/2/model.onnx",
+            25_730_001L,
+            "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0",
+        )
+        downloadVerified(
+            "models/tilawa-v6-verifier-int8/2/verifier.onnx",
+            13_692_713L,
+            "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a",
+        )
+        downloadVerified(
+            "reference/ref-v6-45.json",
+            2_274_422L,
+            "09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08",
+        )
+        logger.lifecycle("Tilawa v6 local test assets verified (41,697,136 bytes).")
+    }
+}
+
 android {
     namespace = "com.quranfirst.app"
     compileSdk = 36
@@ -160,6 +248,26 @@ androidComponents {
             corpusTask,
             DownloadAndVerifyTilawaCorpusTask::outputDirectory,
         )
+
+        // The model stack is fetched only for explicit local DEBUG experiments.
+        // It is not added to release variants and is never fetched by the installed app.
+        if (variant.buildType == "debug") {
+            val modelAssetsTask = tasks.register<DownloadAndVerifyTilawaV6AssetsTask>(
+                "downloadAndVerify${variantSuffix}TilawaV6Assets"
+            ) {
+                outputDirectory.set(
+                    layout.buildDirectory.dir("generated/assets/tilawa-v6-models/${variant.name}")
+                )
+                onlyIf {
+                    providers.gradleProperty("tilawaExperimentalAssets")
+                        .orNull.equals("true", ignoreCase = true)
+                }
+            }
+            variant.sources.assets?.addGeneratedSourceDirectory(
+                modelAssetsTask,
+                DownloadAndVerifyTilawaV6AssetsTask::outputDirectory,
+            )
+        }
     }
 }
 
