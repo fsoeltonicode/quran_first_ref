@@ -3,6 +3,7 @@ package com.quranfirst.app.platform.android
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.SystemClock
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
@@ -49,9 +50,12 @@ class QuranFirstApplication : Application() {
     private lateinit var diagnosticJournal: AndroidLocalDiagnosticJournal
     private lateinit var diagnosticSessionId: String
     private var startedActivityCount: Int = 0
+    private var processStartedAtElapsedRealtimeMillis: Long = 0L
+    private var mainActivityCreationRecorded: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
+        processStartedAtElapsedRealtimeMillis = SystemClock.elapsedRealtime()
         diagnosticSessionId = UUID.randomUUID().toString()
         diagnosticJournal = AndroidLocalDiagnosticJournal(
             directory = File(noBackupFilesDir, "diagnostics"),
@@ -120,6 +124,18 @@ class QuranFirstApplication : Application() {
             diagnosticEventSink = diagnosticJournal::record,
             diagnosticEventProvider = diagnosticJournal::snapshot,
             diagnosticSessionId = diagnosticSessionId,
+        )
+    }
+
+    fun recordMainActivityCreated() {
+        if (mainActivityCreationRecorded) return
+        mainActivityCreationRecorded = true
+        val elapsedMillis = (SystemClock.elapsedRealtime() - processStartedAtElapsedRealtimeMillis)
+            .coerceAtLeast(0L)
+        diagnosticJournal.record(
+            "MAIN_ACTIVITY_CREATED",
+            "COMPLETED",
+            "elapsed_ms_$elapsedMillis",
         )
     }
 
