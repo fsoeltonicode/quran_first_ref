@@ -83,7 +83,7 @@ The exact navigation component may adapt to screen size. On compact phones, use 
 - A verification result must remain accessible after the user navigates away, according to the approved activity-history policy.
 - A temporary-access countdown must be based on the Focus Controller's monotonic deadline, not a local animation timer. In the current Android prototype the deadline is process-local; interruption is shown as interrupted/unknown and is not restored after process death or reboot.
 - Permission and focus-status screens must be reachable from both onboarding and Pengaturan.
-- If a critical capability is revoked, Beranda must surface the impact instead of silently hiding the issue in Pengaturan.
+- If a critical Quran-reading capability is unavailable or revoked, Tilawa home must surface the impact. Focus capability failures must be shown in the Android Focus module.
 
 ## 4. Screen inventory
 
@@ -701,8 +701,9 @@ The first UI build should pass these user-visible scenarios:
 3. Returning from Android Settings refreshes capability status automatically.
 4. The user can select supported apps and see which are selected.
 5. The user understands that the configured duration is temporary access after successful verification.
-6. Beranda clearly shows whether focus control is ready, pending, active, limited, or unknown.
-7. The user can start tilawah or memorization directly from Beranda.
+6. Tilawa is the default landing screen, and Android Focus is reachable only as a separate secondary module.
+7. Tilawa home clearly shows Quran-content, microphone, and local-verifier readiness; Focus status is shown in the Android Focus module.
+8. The user can enter the Tilawa passage-selection flow from the default landing screen.
 8. The user can select a passage by surah/ayah range.
 9. The user can select by page range only when a verified MSI Usmani page map is available.
 10. The user can opt into an ordered Quran journey and can still choose another passage freely.
