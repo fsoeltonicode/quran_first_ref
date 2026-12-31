@@ -41,6 +41,7 @@ internal sealed interface TilawaRecordingState {
         val surah: Int,
         val elapsedMs: Long = 0L,
         val currentAyah: Int? = null,
+        val currentWordIndex: Int? = null,
         val provisionalFindingCount: Int = 0,
     ) : TilawaRecordingState
     data class Processing(val surah: Int) : TilawaRecordingState
@@ -113,6 +114,7 @@ internal class TilawaRecordingController(
                                     state.copy(
                                         elapsedMs = event.elapsedMs,
                                         currentAyah = event.currentAyah?.ayahNumber,
+                                        currentWordIndex = event.currentWordIndex,
                                         provisionalFindingCount = event.findings.size,
                                     ),
                                 )
