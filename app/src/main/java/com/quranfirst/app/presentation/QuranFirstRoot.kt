@@ -57,7 +57,7 @@ private enum class QuranFirstModule {
 @Composable
 internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
-    onStartTilawaRecording: (Int, Int, Int) -> Unit,
+    onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
     focusContent: @Composable (Modifier) -> Unit,
 ) {
@@ -105,7 +105,7 @@ internal fun QuranFirstRoot(
 private fun TilawaHomeScreen(
     modifier: Modifier = Modifier,
     recordingState: TilawaRecordingState,
-    onStartRecording: (Int, Int, Int) -> Unit,
+    onStartRecording: (Int, Int, Int, Int) -> Unit,
     onStopRecording: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -437,10 +437,16 @@ private fun TilawaHomeScreen(
                             enabled = chapter != null && !isLoading && loadError == null,
                             onClick = {
                                 val loadedChapter = chapter ?: return@Button
+                                val selectedVerse = loadedChapter.verses.firstOrNull { it.number == selectedAyah }
+                                    ?: return@Button
+                                val displayWordCount = selectedVerse.arabicText.trim()
+                                    .split(Regex("\\s+"))
+                                    .size
                                 onStartRecording(
                                     selectedSurah,
                                     selectedAyah,
                                     canonicalOrderStart + selectedAyah - 1,
+                                    displayWordCount,
                                 )
                             },
                         ) {
