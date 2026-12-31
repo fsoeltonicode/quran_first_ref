@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +63,7 @@ class TilawaV6AssetRuntimeTest {
             val assessment = events.filterIsInstance<VerificationEvent.TerminalAssessment>()
                 .single().assessment
 
-            assertNotEquals(AssessmentOutcome.MATCHED, assessment.outcome)
+            assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
             assertEquals("tilawa-v6-lite-int8", assessment.model.modelId)
             assertEquals("2", assessment.model.modelVersion)
             assertEquals(TilawaLocalAssetBundle.MODEL_SHA256, assessment.model.assetChecksumSha256)
