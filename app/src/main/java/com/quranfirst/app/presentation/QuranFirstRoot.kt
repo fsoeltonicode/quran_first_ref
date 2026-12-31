@@ -522,8 +522,10 @@ private fun TilawaHomeScreen(
                         when {
                             it.outcome == AssessmentOutcome.TECHNICAL_FAILURE ->
                                 "TIDAK DINILAI • Pemeriksaan gagal secara teknis."
+                            findings.any { it.certainty == FindingCertainty.CONFIRMED } ->
+                                "PERLU DIPERBAIKI • AI mengonfirmasi ketidaksesuaian pada kata yang ditandai."
                             findings.isNotEmpty() ->
-                                "PERLU DIPERBAIKI • Ada ${findings.size} indikasi ketidaksesuaian."
+                                "ADA INDIKASI • Periksa kata yang ditandai; sebagian temuan belum terkonfirmasi."
                             unclear || it.outcome == AssessmentOutcome.UNCERTAIN ->
                                 "BELUM DAPAT DIPASTIKAN • AI belum memiliki bukti cukup untuk menyatakan ayat benar."
                             it.outcome == AssessmentOutcome.MISMATCHED ->
