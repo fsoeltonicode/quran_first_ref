@@ -465,7 +465,7 @@ class TilawaLocalRecitationVerifierTest {
             prefix = null,
         )
         return TilawaEvent.Position(
-            timeMs = 100 + wordIndex,
+            timeMs = 100L + wordIndex,
             referenceVersion = "ref-v6-45",
             state = state,
             expected = expected,
