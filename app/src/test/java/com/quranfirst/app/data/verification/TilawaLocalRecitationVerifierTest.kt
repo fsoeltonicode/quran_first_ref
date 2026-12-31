@@ -515,17 +515,18 @@ class TilawaLocalRecitationVerifierTest {
         var endCalls = 0
         var disposeCalls = 0
 
-        override suspend fun pushAudio(samples: FloatArray, sampleRate: Int) {
+        override suspend fun pushAudio(samples: FloatArray, sampleRate: Int): List<TilawaEvent> {
             onPush()
             streamEvents.forEach { channel.send(it) }
             pushFailure?.let { throw it }
+            return streamEvents
         }
 
         override suspend fun end(): List<TilawaEvent> {
             endCalls += 1
             endFailure?.let { throw it }
             endEvents.forEach { channel.send(it) }
-            channel.close()
+            // Match TilawaSession: end() returns final events but does not close events.
             return endEvents
         }
 
