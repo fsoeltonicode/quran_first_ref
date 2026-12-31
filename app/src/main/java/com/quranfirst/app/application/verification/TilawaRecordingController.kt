@@ -1,16 +1,14 @@
 package com.quranfirst.app.application.verification
 
-import android.content.Context
-import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
-import com.quranfirst.app.data.verification.TilawaLocalRecitationVerifier
+import com.quranfirst.app.domain.verification.AudioChunk
 import com.quranfirst.app.domain.verification.AyahCoordinate
+import com.quranfirst.app.domain.verification.LocalRecitationVerifier
 import com.quranfirst.app.domain.verification.QuranActivityType
 import com.quranfirst.app.domain.verification.QuranPassageReference
 import com.quranfirst.app.domain.verification.RecitationAssessment
 import com.quranfirst.app.domain.verification.RecitationTradition
 import com.quranfirst.app.domain.verification.VerificationEvent
 import com.quranfirst.app.domain.verification.VerificationRequest
-import com.quranfirst.app.platform.android.audio.AndroidMicrophoneAudioSource
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +18,21 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/** Platform-neutral chunk exchanged between the application coordinator and Android capture. */
+internal data class MicrophoneAudioChunk(
+    val sequenceNumber: Long,
+    val offsetMs: Long,
+    val samples: FloatArray,
+)
+
+/** App-owned boundary; Android implements it without exposing platform types to this layer. */
+internal interface MicrophoneAudioSource {
+    fun capture(): kotlinx.coroutines.flow.Flow<MicrophoneAudioChunk>
+    fun stop()
+}
 
 internal sealed interface TilawaRecordingState {
     data object Idle : TilawaRecordingState
@@ -40,20 +52,21 @@ internal sealed interface TilawaRecordingState {
 }
 
 /**
- * Activity-owned coordinator for explicit user recording.
+ * Application coordinator for explicit user recording.
  *
- * It connects the Android microphone Flow to the existing SDK-neutral
- * LocalRecitationVerifier. It never writes audio to disk or sends it remotely.
+ * It joins the app-owned microphone contract to the SDK-neutral verifier.
+ * This layer knows neither Android APIs nor concrete data/platform adapters.
  */
 internal class TilawaRecordingController(
-    context: Context,
+    private val verifier: LocalRecitationVerifier,
+    private val audioSourceFactory: (() -> Unit, (Long) -> Unit) -> MicrophoneAudioSource,
+    private val referenceChecksumSha256: String,
+    private val disposeVerifier: suspend () -> Unit,
     private val onStateChanged: (TilawaRecordingState) -> Unit,
 ) {
-    private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val verifier = TilawaLocalRecitationVerifier(appContext)
     private var recordingJob: Job? = null
-    private var audioSource: AndroidMicrophoneAudioSource? = null
+    private var audioSource: MicrophoneAudioSource? = null
     @Volatile private var currentState: TilawaRecordingState = TilawaRecordingState.Idle
 
     fun start(surah: Int, verseCount: Int, canonicalOrderStart: Int) {
@@ -63,18 +76,17 @@ internal class TilawaRecordingController(
             return
         }
 
-        val request = runCatching { createRequest(surah, verseCount, canonicalOrderStart) }.getOrElse {
+        val request = runCatching {
+            createRequest(surah, verseCount, canonicalOrderStart)
+        }.getOrElse {
             publish(TilawaRecordingState.Failed("Referensi surah tidak dapat disiapkan."))
             return
         }
         publish(TilawaRecordingState.Starting(surah))
 
-        val source = AndroidMicrophoneAudioSource(
-            context = appContext,
-            onRecordingStarted = {
-                publish(TilawaRecordingState.Recording(surah))
-            },
-            onAudioDuration = { elapsed ->
+        val source = audioSourceFactory(
+            { publish(TilawaRecordingState.Recording(surah)) },
+            { elapsed ->
                 val state = currentState
                 if (state is TilawaRecordingState.Recording) {
                     publish(state.copy(elapsedMs = elapsed))
@@ -85,7 +97,14 @@ internal class TilawaRecordingController(
 
         recordingJob = scope.launch {
             try {
-                verifier.evaluate(request, source.capture()).collect { event ->
+                val audio = source.capture().map { chunk ->
+                    AudioChunk(
+                        sequenceNumber = chunk.sequenceNumber,
+                        offsetMs = chunk.offsetMs,
+                        samples = chunk.samples,
+                    )
+                }
+                verifier.evaluate(request, audio).collect { event ->
                     when (event) {
                         is VerificationEvent.LiveFeedback -> {
                             val state = currentState
@@ -140,7 +159,7 @@ internal class TilawaRecordingController(
         audioSource?.stop()
         recordingJob?.cancel()
         scope.launch(NonCancellable) {
-            runCatching { verifier.dispose() }
+            runCatching { disposeVerifier() }
         }
         scope.cancel()
     }
@@ -158,7 +177,7 @@ internal class TilawaRecordingController(
             endInclusive = AyahCoordinate(surah, verseCount),
             canonicalOrderStart = canonicalOrderStart,
             canonicalOrderEndInclusive = canonicalOrderStart + verseCount - 1,
-            referenceChecksumSha256 = TilawaLocalAssetBundle.REFERENCE_SHA256,
+            referenceChecksumSha256 = referenceChecksumSha256,
         )
         return VerificationRequest(
             activityId = UUID.randomUUID().toString(),
@@ -175,9 +194,6 @@ internal class TilawaRecordingController(
     private fun Throwable.userFacingMessage(): String {
         val raw = message.orEmpty()
         return when {
-            raw.contains("Missing packaged Tilawa asset", ignoreCase = true) ||
-                raw.contains("Packaged Tilawa asset", ignoreCase = true) ->
-                "Mesin Tilawa belum siap: aset model/verifier/reference belum tersedia atau tidak lolos verifikasi."
             raw.contains("permission", ignoreCase = true) ->
                 "Akses mikrofon tidak tersedia. Periksa izin mikrofon aplikasi."
             raw.contains("microphone", ignoreCase = true) ||
