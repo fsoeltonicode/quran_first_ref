@@ -48,9 +48,8 @@ internal class AndroidFocusPrototypeGateway(
         AndroidLaunchableTargetAppCatalog(appContext).load()
 
     override fun activeSessionSelectedTargetApps(): List<SelectableTargetApp> {
-        if (!databaseReady.isDone || databaseReady.isCompletedExceptionally || databaseReady.isCancelled) {
-            return emptyList()
-        }
+        // Called on the application worker; wait for encrypted DB initialization
+        // instead of mistaking an early startup race for an empty target list.
         val checkpoint = RoomFocusSessionRepository(databaseReady).loadActiveSession() ?: return emptyList()
         val launcherApps = appContext.getSystemService(LauncherApps::class.java)
         return checkpoint.selectedTargetPackageIds.map { packageName ->
