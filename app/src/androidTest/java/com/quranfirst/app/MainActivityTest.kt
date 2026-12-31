@@ -85,8 +85,13 @@ class MainActivityTest {
     }
 
     private fun awaitQuranCorpusReady(expectedVerseText: String) {
+        // The reader may auto-scroll to an ayah, while this test may have scrolled
+        // back to the surah selector. Bring the persistent corpus status card into
+        // view before waiting; a LazyColumn does not expose off-screen text nodes.
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Teks Arab: Mushaf Standar Indonesia, Kemenag/LPMQ (Hafs)."))
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText(expectedVerseText)
+            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
                     .fetchSemanticsNodes().isNotEmpty()
@@ -97,8 +102,8 @@ class MainActivityTest {
             composeRule.onNodeWithText("Data Al-Qur'an gagal dimuat").assertIsDisplayed()
             throw AssertionError("Quran corpus loading completed with an error.")
         }
-        // The reader automatically scrolls to the selected ayah after loading.
-        // Assert the ayah content, not the status card that has scrolled off-screen.
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText(expectedVerseText))
         composeRule.onNodeWithText(expectedVerseText).assertIsDisplayed()
     }
 }
