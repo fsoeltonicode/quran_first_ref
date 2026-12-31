@@ -57,6 +57,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             var session: TilawaSdkSession? = null
             var eventCollector: Job? = null
             val observedEvents = mutableListOf<TilawaEvent>()
+            val pushedEvents = mutableListOf<TilawaEvent>()
             val observedEventJson = hashSetOf<String>()
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
             var terminalSent = false
@@ -127,7 +128,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                     try {
                         validateChunk(chunk, lastSequence, totalSamples)
                         // pushAudio is suspendable and runs away from the real-time capture callback.
-                        activeSession.pushAudio(
+                        pushedEvents += activeSession.pushAudio(
                             samples = chunk.samples,
                             sampleRate = VerificationAudioContract.SAMPLE_RATE_HZ,
                         )
@@ -139,12 +140,15 @@ class TilawaLocalRecitationVerifier internal constructor(
                     }
                 }
 
-                // end() drains inference and returns its final events. The same events can
-                // also arrive through session.events, so merge by raw JSON after collection.
+                // SDK end() drains inference and returns final events, but does NOT close
+                // session.events. Cancel the live collector explicitly, then merge every
+                // pushAudio() and end() return value so no terminal event is lost or awaited
+                // on an event channel that remains open until dispose().
                 val endEvents = activeSession.end()
-                eventCollector.join()
+                eventCollector.cancelAndJoin()
+                eventCollector = null
                 eventCollectionFailure?.let { throw it }
-                endEvents.forEach { event ->
+                (pushedEvents + endEvents).forEach { event ->
                     if (observedEventJson.add(event.json)) observedEvents += event
                 }
 
