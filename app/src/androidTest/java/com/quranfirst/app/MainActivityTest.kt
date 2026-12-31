@@ -46,7 +46,7 @@ class MainActivityTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Uji overlay manual", substring = true)
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Uji sesi fokus latar belakang", substring = true)
+        composeRule.onNodeWithText("Sesi fokus dan timer akses", substring = true)
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Mulai sesi fokus uji")
             .performScrollTo().assertIsDisplayed()
