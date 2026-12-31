@@ -18,7 +18,7 @@ val downloadAndVerifyTilawaCorpus = tasks.register("downloadAndVerifyTilawaCorpu
     outputs.dir(tilawaGeneratedAssets)
 
     doLast {
-        val targetDir = tilawaGeneratedAssets.get().dir("tilawa").get().asFile
+        val targetDir = tilawaGeneratedAssets.get().asFile.resolve("tilawa")
         targetDir.mkdirs()
 
         fun downloadVerified(url: String, expectedSha256: String, target: File) {
