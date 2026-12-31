@@ -73,7 +73,7 @@ class MainActivityTest {
     }
 
     private fun awaitQuranCorpusReady(expectedVerseText: String) {
-        composeRule.waitUntil(30_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText(expectedVerseText)
                 .fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
