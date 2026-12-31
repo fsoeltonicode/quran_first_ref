@@ -11,8 +11,9 @@ import org.json.JSONObject
  * Copies the pinned model/reference files from packaged Android assets into a
  * private local directory. The SDK receives only a file:// asset base.
  *
- * The binary assets are intentionally not committed until the separate
- * distribution/rights gate is cleared. Missing assets fail closed.
+ * The pinned binary assets are packaged in both DEBUG and RELEASE variants.
+ * Existing private copies are re-hashed before reuse; missing or corrupt copies
+ * are rebuilt from the packaged assets and verified before being exposed.
  */
 internal class TilawaLocalAssetBundle(
     private val context: Context,
@@ -101,6 +102,10 @@ internal class TilawaLocalAssetBundle(
 
     private fun copyAndVerifyPackagedAsset(pin: PinnedAsset) {
         val destination = File(sourceRoot, pin.urlPath)
+        // Verify the private copy first. A valid copy is safe to reuse and does
+        // not need another 41.7 MB read/write cycle from APK assets.
+        if (isVerifiedFile(destination, pin.bytes, pin.sha256)) return
+
         destination.parentFile?.let {
             if (!it.exists() && !it.mkdirs()) throw IOException("Unable to create Tilawa asset subdirectory.")
         }
@@ -141,9 +146,13 @@ internal class TilawaLocalAssetBundle(
     }
 
     private fun verifyFile(file: File, expectedBytes: Long, expectedSha: String) {
-        if (!file.isFile || file.length() != expectedBytes) {
-            throw IOException("Tilawa asset has an unexpected size: ${file.path}")
+        if (!isVerifiedFile(file, expectedBytes, expectedSha)) {
+            throw IOException("Tilawa asset failed size/SHA-256 verification: ${file.path}")
         }
+    }
+
+    private fun isVerifiedFile(file: File, expectedBytes: Long, expectedSha: String): Boolean {
+        if (!file.isFile || file.length() != expectedBytes) return false
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(64 * 1024)
@@ -153,9 +162,7 @@ internal class TilawaLocalAssetBundle(
                 digest.update(buffer, 0, read)
             }
         }
-        if (digest.digest().toHex() != expectedSha) {
-            throw IOException("Tilawa asset failed SHA-256 verification: ${file.path}")
-        }
+        return digest.digest().toHex() == expectedSha
     }
 
     internal data class PinnedAsset(
