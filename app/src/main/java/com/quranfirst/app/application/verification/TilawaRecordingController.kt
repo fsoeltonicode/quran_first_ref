@@ -143,10 +143,13 @@ internal class TilawaRecordingController(
     /** Ends capture normally; verifier then calls TilawaSession.end(). */
     fun stop() {
         val state = currentState
-        if (state is TilawaRecordingState.Recording || state is TilawaRecordingState.Starting) {
-            publish(TilawaRecordingState.Processing(state.surah))
-            audioSource?.stop()
+        val surah = when (state) {
+            is TilawaRecordingState.Recording -> state.surah
+            is TilawaRecordingState.Starting -> state.surah
+            else -> return
         }
+        publish(TilawaRecordingState.Processing(surah))
+        audioSource?.stop()
     }
 
     fun permissionDenied() {
