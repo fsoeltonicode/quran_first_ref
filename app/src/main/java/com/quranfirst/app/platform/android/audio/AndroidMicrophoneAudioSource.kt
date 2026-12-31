@@ -143,7 +143,7 @@ internal class AndroidMicrophoneAudioSource(
      * Stops a blocking AudioRecord read. The capture Flow then completes
      * normally, allowing the verifier to drain inference with session.end().
      */
-    fun stop() {
+    override fun stop() {
         stopRequested.set(true)
         activeRecorder.get()?.let { recorder ->
             if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
