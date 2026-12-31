@@ -2,7 +2,6 @@ package com.quranfirst.app.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -32,7 +32,7 @@ private enum class QuranFirstModule {
  */
 @Composable
 fun QuranFirstRoot(
-    focusContent: @Composable (androidx.compose.ui.Modifier) -> Unit,
+    focusContent: @Composable (Modifier) -> Unit,
 ) {
     var selectedModule by rememberSaveable { mutableStateOf(QuranFirstModule.TILAWA.name) }
     val activeModule = runCatching { QuranFirstModule.valueOf(selectedModule) }
@@ -58,10 +58,10 @@ fun QuranFirstRoot(
     ) { innerPadding ->
         when (activeModule) {
             QuranFirstModule.TILAWA -> TilawaHomeScreen(
-                modifier = androidx.compose.ui.Modifier.padding(innerPadding),
+                modifier = Modifier.padding(innerPadding),
             )
             QuranFirstModule.FOCUS -> focusContent(
-                androidx.compose.ui.Modifier.padding(innerPadding),
+                Modifier.padding(innerPadding),
             )
         }
     }
@@ -69,7 +69,7 @@ fun QuranFirstRoot(
 
 @Composable
 private fun TilawaHomeScreen(
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -96,7 +96,7 @@ private fun TilawaHomeScreen(
 
         Card {
             Column(
-                modifier = androidx.compose.ui.Modifier.padding(18.dp),
+                modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
