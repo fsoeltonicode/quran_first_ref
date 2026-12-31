@@ -16,12 +16,7 @@ import com.quranfirst.app.domain.verification.StageAFindingCategory
 import com.quranfirst.app.domain.verification.VerificationAudioContract
 import com.quranfirst.app.domain.verification.VerificationEvent
 import com.quranfirst.app.domain.verification.VerificationRequest
-import dev.tilawa.Passage
-import dev.tilawa.SessionPolicy
-import dev.tilawa.Tilawa
 import dev.tilawa.TilawaEvent
-import dev.tilawa.TilawaOptions
-import dev.tilawa.TilawaSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -32,8 +27,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 
 /**
  * First Stage A adapter increment.
@@ -44,11 +37,14 @@ import kotlinx.coroutines.Dispatchers
  * The runtime is app-instance scoped and loaded lazily. Call [dispose] from
  * the application owner when the verifier is no longer needed.
  */
-class TilawaLocalRecitationVerifier(
-    context: Context,
+class TilawaLocalRecitationVerifier internal constructor(
+    private val runtimeFactory: suspend () -> TilawaSdkGateway,
 ) : LocalRecitationVerifier {
 
-    private val appContext = context.applicationContext
+    constructor(context: Context) : this({
+        AndroidTilawaSdkGateway.create(context.applicationContext)
+    })
+
     private val evaluationMutex = Mutex()
     private val runtimeMutex = Mutex()
     private var runtime: Tilawa? = null
@@ -58,7 +54,7 @@ class TilawaLocalRecitationVerifier(
         audio: Flow<AudioChunk>,
     ): Flow<VerificationEvent> = channelFlow {
         evaluationMutex.withLock {
-            var session: TilawaSession? = null
+            var session: TilawaSdkSession? = null
             var eventCollector: Job? = null
             val observedEvents = mutableListOf<TilawaEvent>()
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
@@ -68,15 +64,7 @@ class TilawaLocalRecitationVerifier(
             try {
                 validateRequest(request)
                 val tilawa = getRuntime()
-                val activeSession = tilawa.startMemorization(
-                    Passage(
-                        surah = request.passage.start.surahNumber,
-                        fromAyah = request.passage.start.ayahNumber,
-                        toAyah = request.passage.endInclusive.ayahNumber,
-                    ),
-                    // Pronunciation Mode is intentionally not enabled in Stage A.
-                    SessionPolicy(countSelfCorrections = false, pronunciation = null),
-                )
+                val activeSession = tilawa.startPassageEvaluation(request.passage)
                 session = activeSession
 
                 // Subscribe before the first push; the SDK documents this as required.
@@ -154,7 +142,7 @@ class TilawaLocalRecitationVerifier(
                     terminalAssessment(
                         request = request,
                         events = observedEvents,
-                        model = modelIdentity(tilawa),
+                        model = tilawa.modelIdentity,
                     ),
                 )
                 terminalSent = true
@@ -165,7 +153,7 @@ class TilawaLocalRecitationVerifier(
                     send(
                         technicalFailure(
                             request = request,
-                            model = runtime?.let(::modelIdentity) ?: UNAVAILABLE_MODEL,
+                            model = runtime?.modelIdentity ?: UNAVAILABLE_MODEL,
                         ),
                     )
                     terminalSent = true
@@ -190,32 +178,9 @@ class TilawaLocalRecitationVerifier(
         }
     }
 
-    private suspend fun getRuntime(): Tilawa = runtimeMutex.withLock {
+    private suspend fun getRuntime(): TilawaSdkGateway = runtimeMutex.withLock {
         runtime?.let { return@withLock it }
-
-        val assets = TilawaLocalAssetBundle(appContext)
-        val assetBase = withContext(Dispatchers.IO) { assets.prepare() }
-        val created = Tilawa.create(
-            appContext,
-            TilawaOptions(
-                tier = "lite",
-                assetBase = assetBase,
-                threads = 1,
-                providers = listOf("cpu"),
-                recordEvidence = false,
-                telemetry = false,
-            ),
-        )
-
-        try {
-            validateRuntime(created)
-            withContext(Dispatchers.IO) { assets.verifySdkCache(requireAll = true) }
-            runtime = created
-            created
-        } catch (failure: Exception) {
-            created.dispose()
-            throw failure
-        }
+        runtimeFactory().also { runtime = it }
     }
 
     private fun validateRequest(request: VerificationRequest) {
@@ -230,26 +195,6 @@ class TilawaLocalRecitationVerifier(
         }
         require(request.passage.referenceChecksumSha256.equals(TilawaLocalAssetBundle.REFERENCE_SHA256, ignoreCase = true)) {
             "Canonical passage reference does not match the pinned Tilawa v6 reference."
-        }
-    }
-
-    private fun validateRuntime(tilawa: Tilawa) {
-        val model = tilawa.model
-        val capabilities = tilawa.capabilities
-        check(model.id == MODEL_ID) { "Unexpected Tilawa model id." }
-        check(model.version == MODEL_VERSION) { "Unexpected Tilawa model version." }
-        check(model.sha256 == MODEL_SHA256) { "Unexpected Tilawa model checksum." }
-        check(model.tier == "lite") { "Unexpected Tilawa model tier." }
-        check(model.backend == "onnxruntime-android") { "Unexpected Tilawa backend." }
-        check(capabilities.sdkVersion == SDK_VERSION) { "Unexpected Tilawa SDK version." }
-        check(capabilities.modelVersion == MODEL_ID) { "Capability model id does not match." }
-        check(capabilities.modelRelease == MODEL_VERSION) { "Capability model release does not match." }
-        check(capabilities.modelSha256 == MODEL_SHA256) { "Capability model checksum does not match." }
-        check(capabilities.referenceVersion == REFERENCE_VERSION) { "Unexpected Tilawa reference version." }
-        check(capabilities.tier == "lite") { "Capability tier does not match." }
-        check(capabilities.backend == "onnxruntime-android") { "Capability backend does not match." }
-        check(REQUIRED_STAGE_A_CLASSES.all { it in capabilities.supported }) {
-            "The SDK does not expose the expected Stage A checker classes."
         }
     }
 
@@ -377,14 +322,6 @@ class TilawaLocalRecitationVerifier(
         require(chunk.offsetMs == expectedOffsetMs) { "Audio chunk offset is not contiguous." }
     }
 
-    private fun modelIdentity(tilawa: Tilawa) = ModelIdentity(
-        modelId = tilawa.model.id,
-        modelVersion = tilawa.model.version ?: "unknown",
-        runtimeId = "dev.tilawa:tilawa-android",
-        runtimeVersion = SDK_VERSION,
-        assetChecksumSha256 = tilawa.model.sha256,
-    )
-
     private fun VerificationRequest.containsWord(word: dev.tilawa.WordRef): Boolean =
         word.surah == passage.start.surahNumber &&
             word.ayah in passage.start.ayahNumber..passage.endInclusive.ayahNumber
@@ -393,12 +330,6 @@ class TilawaLocalRecitationVerifier(
 
     private companion object {
         const val SDK_VERSION = "3.1.0"
-        const val MODEL_ID = "tilawa-v6-lite-int8"
-        const val MODEL_VERSION = "2"
-        const val MODEL_SHA256 = "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0"
-        const val REFERENCE_VERSION = "ref-v6-45"
-        val REQUIRED_STAGE_A_CLASSES = setOf("wrong_word", "omitted_word", "added_word", "skipped_passage")
-
         val UNAVAILABLE_MODEL = ModelIdentity(
             modelId = "unavailable",
             modelVersion = "unavailable",
