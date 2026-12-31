@@ -18,9 +18,12 @@ class MainActivityTest {
     @Test
     fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
-        composeRule.onNodeWithText("Uji baca Al-Qur'an").assertIsDisplayed()
-        composeRule.onNodeWithText("Kesiapan uji baca").assertIsDisplayed()
-        composeRule.onNodeWithText("Belum siap untuk merekam dan menilai bacaan.").assertIsDisplayed()
+        composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
+        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
+        composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
+        composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
+            .performScrollTo().assertIsDisplayed()
+
         composeRule.onNodeWithText("Android Focus").performClick()
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Aplikasi untuk sesi ini")
@@ -49,4 +52,12 @@ class MainActivityTest {
             .performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun tilawaLoadsTheNextSurahFromTheBundledCorpus() {
+        composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
+        composeRule.onNodeWithText("Berikutnya").performClick()
+        composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
+        composeRule.onNodeWithText("Alif Lām Mīm.4)")
+            .performScrollTo().assertIsDisplayed()
+    }
 }
