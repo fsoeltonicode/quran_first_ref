@@ -1,7 +1,9 @@
 # Android Focus — Panduan Uji Perangkat & Laporan Otomatis
 
-> **Build yang diuji:** Debug APK v0.3.1 (versionCode 13)  
-> **Branch:** `feat/android-focus-prototype`  
+> **Build yang diuji:** Debug APK v0.3.1 (versionCode 13)
+>
+> **Branch:** `feat/android-focus-prototype`
+>
 > **Commit APK:** `49d5a5eed0a9dee67e2b3e9306cf530bd882ea45`
 
 ## 1. Unduh APK
