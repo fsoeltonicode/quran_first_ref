@@ -15,6 +15,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -60,11 +61,9 @@ internal class AndroidMicrophoneAudioSource(
                     maxOf(minimumBufferBytes, CHUNK_SAMPLES * BYTES_PER_SAMPLE * 2),
                 )
                 check(recorder.state == AudioRecord.STATE_INITIALIZED) {
-                    recorder.release()
                     "Android could not initialize the microphone."
                 }
                 check(recorder.sampleRate == SAMPLE_RATE_HZ) {
-                    recorder.release()
                     "The microphone did not open at the required 16 kHz sample rate."
                 }
 
@@ -89,13 +88,18 @@ internal class AndroidMicrophoneAudioSource(
                         count > 0 -> {
                             val samples = Pcm16FloatConverter.convert(pcmBuffer, count)
                             val offsetMs = totalSamples * 1_000L / SAMPLE_RATE_HZ
-                            send(
-                                AudioChunk(
-                                    sequenceNumber = sequenceNumber,
-                                    offsetMs = offsetMs,
-                                    samples = samples,
-                                ),
-                            )
+                            try {
+                                send(
+                                    AudioChunk(
+                                        sequenceNumber = sequenceNumber,
+                                        offsetMs = offsetMs,
+                                        samples = samples,
+                                    ),
+                                )
+                            } catch (failure: Throwable) {
+                                samples.fill(0.0f)
+                                throw failure
+                            }
                             sequenceNumber += 1
                             totalSamples += count
                             onAudioDuration(totalSamples * 1_000L / SAMPLE_RATE_HZ)
@@ -119,7 +123,16 @@ internal class AndroidMicrophoneAudioSource(
                 activeRecorder.compareAndSet(recorder, null)
             }
         }
-        captureJob.join()
+
+        try {
+            captureJob.join()
+        } finally {
+            // Also unblocks a blocking AudioRecord.read() when the downstream
+            // verifier is cancelled or the screen is destroyed.
+            stop()
+            captureJob.cancel()
+            captureJob.join()
+        }
     }
 
     /**
