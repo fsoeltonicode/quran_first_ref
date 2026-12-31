@@ -61,6 +61,7 @@ A failed or inconclusive gate remains a valid outcome. Do not convert a prototyp
 | [Android Architecture Cleanup & Quality Gate](docs/ANDROID-ARCHITECTURE-CLEANUP-QUALITY-GATE.md) | Focus prototype refactoring and automated architecture/privacy checks |
 | [Android Focus Timer Implementation](docs/ANDROID-FOCUS-TIMER-IMPLEMENTATION.md) | Approved temporary-access timer policy, architecture, automated validation, and device test plan |
 | [Android Focus Prototype Results](docs/ANDROID-FOCUS-PROTOTYPE-RESULTS.md) | Final v0.3.2 feasibility findings, reference-device evidence, limitations and production handoff |
+| [Android Focus Production Integration Design](docs/ANDROID-FOCUS-PRODUCTION-INTEGRATION-DESIGN.md) | Proposed component disposition, app-owned contracts and Quran Reading / AI Verification integration boundaries |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
 
