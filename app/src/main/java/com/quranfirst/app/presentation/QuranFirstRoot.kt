@@ -29,7 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.data.quran.QuranChapter
@@ -421,11 +424,35 @@ private fun TilawaHomeScreen(
             }
         }
         chapter?.let { loadedChapter ->
+            val assessment = (recordingState as? TilawaRecordingState.Completed)?.assessment
             items(
                 items = loadedChapter.verses,
                 key = { verse -> verse.number },
             ) { verse ->
-                TilawaVerseCard(verse)
+                val live = recordingState as? TilawaRecordingState.Recording
+                val wordIndex = live?.takeIf { it.currentAyah == verse.number }?.currentWordIndex
+                val findings = assessment?.findings.orEmpty().filter {
+                    it.location?.surahNumber == loadedChapter.number &&
+                        it.location.ayahNumber == verse.number
+                }
+                val unclear = assessment?.coverage?.unclearAyahs.orEmpty().any {
+                    it.surahNumber == loadedChapter.number && it.ayahNumber == verse.number
+                }
+                val ayahResult = assessment?.let {
+                    when {
+                        it.outcome == AssessmentOutcome.TECHNICAL_FAILURE ->
+                            "Tidak dinilai: pemeriksaan gagal secara teknis."
+                        findings.isNotEmpty() ->
+                            "Perlu diperbaiki: ada indikasi ketidaksesuaian bacaan (${findings.size})."
+                        unclear ->
+                            "Belum dapat dinilai: posisi atau kecocokan bacaan ayat ini belum pasti."
+                        it.outcome == AssessmentOutcome.MATCHED ->
+                            "Sesuai dengan referensi pada cakupan yang berhasil diperiksa."
+                        else ->
+                            "Belum ada kesalahan terkonfirmasi. Ini belum cukup untuk menyatakan ayat benar."
+                    }
+                }
+                TilawaVerseCard(verse, wordIndex, ayahResult)
             }
         }
 
@@ -435,6 +462,8 @@ private fun TilawaHomeScreen(
 @Composable
 private fun TilawaVerseCard(
     verse: QuranVerse,
+    liveWordIndex: Int? = null,
+    ayahResult: String? = null,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -447,12 +476,49 @@ private fun TilawaVerseCard(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
+            val arabicDisplay = buildAnnotatedString {
+                val words = verse.arabicText.trim().split(Regex("\\s+"))
+                words.forEachIndexed { index, word ->
+                    if (index > 0) append(" ")
+                    if (liveWordIndex == index + 1) {
+                        withStyle(
+                            SpanStyle(
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                background = MaterialTheme.colorScheme.primaryContainer,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        ) {
+                            append(word)
+                        }
+                    } else {
+                        append(word)
+                    }
+                }
+            }
             Text(
-                text = verse.arabicText,
+                text = arabicDisplay,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.End,
             )
+            if (liveWordIndex != null) {
+                Text(
+                    text = "Sedang dibaca • kata ke-$liveWordIndex (indikator sementara)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            ayahResult?.let { result ->
+                Text(
+                    text = result,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.startsWith("Perlu diperbaiki")) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    },
+                )
+            }
             Text(
                 text = verse.indonesianTranslation,
                 style = MaterialTheme.typography.bodyLarge,
