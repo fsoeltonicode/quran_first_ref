@@ -303,7 +303,11 @@ private fun TilawaHomeScreen(
                                 AssessmentOutcome.UNCERTAIN ->
                                     "Bacaan belum dapat dipastikan oleh mesin. Hasil ini bukan penilaian lulus."
                                 AssessmentOutcome.TECHNICAL_FAILURE ->
-                                    "Pemeriksaan gagal secara teknis. Mesin Tilawa atau input audio belum siap."
+                                    if (assessment.model.modelId == "unavailable") {
+                                        "Perekaman belum dimulai: aset model, verifier, dan reference Tilawa belum disertakan di APK karena masih menunggu penyelesaian izin distribusi."
+                                    } else {
+                                        "Pemeriksaan gagal secara teknis. Periksa kesiapan mesin Tilawa dan input audio."
+                                    }
                                 AssessmentOutcome.MATCHED ->
                                     "Sinyal bacaan selesai diproses, tetapi belum menjadi keputusan kelulusan."
                             }
