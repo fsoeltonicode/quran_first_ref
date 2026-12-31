@@ -9,7 +9,7 @@ class DiagnosticReportJsonTest {
     fun encodesBuildDevicePermissionAndFocusTestDetails() {
         val json = DiagnosticReportJson.encode(sampleReport())
 
-        assertTrue(json.contains("\"reportSchemaVersion\": 2"))
+        assertTrue(json.contains("\"reportSchemaVersion\": 3"))
         assertTrue(json.contains("\"reportType\": \"QURAN_FIRST_DIAGNOSTIC_REPORT\""))
         assertTrue(json.contains("\"versionName\": \"0.2.6\""))
         assertTrue(json.contains("\"versionCode\": 8"))
