@@ -111,6 +111,7 @@ private fun TilawaHomeScreen(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { QuranCorpusRepository(context.assets) }
+    val tilawaAssets = remember(context) { TilawaLocalAssetBundle(context) }
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
     var surahMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
@@ -131,7 +132,7 @@ private fun TilawaHomeScreen(
     LaunchedEffect(selectedSurah, selectedAyah) {
         tilawaReferenceWords = withContext(Dispatchers.IO) {
             runCatching {
-                TilawaLocalAssetBundle(context).referenceWords(selectedSurah, selectedAyah)
+                tilawaAssets.referenceWords(selectedSurah, selectedAyah)
             }.getOrDefault(emptyList())
         }
     }
