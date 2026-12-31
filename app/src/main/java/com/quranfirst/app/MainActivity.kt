@@ -2,6 +2,7 @@ package com.quranfirst.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -15,6 +16,8 @@ import androidx.compose.runtime.setValue
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
+import com.quranfirst.app.application.verification.TilawaRecordingController
+import com.quranfirst.app.application.verification.TilawaRecordingState
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.presentation.QuranFirstRoot
 import com.quranfirst.app.presentation.focus.QuranFirstHome
@@ -27,8 +30,23 @@ import com.quranfirst.app.ui.theme.QuranFirstTheme
  */
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: FocusPrototypeCoordinator
+    private lateinit var tilawaRecordingController: TilawaRecordingController
     private var uiState by mutableStateOf(FocusPrototypeUiState())
+    private var tilawaState by mutableStateOf<TilawaRecordingState>(TilawaRecordingState.Idle)
+    private var pendingTilawaStart: Triple<Int, Int, Int>? = null
     private var stateSubscription: AutoCloseable? = null
+
+    private val microphonePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val pending = pendingTilawaStart
+        pendingTilawaStart = null
+        if (granted && pending != null && ::tilawaRecordingController.isInitialized) {
+            tilawaRecordingController.start(pending.first, pending.second, pending.third)
+        } else if (!granted && ::tilawaRecordingController.isInitialized) {
+            tilawaRecordingController.permissionDenied()
+        }
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -46,10 +64,17 @@ class MainActivity : ComponentActivity() {
         quranFirstApplication.recordMainActivityCreated()
         coordinator = quranFirstApplication.focusPrototypeCoordinator
         uiState = coordinator.state()
+        tilawaRecordingController = TilawaRecordingController(this) { state ->
+            tilawaState = state
+        }
 
         setContent {
             QuranFirstTheme {
-                QuranFirstRoot { focusModifier ->
+                QuranFirstRoot(
+                    tilawaState = tilawaState,
+                    onStartTilawaRecording = ::requestStartTilawaRecording,
+                    onStopTilawaRecording = tilawaRecordingController::stop,
+                ) { focusModifier ->
                     QuranFirstHome(
                         modifier = focusModifier,
                         state = uiState,
@@ -101,6 +126,10 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         stateSubscription?.close()
         stateSubscription = null
+        if (::tilawaRecordingController.isInitialized && tilawaRecordingController.isBusy()) {
+            // Do not keep the microphone open after the app leaves the foreground.
+            tilawaRecordingController.stop()
+        }
         super.onStop()
     }
 
@@ -108,7 +137,23 @@ class MainActivity : ComponentActivity() {
         // Manual test overlay remains Activity-lifecycle-bound. The started
         // focus-session service and its automatic overlay have separate owners.
         coordinator.removeManualOverlayTest()
+        if (::tilawaRecordingController.isInitialized) {
+            tilawaRecordingController.close()
+        }
         super.onDestroy()
+    }
+
+    private fun requestStartTilawaRecording(
+        surah: Int,
+        verseCount: Int,
+        canonicalOrderStart: Int,
+    ) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            tilawaRecordingController.start(surah, verseCount, canonicalOrderStart)
+        } else {
+            pendingTilawaStart = Triple(surah, verseCount, canonicalOrderStart)
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     private fun requestStartFocusSession() {
