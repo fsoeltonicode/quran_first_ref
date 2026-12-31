@@ -703,7 +703,6 @@ The first UI build should pass these user-visible scenarios:
 5. The user understands that the configured duration is temporary access after successful verification.
 6. Tilawa is the default landing screen, and Android Focus is reachable only as a separate secondary module.
 7. Tilawa home clearly shows Quran-content, microphone, and local-verifier readiness; Focus status is shown in the Android Focus module.
-8. The user can enter the Tilawa passage-selection flow from the default landing screen.
 8. The user can select a passage by surah/ayah range.
 9. The user can select by page range only when a verified MSI Usmani page map is available.
 10. The user can opt into an ordered Quran journey and can still choose another passage freely.
