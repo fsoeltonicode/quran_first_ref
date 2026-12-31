@@ -58,6 +58,9 @@ fun QuranFirstRoot(
     var selectedModule by rememberSaveable { mutableStateOf(QuranFirstModule.TILAWA.name) }
     val activeModule = runCatching { QuranFirstModule.valueOf(selectedModule) }
         .getOrDefault(QuranFirstModule.TILAWA)
+    val recordingInProgress = tilawaState is TilawaRecordingState.Starting ||
+        tilawaState is TilawaRecordingState.Recording ||
+        tilawaState is TilawaRecordingState.Processing
 
     Scaffold(
         bottomBar = {
@@ -70,6 +73,7 @@ fun QuranFirstRoot(
                 )
                 NavigationBarItem(
                     selected = activeModule == QuranFirstModule.FOCUS,
+                    enabled = !recordingInProgress,
                     onClick = { selectedModule = QuranFirstModule.FOCUS.name },
                     icon = { Text("🎯") },
                     label = { Text("Android Focus") },
@@ -197,7 +201,7 @@ private fun TilawaHomeScreen(
                     ) {
                         Button(
                             modifier = Modifier.weight(1f),
-                            enabled = selectedSurah > 1,
+                            enabled = selectedSurah > 1 && !recordingInProgress,
                             onClick = { selectedSurah -= 1 },
                         ) {
                             Text("Sebelumnya")
@@ -211,7 +215,7 @@ private fun TilawaHomeScreen(
                         )
                         Button(
                             modifier = Modifier.weight(1f),
-                            enabled = selectedSurah < 114,
+                            enabled = selectedSurah < 114 && !recordingInProgress,
                             onClick = { selectedSurah += 1 },
                         ) {
                             Text("Berikutnya")
