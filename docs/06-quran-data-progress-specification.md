@@ -388,6 +388,12 @@ Document 03 must define, before implementation:
 Until these are approved, store both the last-qualified passage and optional sequential cursor separately, but do not fabricate a percentage, streak, khatam completion, or next sequential passage.
 
 
+## 11C. Development-only offline corpus proof of concept
+
+A bounded development integration now exists on `feat/tilawa-quran-integration`. It uses the Qur'an Kemenag MSI Arabic snapshot (Hafs, 114 surahs / 6,236 ayahs) and the QuranEnc `indonesian_affairs` translation, publisher Ministry of Religious Affairs, version 1.0.1. Both files are downloaded at Android build time, SHA-256 checked, structurally validated, and packaged as local assets. The app reads them offline and joins by explicit surah/ayah identifiers.
+
+This is a feasibility proof only. It does not replace the official LPMQ API decision, establish that the translation is identical to the official 2019 perfected edition, supply page-layout metadata, or close LPMQ/Tashih/publication gates. The precise sources, pins, build checks and current limitations are recorded in [Tilawa Quran Corpus PoC](12-tilawa-corpus-poc.md).
+
 ## Audit remediation links
 
 - [Decision Register](DECISION-REGISTER.md)
