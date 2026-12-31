@@ -76,15 +76,15 @@ internal class TilawaRecordingController(
      * One user attempt evaluates exactly one ayah. The caller passes the
      * canonical order index for that ayah, not the surah's first ayah.
      */
-    fun start(surah: Int, ayahNumber: Int, canonicalAyahOrder: Int) {
+    fun start(surah: Int, ayahNumber: Int, canonicalAyahOrder: Int, expectedWordCount: Int) {
         if (recordingJob?.isActive == true) return
-        if (surah !in 1..114 || ayahNumber < 1 || canonicalAyahOrder < 1) {
+        if (surah !in 1..114 || ayahNumber < 1 || canonicalAyahOrder < 1 || expectedWordCount < 1) {
             publish(TilawaRecordingState.Failed("Data ayat belum siap untuk diperiksa."))
             return
         }
 
         val request = runCatching {
-            createRequest(surah, ayahNumber, canonicalAyahOrder)
+            createRequest(surah, ayahNumber, canonicalAyahOrder, expectedWordCount)
         }.getOrElse {
             publish(TilawaRecordingState.Failed("Referensi ayat tidak dapat disiapkan."))
             return
@@ -161,6 +161,10 @@ internal class TilawaRecordingController(
         audioSource?.stop()
     }
 
+    fun preparationFailed(message: String) {
+        publish(TilawaRecordingState.Failed(message))
+    }
+
     fun permissionDenied() {
         publish(TilawaRecordingState.Failed("Izin mikrofon ditolak. Izinkan mikrofon untuk memeriksa bacaan."))
     }
@@ -180,6 +184,7 @@ internal class TilawaRecordingController(
         surah: Int,
         ayahNumber: Int,
         canonicalAyahOrder: Int,
+        expectedWordCount: Int,
     ): VerificationRequest {
         val passage = QuranPassageReference(
             editionId = "quran-kemenag-msi",
@@ -190,6 +195,7 @@ internal class TilawaRecordingController(
             canonicalOrderStart = canonicalAyahOrder,
             canonicalOrderEndInclusive = canonicalAyahOrder,
             referenceChecksumSha256 = referenceChecksumSha256,
+            expectedWordCount = expectedWordCount,
         )
         return VerificationRequest(
             activityId = UUID.randomUUID().toString(),
