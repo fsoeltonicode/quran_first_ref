@@ -141,6 +141,8 @@ data class ProvisionalFinding(
     val category: StageAFindingCategory,
     val location: AyahCoordinate?,
     val audioOffsetMs: Long?,
+    /** 1-based Tilawa reference word index; null when the SDK cannot locate a word. */
+    val wordIndex: Int? = null,
 ) {
     init {
         require(audioOffsetMs == null || audioOffsetMs >= 0)
@@ -186,11 +188,22 @@ data class AssessmentFinding(
     val location: AyahCoordinate?,
     val audioOffsetMs: Long?,
     val evidenceCode: String,
+    /** 1-based word position in the pinned Tilawa reference for this ayah. */
+    val wordIndex: Int? = null,
+    /** Confirmed findings are distinct from SDK suspicions and uncertain candidates. */
+    val certainty: FindingCertainty = FindingCertainty.CONFIRMED,
 ) {
     init {
         require(audioOffsetMs == null || audioOffsetMs >= 0)
         require(evidenceCode.isNotBlank())
+        require(wordIndex == null || wordIndex >= 1)
     }
+}
+
+enum class FindingCertainty {
+    CONFIRMED,
+    SUSPECTED,
+    UNCERTAIN,
 }
 
 /** Stage A content/sequence observations only; no pronunciation/tajwid labels. */
