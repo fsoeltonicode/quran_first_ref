@@ -229,7 +229,8 @@ class TilawaLocalRecitationVerifier internal constructor(
             activityId = request.activityId,
             elapsedMs = event.timeMs,
             estimatedCoverage = null,
-            currentAyah = observedLocation,
+            currentAyah = observedLocation ?: expectedLocation,
+            currentWordIndex = observedWord?.word,
             findings = findings.distinct(),
         )
     }
