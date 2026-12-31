@@ -118,11 +118,13 @@ abstract class DownloadAndVerifyTilawaCorpusTask : DefaultTask() {
 
 
 /**
- * Downloads the exact official Tilawa v6 test assets into generated DEBUG assets.
+ * Downloads the exact pinned Tilawa v6 assets into generated DEBUG assets.
  *
- * This is deliberately opt-in: pass -PtilawaExperimentalAssets=true. Release
- * variants never receive these generated assets. Runtime downloads remain
- * prohibited; the APK contains the verified files and runs offline.
+ * DEBUG builds include the verified assets by default so Android Studio Run
+ * works without a hidden Gradle property. Pass -PtilawaExperimentalAssets=false
+ * only to intentionally omit the experimental model bundle. Release variants
+ * never receive these generated assets. Runtime downloads remain prohibited;
+ * the DEBUG APK contains the verified files and runs offline.
  */
 abstract class DownloadAndVerifyTilawaV6AssetsTask : DefaultTask() {
     @get:OutputDirectory
@@ -260,7 +262,7 @@ androidComponents {
                 )
                 onlyIf {
                     providers.gradleProperty("tilawaExperimentalAssets")
-                        .orNull.equals("true", ignoreCase = true)
+                        .orNull?.equals("false", ignoreCase = true) != true
                 }
             }
             variant.sources.assets?.addGeneratedSourceDirectory(
