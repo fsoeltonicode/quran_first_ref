@@ -19,37 +19,41 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class QuranCorpusRepositoryRuntimeTest {
     @Test
-    fun bundledCorpusLoadsSurahOneAndTwoOffMainThread() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val assetNames = context.assets.list("tilawa").orEmpty().toSet()
-        assertTrue("Missing Arabic corpus asset: $assetNames", "quran-kemenag-msi.json" in assetNames)
-        assertTrue(
-            "Missing Indonesian translation asset: $assetNames",
-            "translation-indonesian-kemenag.json" in assetNames,
-        )
+    fun bundledCorpusLoadsSurahOneAndTwoOffMainThread() {
+        // JUnit4 requires test methods to return void. Keep coroutine execution
+        // inside a regular test method rather than exposing runBlocking's result.
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val assetNames = context.assets.list("tilawa").orEmpty().toSet()
+            assertTrue("Missing Arabic corpus asset: $assetNames", "quran-kemenag-msi.json" in assetNames)
+            assertTrue(
+                "Missing Indonesian translation asset: $assetNames",
+                "translation-indonesian-kemenag.json" in assetNames,
+            )
 
-        val repository = QuranCorpusRepository(context.assets)
-        val startedAt = SystemClock.elapsedRealtime()
-        val results = withContext(Dispatchers.IO) {
-            val first = repository.loadChapter(1)
-            val firstCanonicalStart = repository.canonicalOrderStart(1)
-            val second = repository.loadChapter(2)
-            val secondCanonicalStart = repository.canonicalOrderStart(2)
-            first to (firstCanonicalStart to (second to secondCanonicalStart))
+            val repository = QuranCorpusRepository(context.assets)
+            val startedAt = SystemClock.elapsedRealtime()
+            val results = withContext(Dispatchers.IO) {
+                val first = repository.loadChapter(1)
+                val firstCanonicalStart = repository.canonicalOrderStart(1)
+                val second = repository.loadChapter(2)
+                val secondCanonicalStart = repository.canonicalOrderStart(2)
+                first to (firstCanonicalStart to (second to secondCanonicalStart))
+            }
+            val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+            val first = results.first
+            val firstCanonicalStart = results.second.first
+            val second = results.second.second.first
+            val secondCanonicalStart = results.second.second.second
+
+            assertEquals(1, first.number)
+            assertEquals(7, first.verses.size)
+            assertEquals(1, firstCanonicalStart)
+            assertEquals(2, second.number)
+            assertEquals(286, second.verses.size)
+            assertEquals(8, secondCanonicalStart)
+            Log.i(TAG, "QURAN_CORPUS_DIAGNOSTIC elapsed_ms=$elapsedMs surah1=7 surah2=286")
         }
-        val elapsedMs = SystemClock.elapsedRealtime() - startedAt
-        val first = results.first
-        val firstCanonicalStart = results.second.first
-        val second = results.second.second.first
-        val secondCanonicalStart = results.second.second.second
-
-        assertEquals(1, first.number)
-        assertEquals(7, first.verses.size)
-        assertEquals(1, firstCanonicalStart)
-        assertEquals(2, second.number)
-        assertEquals(286, second.verses.size)
-        assertEquals(8, secondCanonicalStart)
-        Log.i(TAG, "QURAN_CORPUS_DIAGNOSTIC elapsed_ms=$elapsedMs surah1=7 surah2=286")
     }
 
     private companion object {
