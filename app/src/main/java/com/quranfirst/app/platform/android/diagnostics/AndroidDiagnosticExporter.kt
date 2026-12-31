@@ -91,7 +91,7 @@ internal class AndroidDiagnosticExporter(
             sessionStatus = runtime.sessionStatus.name,
             overlayStatus = runtime.overlayStatus.name,
             events = focusSnapshot.events.map {
-                DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail, it.sessionId)
+                DiagnosticEvent(it.occurredAtUtc, it.code, it.status, it.detail, it.sessionId, it.relatedSessionId)
             },
             droppedEventCount = focusSnapshot.droppedEventCount,
             checks = checks,
