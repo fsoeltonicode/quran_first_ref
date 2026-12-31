@@ -1,6 +1,6 @@
 # Android Focus — Production Decision Reconciliation
 
-**Status:** PROPOSED — reconciliation proposal only; not an owner-approved change to the authoritative register.  
+**Status:** REVIEWED PROPOSAL — mapping remains provisional and is not an owner-approved change to the authoritative register.  
 **Workstream:** `feat/android-focus-prototype`  
 **Scope:** documentation-only; no application code, branch merge, or production implementation authorization.
 
@@ -21,6 +21,12 @@ This document proposes a deterministic crosswalk for a future canonical register
 The Focus register is the proposed numbering baseline for this handoff because it contains the product's Focus-specific decisions through DEC-029. The AI register's colliding IDs must be treated as branch-local identifiers until a product owner approves a canonical crosswalk.
 
 **Important:** this is a numbering proposal, not a claim that the Focus register is already the final integrated register. Existing decisions retain their actual status and evidence gates.
+
+### 2.1 Phase 0A review finding — canonical baseline is not yet established
+
+The live `main` register currently contains decisions through DEC-020. The Focus branch contains DEC-021 through DEC-029, while the AI branch contains DEC-021, DEC-022 and DEC-026 through DEC-029. DEC-021 has identical architecture-governance wording in both feature registers; it should be carried forward once, not duplicated. Focus DEC-023 through DEC-025 are not AI-branch decisions and must be preserved if the Focus register is used as the numbering baseline.
+
+Therefore, before adopting this crosswalk on a future integration branch, the owner must explicitly select the canonical baseline. If the Focus register is selected, first carry forward Focus DEC-021 through DEC-029 from the approved Focus source (preserving the exact Focus meanings and statuses), then append the AI-specific decisions under provisional DEC-030 through DEC-034. Do not assume that these records already exist on `main`, and do not update `main` as part of this reconciliation.
 
 ## 3. Collision audit
 
@@ -55,6 +61,7 @@ These are proposed IDs only. The decision text, owners, evidence, gate, and stat
 - DEC-032 must not be broadened into a claim that the entire application must always be offline; the approved boundary is local inference and local user/voice data.
 - DEC-033 does not override DEC-034. Product direction to bundle does not grant redistribution rights.
 - DEC-034 remains BLOCKED until the exact audit evidence and legal/IP sign-off are recorded.
+- The owner planning assumption that permissions are available may be used for planning and controlled non-public technical work; it is not legal clearance and does not remove the DEC-034 commercial/public release gate.
 - Existing Focus DEC-026 through DEC-029 retain their Focus meanings and evidence. No Focus approval is transferred to the AI workstream or vice versa.
 
 ## 5. Canonical-register migration procedure
@@ -65,9 +72,10 @@ When the product owner authorizes register consolidation:
 2. Start from the then-current `main` register; do not replace it with either feature branch's full register.
 3. Preserve all shared baseline decisions and their current statuses.
 4. Add the Focus-only decisions using the Focus branch IDs only after confirming they do not conflict with the current main register.
-5. Add the AI decisions under proposed DEC-030 through DEC-034, subject to owner approval of this crosswalk.
-6. For each migrated row, preserve owner, date, rationale, evidence links, gate, and exact status. Do not promote OPEN, RECOMMENDED, BLOCKED, or DEFERRED to DECIDED.
-7. Add a short legacy-ID note in the AI workstream handoff stating that AI branch DEC-022 and DEC-026–029 map to canonical DEC-030–034 respectively. Keep the original branch history intact.
+5. If the owner selects the Focus register as the baseline, first carry forward Focus DEC-021 through DEC-029 to the approved integration baseline, preserving the shared DEC-021 only once and preserving Focus DEC-023 through DEC-029 exactly.
+6. Add the AI decisions under proposed DEC-030 through DEC-034 only after owner approval of the crosswalk and canonical baseline.
+7. For each migrated row, preserve owner, date, rationale, evidence links, gate, and exact status. Do not promote OPEN, RECOMMENDED, BLOCKED, or DEFERRED to DECIDED.
+8. Add a short legacy-ID note in the AI workstream handoff stating that AI branch DEC-022 and DEC-026–029 map to canonical DEC-030–034 respectively. Keep the original branch history intact.
 8. Validate that every in-repository `DEC-xxx` reference resolves to exactly one canonical decision or is explicitly marked as a historical branch-local reference.
 9. Review the complete diff and obtain product-owner approval before merging or changing `main`.
 
