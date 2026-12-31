@@ -147,7 +147,11 @@ private fun QuranFirstContent(
                 Spacer(Modifier.height(10.dp))
                 Text(if (state.usageAccessGranted) "Status izin: AKTIF" else "Status izin: BELUM AKTIF")
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onOpenUsageSettings, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onOpenUsageSettings,
+                    enabled = !state.usageAccessGranted,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text("Buka pengaturan Usage Access")
                 }
                 Button(
@@ -169,7 +173,11 @@ private fun QuranFirstContent(
                 Spacer(Modifier.height(8.dp))
                 Text(if (state.overlayPermissionGranted) "Status izin: AKTIF" else "Status izin: BELUM AKTIF")
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onOpenOverlaySettings, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onOpenOverlaySettings,
+                    enabled = !state.overlayPermissionGranted,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text("Buka pengaturan izin overlay")
                 }
                 Button(
@@ -297,7 +305,7 @@ private fun QuranFirstContent(
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
-                text = "Privasi: daftar aplikasi peluncur dibaca secara lokal hanya saat pemilih dibuka. Daftar sementara tidak disimpan, dikirim, atau diekspor. Hanya aplikasi yang Anda pilih yang digunakan dalam sesi uji.",
+                text = "Privasi: katalog launcher dibaca secara lokal saat pemilih dibuka. Identitas target disimpan di penyimpanan lokal terenkripsi hanya sebagai bagian dari checkpoint sesi aktif untuk pemulihan; tidak dikirim atau dimasukkan ke laporan diagnostik.",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
