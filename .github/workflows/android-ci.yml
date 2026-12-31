@@ -53,7 +53,7 @@ jobs:
       - name: Check committed whitespace
         run: git diff --check HEAD^ HEAD
       - name: Run lint, unit tests and build debug APK
-        run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug
+        run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug -PtilawaExperimentalAssets=true
       - name: Verify merged manifest has no INTERNET permission
         run: python3 tools/check_merged_manifest.py app/build/intermediates
       - name: Add APK checksum and build metadata
