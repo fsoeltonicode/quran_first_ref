@@ -199,9 +199,15 @@ class FocusSessionRecoveryIntegrationTest {
         )
         store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
         store.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+        assertTrue(controller.recordAppForegroundForTimerRequest(10_000L))
         repository.failWrites = true
 
-        val outcome = controller.startTemporaryAccess(10_000L, 1_005_000L, 7)
+        val outcome = controller.startTemporaryAccess(
+            nowElapsedRealtimeMillis = 10_000L,
+            nowWallClockMillis = 1_005_000L,
+            currentBootCount = 7,
+            requiredCapabilitiesReady = true,
+        )
 
         assertEquals(TemporaryAccessStartOutcome.STORAGE_FAILURE, outcome)
         assertEquals(FocusTimerRuntimeStatus.IDLE, store.snapshot().accessTimerSnapshot.status)
@@ -226,12 +232,14 @@ class FocusSessionRecoveryIntegrationTest {
         )
         store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
         store.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+        assertTrue(controller.recordAppForegroundForTimerRequest(10_000L))
         assertEquals(
             TemporaryAccessStartOutcome.STARTED,
             controller.startTemporaryAccess(
                 nowElapsedRealtimeMillis = 10_000L,
                 nowWallClockMillis = 1_005_000L,
                 currentBootCount = bootCount,
+                requiredCapabilitiesReady = true,
             ),
         )
         return requireNotNull(repository.active)

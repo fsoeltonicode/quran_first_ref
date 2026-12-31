@@ -1,15 +1,17 @@
 # Android Focus Timer — Implementation Stage
 
-**Branch:** `feat/android-focus-prototype`  
-**Decision:** [DEC-005](DECISION-REGISTER.md) / [ADR-0009](adr/0009-android-focus-temporary-access-timer.md)  
-**Scope:** Android device-feasibility prototype only  
-**Implementation version:** 0.3.1 / versionCode 13
+**Branch:** `feat/android-focus-prototype`
+**Decision:** [DEC-005](DECISION-REGISTER.md) / [ADR-0009](adr/0009-android-focus-temporary-access-timer.md)
+**Scope:** Android device-feasibility prototype only
+**Implementation version:** 0.3.2 / versionCode 14
 
 ## Outcome
 
 The prototype now has a configurable temporary-access timer with 5, 10, 15 and 30-minute choices, defaulting to 15 minutes. The duration can be changed only while the Focus session is stopped. The timer cannot be paused or extended.
 
-The timer starts only when the Focus Session Controller confirms the app-owned release conditions: Focus service RUNNING, controller phase FOCUSING, and overlay state NOT_ATTACHED. The Android service separately rechecks Usage Access and overlay permission before requesting the start. This prototype start path is exercised through a debug-only simulation because Quran reading and verification have not yet been implemented.
+The configured duration (5, 10, 15 or 30 minutes) is loaded from DataStore on the application worker before Start or duration changes are enabled. A new choice becomes the runtime preference only after the DataStore write succeeds. The configured preference is kept separate from the checkpointed duration of a restored session.
+
+The timer starts only when the Focus Session Controller confirms all of these conditions: Focus service RUNNING; controller phase FOCUSING; no pending overlay command; overlay state NOT_ATTACHED; a fresh (maximum five-second-old) non-target foreground signal; and a successful, current Usage Access plus overlay-permission check by the service. The debug timer action records a real interaction handled by Quran First immediately before requesting the service. If a selected target entered the gate-required phase during the current cycle, its overlay must first complete an app-observable frame-commit callback on API 29+ or a post-OnDraw fallback on older supported Android versions and then be removed successfully. WindowManager.addView() success is only ATTACHED, not proof of a completed draw. Missing/stale evidence, pending overlay work, or persistence errors prevent the grant and fail closed. This remains a debug-only simulation because Quran reading and verification have not yet been implemented.
 
 ## Architecture and responsibilities
 
@@ -23,6 +25,10 @@ The timer starts only when the Focus Session Controller confirms the app-owned r
 ## Safety and lifecycle limits
 
 - A timer does not start from submission or a verification result alone. A future real Quran activity flow must first produce an approved QUALIFIED outcome and establish the release condition, then call the same Focus Controller path. The verifier must never own the timer or overlay.
+- Overlay status is staged: ATTACHED means WindowManager accepted addView; DRAW_CONFIRMED means the attached, shown, non-zero-sized View completed an app-observable frame commit (API 29+) or best-available post-OnDraw traversal (older Android); NOT_ATTACHED means removeViewImmediate succeeded. DRAW_CONFIRMED is not an OS/compositor attestation that pixels reached the display.
+- Each new target-gate cycle requires fresh draw evidence, including repeated entry to the same selected app. If an overlay is removed before its draw callback is confirmed, the session is moved to LIMITED and no timer grant is created.
+- Every overlay-show command carries a monotonically increasing operation ID, and the overlay host also versions its pending frame callback. Late attach/draw callbacks from an earlier gate cycle cannot confirm a later cycle, even when the same target package is entered again.
+- Foreground evidence retains only a selected-target/non-target classification and a monotonic timestamp, not identities of unselected packages.
 - Countdown measures elapsed access time, not only time spent inside a selected app.
 - A delayed service poll does not extend access; reconciliation compares the current monotonic clock against the deadline.
 - At expiry, a selected target already observed in the foreground causes an overlay-show request. Otherwise, the next selected-target foreground observation causes it.
@@ -33,20 +39,11 @@ The timer starts only when the Focus Session Controller confirms the app-owned r
 
 ## Automated validation
 
-**GitHub Actions run #148:** [SUCCESS](https://github.com/fsoeltonicode/quran_first/actions/runs/52789588243)  
-**Tested source SHA:** `93556cd8bac5d1964af72514a59c5655e502947c)
+**Status for implementation 0.3.2 / versionCode 14:** PENDING. The changes below have not yet been validated by GitHub Actions. No lint, unit-test, APK-build or artifact success is claimed for this version.
 
-Passed:
-- Architecture and privacy quality gate.
-- Committed whitespace check.
-- `clean lintDebug testDebugUnitTest assembleDebug`.
-- APK metadata generation, SHA-256 generation and artifact upload.
+The previous successful Actions run #148 tested source SHA `93556cd8bac5d1964af72514a59c5655e502947c` and version 0.3.1 / versionCode 13. It predates the DataStore preference persistence, foreground evidence, and draw-confirmed overlay changes; it is historical baseline evidence only.
 
-The optional Compose instrumentation job was **SKIPPED**; it is not counted as a pass.
-
-Debug artifact: [quran-first-debug-148](https://github.com/fsoeltonicode/quran_first/actions/runs/52789588243/artifacts/18256789747)  
-Build metadata: 0.3.1 / versionCode 13 / debug / target SDK 36.  
-APK SHA-256: `b5c8fe7326a05e191354988f730855a73838cdc0c51eeb6847a26f422650e80b`.
+The optional Compose instrumentation job remains a separate manual job and must not be counted as a pass when skipped.
 
 ## Remaining validation
 

@@ -12,7 +12,10 @@ import com.quranfirst.app.domain.focus.FocusSnapshot
 import java.util.UUID
 
 sealed interface FocusOverlayCommand {
-    data class Show(val targetPackage: String) : FocusOverlayCommand
+    data class Show(
+        val targetPackage: String,
+        val operationId: Long = 0L,
+    ) : FocusOverlayCommand
     data object Hide : FocusOverlayCommand
     data object None : FocusOverlayCommand
 }
@@ -26,9 +29,21 @@ enum class TemporaryAccessStartOutcome {
     STARTED,
     SESSION_NOT_RUNNING,
     FOCUS_GATE_ACTIVE,
+    OVERLAY_OPERATION_PENDING,
     OVERLAY_NOT_CONFIRMED_REMOVED,
+    OVERLAY_NOT_CONFIRMED_DRAWN,
+    FOREGROUND_NOT_CONFIRMED,
+    FOREGROUND_OBSERVATION_STALE,
+    CAPABILITIES_NOT_READY,
     TIMER_ALREADY_ACTIVE,
     STORAGE_FAILURE,
+}
+
+enum class OverlayRemovalConfirmationResult {
+    CONFIRMED,
+    OVERLAY_NOT_DRAWN,
+    STORAGE_FAILURE,
+    STALE_OPERATION,
 }
 
 data class FocusAccessTimerTick(
@@ -51,12 +66,23 @@ class FocusSessionController(
     private val engine = FocusEngine(ownPackageName)
     private val accessTimer = FocusAccessTimer()
     private var persistedCheckpoint: FocusSessionCheckpoint? = null
+    private var pendingOverlayCommand: FocusOverlayCommand? = null
+    private var currentGateTargetPackage: String? = null
+    private var currentGateOperationId: Long? = null
+    private var nextOverlayOperationId = 0L
+    private var currentGateRequiredVisibleOverlay = false
+    private var currentGateOverlayDrawConfirmed = false
+    /** Only a target/non-target classification is retained, never a package ID. */
+    private var foregroundIsSelectedTarget: Boolean? = null
+    private var foregroundObservedAtElapsedRealtimeMillis: Long? = null
 
     @Synchronized
     fun start(
         targetPackages: Set<String>,
         context: FocusSessionStartContext? = null,
     ): FocusSnapshot {
+        clearReleaseEvidence()
+        nextOverlayOperationId = 0L
         val configuredMinutes = runtimeStateStore.snapshot().accessDurationMinutes
         val checkpoint = if (repository != null) {
             val start = requireNotNull(context) { "Konteks waktu sesi wajib tersedia." }
@@ -238,6 +264,8 @@ class FocusSessionController(
         }
 
         persistedCheckpoint = restored
+        clearReleaseEvidence()
+        nextOverlayOperationId = 0L
         runtimeStateStore.restoreAccessDurationMinutes(checkpoint.accessDurationMinutes)
         engine.restoreSession(checkpoint.selectedTargetPackageIds, temporaryAccessActive)
         runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
@@ -247,15 +275,23 @@ class FocusSessionController(
     }
 
     @Synchronized
-    fun observeForegroundPackage(packageName: String): FocusSessionTransition {
+    fun observeForegroundPackage(
+        packageName: String,
+        nowElapsedRealtimeMillis: Long? = null,
+    ): FocusSessionTransition {
         val previous = engine.current()
         val current = engine.onForegroundPackage(packageName)
+        if (nowElapsedRealtimeMillis != null && nowElapsedRealtimeMillis >= 0L) {
+            foregroundIsSelectedTarget = packageName in current.targetPackages
+            foregroundObservedAtElapsedRealtimeMillis = nowElapsedRealtimeMillis
+        }
+
         val command = when {
             current.phase == FocusPhase.GATE_REQUIRED &&
                 current.lastTargetPackage != null &&
                 (previous.phase != FocusPhase.GATE_REQUIRED ||
                     previous.lastTargetPackage != current.lastTargetPackage) ->
-                FocusOverlayCommand.Show(current.lastTargetPackage)
+                newOverlayShowCommand(current.lastTargetPackage)
 
             previous.phase == FocusPhase.GATE_REQUIRED &&
                 current.phase != FocusPhase.GATE_REQUIRED ->
@@ -263,7 +299,141 @@ class FocusSessionController(
 
             else -> FocusOverlayCommand.None
         }
+
+        when (command) {
+            is FocusOverlayCommand.Show -> {
+                // Every new gate cycle needs fresh draw evidence, even when the
+                // same target package is entered again.
+                currentGateTargetPackage = command.targetPackage
+                currentGateOperationId = command.operationId
+                currentGateRequiredVisibleOverlay = true
+                currentGateOverlayDrawConfirmed = false
+                pendingOverlayCommand = command
+            }
+            FocusOverlayCommand.Hide -> pendingOverlayCommand = FocusOverlayCommand.Hide
+            FocusOverlayCommand.None -> Unit
+        }
         return FocusSessionTransition(current, command)
+    }
+
+    /**
+     * A real tap handled by Quran First's UI is the freshest positive signal
+     * that the app window is currently interactive. This never clears a gate,
+     * pending overlay operation, or a selected-target foreground state.
+     */
+    @Synchronized
+    fun recordAppForegroundForTimerRequest(nowElapsedRealtimeMillis: Long): Boolean {
+        val runtime = runtimeStateStore.snapshot()
+        if (nowElapsedRealtimeMillis < 0L ||
+            runtime.sessionStatus != FocusSessionRuntimeStatus.RUNNING ||
+            runtime.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED ||
+            pendingOverlayCommand != null ||
+            engine.current().phase != FocusPhase.FOCUSING
+        ) {
+            return false
+        }
+        foregroundIsSelectedTarget = false
+        foregroundObservedAtElapsedRealtimeMillis = nowElapsedRealtimeMillis
+        return true
+    }
+
+    /** Called after WindowManager.addView succeeds; attachment is not visibility. */
+    @Synchronized
+    fun confirmOverlayAttached(
+        targetPackage: String,
+        operationId: Long = 0L,
+    ): Boolean {
+        val command = FocusOverlayCommand.Show(targetPackage, operationId)
+        if (pendingOverlayCommand != command || !isOverlayCommandCurrent(command)) return false
+        val current = persistedCheckpoint
+        if (repository != null && current == null) {
+            markRuntimeLimited()
+            return false
+        }
+        if (current != null) {
+            val attached = current.copy(overlayStatus = BlockingOverlayRuntimeStatus.ATTACHED.name)
+            try {
+                repository?.saveActiveSession(attached)
+            } catch (_: Exception) {
+                markRuntimeLimited()
+                return false
+            }
+            persistedCheckpoint = attached
+        }
+        pendingOverlayCommand = null
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.ATTACHED)
+        return true
+    }
+
+    /**
+     * A frame-commit callback on API 29+ (or a post-OnDraw fallback on older
+     * supported versions) confirms an app-observable draw traversal for the
+     * attached overlay. It is not an attestation that every pixel reached the
+     * display or that another app is fully interactive.
+     */
+    @Synchronized
+    fun confirmOverlayDrawn(
+        targetPackage: String,
+        operationId: Long = 0L,
+    ): Boolean {
+        val current = engine.current()
+        if (currentGateOperationId != operationId ||
+            current.phase != FocusPhase.GATE_REQUIRED ||
+            current.lastTargetPackage != targetPackage ||
+            runtimeStateStore.snapshot().overlayStatus != BlockingOverlayRuntimeStatus.ATTACHED
+        ) return false
+
+        val checkpoint = persistedCheckpoint
+        if (repository != null && checkpoint == null) {
+            markRuntimeLimited()
+            return false
+        }
+        if (checkpoint != null) {
+            val drawn = checkpoint.copy(overlayStatus = BlockingOverlayRuntimeStatus.DRAW_CONFIRMED.name)
+            try {
+                repository?.saveActiveSession(drawn)
+            } catch (_: Exception) {
+                markRuntimeLimited()
+                return false
+            }
+            persistedCheckpoint = drawn
+        }
+        currentGateTargetPackage = targetPackage
+        currentGateRequiredVisibleOverlay = true
+        currentGateOverlayDrawConfirmed = true
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.DRAW_CONFIRMED)
+        return true
+    }
+
+    /** Persist confirmed removal before the release condition can be accepted. */
+    @Synchronized
+    fun confirmOverlayRemoved(): OverlayRemovalConfirmationResult {
+        if (pendingOverlayCommand != null && pendingOverlayCommand != FocusOverlayCommand.Hide) {
+            return OverlayRemovalConfirmationResult.STALE_OPERATION
+        }
+        val checkpoint = persistedCheckpoint
+        if (repository != null && checkpoint == null) {
+            markRuntimeLimited()
+            return OverlayRemovalConfirmationResult.STORAGE_FAILURE
+        }
+        if (checkpoint != null) {
+            val removed = checkpoint.copy(overlayStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED.name)
+            try {
+                repository?.saveActiveSession(removed)
+            } catch (_: Exception) {
+                markRuntimeLimited()
+                return OverlayRemovalConfirmationResult.STORAGE_FAILURE
+            }
+            persistedCheckpoint = removed
+        }
+        pendingOverlayCommand = null
+        runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+
+        if (currentGateRequiredVisibleOverlay && !currentGateOverlayDrawConfirmed) {
+            markRuntimeLimited()
+            return OverlayRemovalConfirmationResult.OVERLAY_NOT_DRAWN
+        }
+        return OverlayRemovalConfirmationResult.CONFIRMED
     }
 
     @Synchronized
@@ -298,6 +468,7 @@ class FocusSessionController(
         nowElapsedRealtimeMillis: Long,
         nowWallClockMillis: Long = System.currentTimeMillis(),
         currentBootCount: Int = persistedCheckpoint?.bootCount ?: 0,
+        requiredCapabilitiesReady: Boolean = false,
     ): TemporaryAccessStartOutcome {
         val runtime = runtimeStateStore.snapshot()
         if (runtime.sessionStatus != FocusSessionRuntimeStatus.RUNNING) {
@@ -309,8 +480,27 @@ class FocusSessionController(
         if (engine.current().phase != FocusPhase.FOCUSING) {
             return TemporaryAccessStartOutcome.FOCUS_GATE_ACTIVE
         }
+        if (pendingOverlayCommand != null) {
+            return TemporaryAccessStartOutcome.OVERLAY_OPERATION_PENDING
+        }
         if (runtime.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED) {
             return TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_REMOVED
+        }
+        if (currentGateRequiredVisibleOverlay && !currentGateOverlayDrawConfirmed) {
+            return TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_DRAWN
+        }
+        if (!requiredCapabilitiesReady) {
+            return TemporaryAccessStartOutcome.CAPABILITIES_NOT_READY
+        }
+        val foregroundAt = foregroundObservedAtElapsedRealtimeMillis
+            ?: return TemporaryAccessStartOutcome.FOREGROUND_NOT_CONFIRMED
+        if (foregroundIsSelectedTarget != false) {
+            return TemporaryAccessStartOutcome.FOREGROUND_NOT_CONFIRMED
+        }
+        if (nowElapsedRealtimeMillis < foregroundAt ||
+            nowElapsedRealtimeMillis - foregroundAt > FOREGROUND_OBSERVATION_MAX_AGE_MILLIS
+        ) {
+            return TemporaryAccessStartOutcome.FOREGROUND_OBSERVATION_STALE
         }
 
         val timerSnapshot = accessTimer.start(
@@ -343,6 +533,13 @@ class FocusSessionController(
         }
 
         engine.beginTemporaryAccess()
+        currentGateTargetPackage = null
+        currentGateOperationId = null
+        currentGateRequiredVisibleOverlay = false
+        currentGateOverlayDrawConfirmed = false
+        pendingOverlayCommand = null
+        foregroundIsSelectedTarget = null
+        foregroundObservedAtElapsedRealtimeMillis = null
         runtimeStateStore.updateAccessTimer(timerSnapshot.toRuntimeSnapshot())
         return TemporaryAccessStartOutcome.STARTED
     }
@@ -408,9 +605,16 @@ class FocusSessionController(
             focusSnapshot.phase == FocusPhase.GATE_REQUIRED &&
             focusSnapshot.lastTargetPackage != null
         ) {
-            FocusOverlayCommand.Show(focusSnapshot.lastTargetPackage)
+            newOverlayShowCommand(focusSnapshot.lastTargetPackage)
         } else {
             FocusOverlayCommand.None
+        }
+        if (overlayCommand is FocusOverlayCommand.Show) {
+            currentGateTargetPackage = overlayCommand.targetPackage
+            currentGateOperationId = overlayCommand.operationId
+            currentGateRequiredVisibleOverlay = true
+            currentGateOverlayDrawConfirmed = false
+            pendingOverlayCommand = overlayCommand
         }
         return FocusAccessTimerTick(
             snapshot = reconciliation.snapshot.toRuntimeSnapshot(),
@@ -425,7 +629,8 @@ class FocusSessionController(
         return when (command) {
             is FocusOverlayCommand.Show ->
                 snapshot.phase == FocusPhase.GATE_REQUIRED &&
-                    snapshot.lastTargetPackage == command.targetPackage
+                    snapshot.lastTargetPackage == command.targetPackage &&
+                    currentGateOperationId == command.operationId
             FocusOverlayCommand.Hide -> snapshot.phase == FocusPhase.FOCUSING
             FocusOverlayCommand.None -> false
         }
@@ -474,6 +679,7 @@ class FocusSessionController(
         if (clearPersistedSession) {
             repository?.deleteActiveSession()
             persistedCheckpoint = null
+            clearReleaseEvidence()
         }
         val runtimeStatus = runtimeStateStore.snapshot().sessionStatus
         val timerSnapshot = accessTimer.snapshot()
@@ -489,7 +695,24 @@ class FocusSessionController(
         return engine.stop()
     }
 
+    private fun newOverlayShowCommand(targetPackage: String): FocusOverlayCommand.Show {
+        val command = FocusOverlayCommand.Show(targetPackage, nextOverlayOperationId)
+        nextOverlayOperationId += 1L
+        return command
+    }
+
+    private fun clearReleaseEvidence() {
+        pendingOverlayCommand = null
+        currentGateTargetPackage = null
+        currentGateOperationId = null
+        currentGateRequiredVisibleOverlay = false
+        currentGateOverlayDrawConfirmed = false
+        foregroundIsSelectedTarget = null
+        foregroundObservedAtElapsedRealtimeMillis = null
+    }
+
     private fun failClosed(checkpoint: FocusSessionCheckpoint) {
+        clearReleaseEvidence()
         accessTimer.restoreInterrupted(checkpoint.accessDurationMinutes)
         engine.markRuntimeLimited()
         runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
@@ -540,6 +763,7 @@ class FocusSessionController(
         )
 
     companion object {
+        private const val FOREGROUND_OBSERVATION_MAX_AGE_MILLIS = 5_000L
         private const val SESSION_RUNNING = "RUNNING"
         private const val SESSION_LIMITED = "LIMITED"
         private const val WALL_CLOCK_CHECKPOINT_INTERVAL_MILLIS = 15_000L

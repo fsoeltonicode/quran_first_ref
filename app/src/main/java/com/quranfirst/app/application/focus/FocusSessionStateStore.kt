@@ -14,6 +14,7 @@ enum class FocusSessionRuntimeStatus {
 enum class BlockingOverlayRuntimeStatus {
     NOT_ATTACHED,
     ATTACHED,
+    DRAW_CONFIRMED,
     FAILED,
     UNKNOWN,
 }
@@ -34,7 +35,10 @@ data class FocusTimerRuntimeSnapshot(
 data class FocusSessionRuntimeSnapshot(
     val sessionStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val overlayStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
+    /** Duration captured by the current session (or the next session while stopped). */
     val accessDurationMinutes: Int = 15,
+    /** User-configured preference, kept separate while an older session is restored. */
+    val configuredAccessDurationMinutes: Int = 15,
     val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
 )
 
@@ -53,7 +57,19 @@ class FocusSessionStateStore {
     fun snapshot(): FocusSessionRuntimeSnapshot = currentSnapshot
 
     fun updateSessionStatus(status: FocusSessionRuntimeStatus) {
-        update { it.copy(sessionStatus = status) }
+        update { current ->
+            if (status == FocusSessionRuntimeStatus.STOPPED) {
+                current.copy(
+                    sessionStatus = status,
+                    accessDurationMinutes = current.configuredAccessDurationMinutes,
+                    accessTimerSnapshot = current.accessTimerSnapshot.copy(
+                        durationMinutes = current.configuredAccessDurationMinutes,
+                    ),
+                )
+            } else {
+                current.copy(sessionStatus = status)
+            }
+        }
     }
 
     fun updateOverlayStatus(status: BlockingOverlayRuntimeStatus) {
@@ -81,8 +97,31 @@ class FocusSessionStateStore {
     }
 
     /**
-     * The feasibility prototype keeps this preference in process memory only.
-     * It can be changed only when the user-started Focus service is stopped.
+     * Loads the user preference. While a session is active, update only the
+     * configured value; the running session keeps its checkpointed duration.
+     */
+    fun restoreConfiguredAccessDurationMinutes(minutes: Int) {
+        require(minutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
+            "Durasi akses tidak didukung."
+        }
+        update { current ->
+            val configured = current.copy(configuredAccessDurationMinutes = minutes)
+            if (current.sessionStatus == FocusSessionRuntimeStatus.STOPPED &&
+                current.accessTimerSnapshot.status != FocusTimerRuntimeStatus.ACTIVE
+            ) {
+                configured.copy(
+                    accessDurationMinutes = minutes,
+                    accessTimerSnapshot = current.accessTimerSnapshot.copy(durationMinutes = minutes),
+                )
+            } else {
+                configured
+            }
+        }
+    }
+
+    /**
+     * The configured value is updated only after its local persistence succeeds.
+     * The active session's captured duration is never changed by a preference write.
      */
     fun updateAccessDurationMinutes(minutes: Int): Boolean {
         require(minutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
@@ -98,6 +137,7 @@ class FocusSessionStateStore {
                 accepted = true
                 current.copy(
                     accessDurationMinutes = minutes,
+                    configuredAccessDurationMinutes = minutes,
                     accessTimerSnapshot = current.accessTimerSnapshot.copy(
                         durationMinutes = minutes,
                     ),

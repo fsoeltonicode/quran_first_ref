@@ -91,6 +91,8 @@ class QuranFirstApplication : Application() {
             worker = applicationWorker,
             allowTimerTest = BuildConfig.DEBUG,
             diagnosticEventSink = { event -> focusDeviceTestJournal.record(event.code, event.status, event.detail) },
+            accessDurationPreferences = focusPreferencesStore,
+            focusSessionController = focusSessionController,
         )
     }
 

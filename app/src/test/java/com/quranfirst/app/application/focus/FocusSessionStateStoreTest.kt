@@ -81,4 +81,30 @@ class FocusSessionStateStoreTest {
         assertEquals(15, store.snapshot().accessDurationMinutes)
     }
 
+    @Test
+    fun restoredConfiguredPreferenceDoesNotOverwriteAnActiveSessionDuration() {
+        val store = FocusSessionStateStore()
+        assertTrue(store.updateAccessDurationMinutes(5))
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+        store.restoreAccessDurationMinutes(30)
+
+        store.restoreConfiguredAccessDurationMinutes(10)
+
+        assertEquals(30, store.snapshot().accessDurationMinutes)
+        assertEquals(10, store.snapshot().configuredAccessDurationMinutes)
+    }
+
+    @Test
+    fun stoppedSessionReturnsToThePersistedConfiguredDuration() {
+        val store = FocusSessionStateStore()
+        assertTrue(store.updateAccessDurationMinutes(5))
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+        store.restoreAccessDurationMinutes(30)
+
+        store.updateSessionStatus(FocusSessionRuntimeStatus.STOPPED)
+
+        assertEquals(5, store.snapshot().accessDurationMinutes)
+        assertEquals(5, store.snapshot().accessTimerSnapshot.durationMinutes)
+    }
+
 }

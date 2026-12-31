@@ -7,7 +7,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+import com.quranfirst.app.application.focus.FocusAccessDurationPreferences
 
 private val Context.quranFirstPreferences by preferencesDataStore(
     name = "quran_first_preferences",
@@ -17,7 +20,7 @@ private val Context.quranFirstPreferences by preferencesDataStore(
  * DataStore contains only non-sensitive preferences. Active Focus session
  * records and selected package identifiers belong in encrypted Room.
  */
-class FocusPreferencesStore(context: Context) {
+class FocusPreferencesStore(context: Context) : FocusAccessDurationPreferences {
     private val dataStore = context.applicationContext.quranFirstPreferences
     private val accessDurationKey = intPreferencesKey("focus_access_duration_minutes")
     private val handledUserStopExitTimestampKey = longPreferencesKey("handled_user_stop_exit_timestamp")
@@ -55,6 +58,13 @@ class FocusPreferencesStore(context: Context) {
         dataStore.edit { preferences ->
             preferences[accessDurationKey] = minutes
         }
+    }
+
+    override fun loadAccessDurationMinutes(): Int =
+        runBlocking { accessDurationMinutes.first() }
+
+    override fun saveAccessDurationMinutes(minutes: Int) {
+        runBlocking { setAccessDurationMinutes(minutes) }
     }
 
     companion object {

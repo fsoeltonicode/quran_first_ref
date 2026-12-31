@@ -6,10 +6,12 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -34,15 +36,30 @@ internal class BlockingOverlayHost(context: Context) {
         appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
     private var rootView: TouchConsumingFrameLayout? = null
+    private var drawObserver: ViewTreeObserver.OnDrawListener? = null
+    private val pendingDrawCallbacks = mutableListOf<() -> Unit>()
+    private var drawConfirmedForCurrentView = false
+    private var drawGeneration = 0L
 
-    fun show(displayName: String): OverlayOperationResult {
+    fun show(
+        displayName: String,
+        onDrawConfirmed: () -> Unit,
+    ): OverlayOperationResult {
         if (!Settings.canDrawOverlays(appContext)) {
             return OverlayOperationResult.PERMISSION_MISSING
         }
 
         val existing = rootView
         if (existing != null) {
+            // A new gate cycle or changed target requires a fresh draw pass;
+            // an earlier frame must never be reused as visibility evidence.
+            drawGeneration += 1L
+            removeDrawObserver(existing)
+            drawConfirmedForCurrentView = false
+            pendingDrawCallbacks.clear()
             updateContent(existing, displayName)
+            pendingDrawCallbacks += onDrawConfirmed
+            installDrawObserver(existing, drawGeneration)
             return OverlayOperationResult.ALREADY_ATTACHED
         }
 
@@ -51,7 +68,10 @@ internal class BlockingOverlayHost(context: Context) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
         updateContent(view, displayName)
-
+        drawGeneration += 1L
+        drawConfirmedForCurrentView = false
+        pendingDrawCallbacks.clear()
+        pendingDrawCallbacks += onDrawConfirmed
         val params = WindowManager.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -66,10 +86,15 @@ internal class BlockingOverlayHost(context: Context) {
         return try {
             windowManager.addView(view, params)
             rootView = view
+            installDrawObserver(view, drawGeneration)
             OverlayOperationResult.ATTACHED
         } catch (_: SecurityException) {
+            removeDrawObserver(view)
+            pendingDrawCallbacks.clear()
             OverlayOperationResult.PERMISSION_MISSING
         } catch (_: Exception) {
+            removeDrawObserver(view)
+            pendingDrawCallbacks.clear()
             OverlayOperationResult.FAILED
         }
     }
@@ -78,11 +103,82 @@ internal class BlockingOverlayHost(context: Context) {
         val existing = rootView ?: return OverlayOperationResult.ALREADY_REMOVED
         return try {
             windowManager.removeViewImmediate(existing)
+            drawGeneration += 1L
             rootView = null
+            removeDrawObserver(existing)
+            pendingDrawCallbacks.clear()
+            drawConfirmedForCurrentView = false
             OverlayOperationResult.REMOVED
         } catch (_: Exception) {
             OverlayOperationResult.FAILED
         }
+    }
+
+    private fun installDrawObserver(
+        view: TouchConsumingFrameLayout,
+        generation: Long,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // API 29+ can confirm that a rendered frame was committed to the
+            // surface, which is stronger than addView or an OnDraw callback.
+            view.viewTreeObserver.registerFrameCommitCallback {
+                confirmDrawTraversal(view, generation)
+            }
+        } else {
+            // Older supported Android versions expose only a pre-draw signal.
+            // Posting back to the UI queue ensures the current traversal returns
+            // before we publish this best-available app-level evidence.
+            val listener = object : ViewTreeObserver.OnDrawListener {
+                private var callbackPosted = false
+
+                override fun onDraw() {
+                    if (callbackPosted ||
+                        !view.isAttachedToWindow ||
+                        !view.isShown ||
+                        view.width <= 0 ||
+                        view.height <= 0
+                    ) return
+
+                    callbackPosted = true
+                    view.post { confirmDrawTraversal(view, generation) }
+                }
+            }
+            drawObserver = listener
+            view.viewTreeObserver.addOnDrawListener(listener)
+        }
+        view.invalidate()
+    }
+
+    private fun confirmDrawTraversal(
+        view: TouchConsumingFrameLayout,
+        generation: Long,
+    ) {
+        // Frame-commit callbacks cannot be unregistered; stale callbacks from
+        // an earlier target must never confirm a later gate cycle.
+        if (generation != drawGeneration) return
+        if (rootView !== view ||
+            !view.isAttachedToWindow ||
+            !view.isShown ||
+            view.width <= 0 ||
+            view.height <= 0
+        ) {
+            removeDrawObserver(view)
+            pendingDrawCallbacks.clear()
+            return
+        }
+
+        drawConfirmedForCurrentView = true
+        removeDrawObserver(view)
+        val callbacks = pendingDrawCallbacks.toList()
+        pendingDrawCallbacks.clear()
+        callbacks.forEach { callback -> runCatching { callback() } }
+    }
+
+    private fun removeDrawObserver(view: View) {
+        val listener = drawObserver ?: return
+        val observer = view.viewTreeObserver
+        if (observer.isAlive) observer.removeOnDrawListener(listener)
+        drawObserver = null
     }
 
     private fun updateContent(root: FrameLayout, displayName: String) {

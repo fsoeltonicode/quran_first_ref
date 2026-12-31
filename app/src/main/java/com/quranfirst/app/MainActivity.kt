@@ -71,7 +71,11 @@ class MainActivity : ComponentActivity() {
                     onStartFocusSession = ::requestStartFocusSession,
                     onStopFocusSession = coordinator::stopFocusSession,
                     onAccessDurationChanged = coordinator::setAccessDurationMinutes,
-                    onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
+                    onTimerTest = {
+                        coordinator.simulateQualifiedActivityForTimerTest(
+                            android.os.SystemClock.elapsedRealtime(),
+                        )
+                    },
                     showTimerTestControls = BuildConfig.DEBUG,
                     onExport = coordinator::exportDiagnostic,
                     onOpenDeviceTestReport = { startActivity(Intent(this@MainActivity, DeviceTestReportActivity::class.java)) },

@@ -739,6 +739,113 @@ class FocusPrototypeCoordinatorTest {
         assertFalse(snapshot.events.toString().contains("com.whatsapp"))
     }
 
+
+    @Test
+    fun persistedDurationIsLoadedBeforeThePreferenceBecomesReady() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val preferences = FakeAccessDurationPreferences(savedMinutes = 30)
+        val store = FocusSessionStateStore()
+        val coordinator = FocusPrototypeCoordinator(
+            gateway = FakeGateway(),
+            sessionStateStore = store,
+            worker = Executor { command -> queuedTasks += command },
+            accessDurationPreferences = preferences,
+        )
+
+        assertFalse(coordinator.state().accessDurationPreferenceReady)
+        assertEquals(15, store.snapshot().accessDurationMinutes)
+        assertEquals(1, queuedTasks.size)
+
+        queuedTasks.single().run()
+
+        assertTrue(coordinator.state().accessDurationPreferenceReady)
+        assertEquals(30, store.snapshot().accessDurationMinutes)
+        assertEquals(30, coordinator.state().accessDurationMinutes)
+    }
+
+    @Test
+    fun durationPreferenceIsPersistedBeforeRuntimeStateChanges() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val preferences = FakeAccessDurationPreferences(savedMinutes = 15)
+        val store = FocusSessionStateStore()
+        val coordinator = FocusPrototypeCoordinator(
+            gateway = FakeGateway(),
+            sessionStateStore = store,
+            worker = Executor { command -> queuedTasks += command },
+            accessDurationPreferences = preferences,
+        )
+        queuedTasks.removeAt(0).run()
+
+        coordinator.setAccessDurationMinutes(10)
+
+        assertEquals(15, store.snapshot().accessDurationMinutes)
+        assertTrue(coordinator.state().accessDurationPreferenceSaving)
+        assertEquals(1, queuedTasks.size)
+        queuedTasks.removeAt(0).run()
+
+        assertEquals(10, preferences.savedMinutes)
+        assertEquals(10, store.snapshot().accessDurationMinutes)
+        assertEquals(10, store.snapshot().configuredAccessDurationMinutes)
+        assertFalse(coordinator.state().accessDurationPreferenceSaving)
+    }
+
+    @Test
+    fun failedDurationSaveLeavesPreviousRuntimePreferenceUntouched() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val preferences = FakeAccessDurationPreferences(savedMinutes = 15, failSave = true)
+        val store = FocusSessionStateStore()
+        val coordinator = FocusPrototypeCoordinator(
+            gateway = FakeGateway(),
+            sessionStateStore = store,
+            worker = Executor { command -> queuedTasks += command },
+            accessDurationPreferences = preferences,
+        )
+        queuedTasks.removeAt(0).run()
+
+        coordinator.setAccessDurationMinutes(30)
+        queuedTasks.removeAt(0).run()
+
+        assertEquals(15, store.snapshot().accessDurationMinutes)
+        assertEquals(15, store.snapshot().configuredAccessDurationMinutes)
+        assertEquals(15, preferences.savedMinutes)
+        assertFalse(coordinator.state().accessDurationPreferenceSaving)
+        assertTrue(coordinator.state().accessTimerMessage.contains("gagal disimpan"))
+    }
+
+    @Test
+    fun preferenceReadFailureKeepsThePreferenceNotReady() {
+        val queuedTasks = mutableListOf<Runnable>()
+        val preferences = FakeAccessDurationPreferences(failLoad = true)
+        val coordinator = FocusPrototypeCoordinator(
+            gateway = FakeGateway(),
+            sessionStateStore = FocusSessionStateStore(),
+            worker = Executor { command -> queuedTasks += command },
+            accessDurationPreferences = preferences,
+        )
+
+        queuedTasks.single().run()
+
+        assertFalse(coordinator.state().accessDurationPreferenceReady)
+        assertFalse(coordinator.state().canChangeAccessDuration)
+        assertTrue(coordinator.state().accessTimerMessage.contains("gagal dibaca"))
+    }
+
+    private class FakeAccessDurationPreferences(
+        var savedMinutes: Int = 15,
+        private val failLoad: Boolean = false,
+        private val failSave: Boolean = false,
+    ) : FocusAccessDurationPreferences {
+        override fun loadAccessDurationMinutes(): Int {
+            check(!failLoad)
+            return savedMinutes
+        }
+
+        override fun saveAccessDurationMinutes(minutes: Int) {
+            check(!failSave)
+            savedMinutes = minutes
+        }
+    }
+
     private class FakeGateway(
         private val capabilities: FocusPrototypeCapabilities =
             FocusPrototypeCapabilities(false, false),

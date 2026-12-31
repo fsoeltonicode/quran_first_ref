@@ -21,6 +21,7 @@ import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.application.focus.BlockingOverlayRuntimeStatus
 import com.quranfirst.app.application.focus.FocusOverlayCommand
 import com.quranfirst.app.application.focus.FocusSessionController
+import com.quranfirst.app.application.focus.OverlayRemovalConfirmationResult
 import com.quranfirst.app.application.focus.FocusSessionRestoreOutcome
 import com.quranfirst.app.application.focus.FocusSessionStartContext
 import com.quranfirst.app.application.focus.FocusSessionRuntimeStatus
@@ -330,6 +331,7 @@ class FocusSessionService : Service() {
                 nowElapsedRealtimeMillis = SystemClock.elapsedRealtime(),
                 nowWallClockMillis = System.currentTimeMillis(),
                 currentBootCount = bootCount,
+                requiredCapabilitiesReady = true,
             )
         ) {
             TemporaryAccessStartOutcome.STARTED -> {
@@ -345,8 +347,18 @@ class FocusSessionService : Service() {
                 updateNotification("Timer tidak dimulai: sesi fokus tidak aktif.")
             TemporaryAccessStartOutcome.FOCUS_GATE_ACTIVE ->
                 updateNotification("Timer tidak dimulai: gerbang fokus belum terlepas. Kembali ke Quran First setelah aplikasi target ditinggalkan.")
+            TemporaryAccessStartOutcome.OVERLAY_OPERATION_PENDING ->
+                updateNotification("Timer tidak dimulai: operasi gerbang fokus masih diproses.")
             TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_REMOVED ->
                 updateNotification("Timer tidak dimulai: pelepasan overlay belum dapat dipastikan.")
+            TemporaryAccessStartOutcome.OVERLAY_NOT_CONFIRMED_DRAWN ->
+                transitionToLimited("Timer tidak dimulai: overlay target belum pernah terkonfirmasi selesai digambar sebelum dilepas.")
+            TemporaryAccessStartOutcome.FOREGROUND_NOT_CONFIRMED ->
+                updateNotification("Timer tidak dimulai: aplikasi target atau status foreground belum dapat dipastikan.")
+            TemporaryAccessStartOutcome.FOREGROUND_OBSERVATION_STALE ->
+                updateNotification("Timer tidak dimulai: bukti foreground sudah kedaluwarsa. Kembali ke Quran First lalu coba ulang.")
+            TemporaryAccessStartOutcome.CAPABILITIES_NOT_READY ->
+                updateNotification("Timer tidak dimulai: izin Usage Access atau overlay belum terkonfirmasi.")
             TemporaryAccessStartOutcome.TIMER_ALREADY_ACTIVE ->
                 updateNotification("Timer akses sudah aktif. Timer tidak dapat dijeda atau diperpanjang.")
             TemporaryAccessStartOutcome.STORAGE_FAILURE ->
@@ -382,7 +394,7 @@ class FocusSessionService : Service() {
         when (val command = tick.overlayCommand) {
             is FocusOverlayCommand.Show -> {
                 updateNotification("Waktu akses habis. Gerbang fokus sedang diaktifkan kembali.")
-                mainHandler.post { applyOverlayShow(command.targetPackage) }
+                mainHandler.post { applyOverlayShow(command) }
             }
             FocusOverlayCommand.Hide,
             FocusOverlayCommand.None -> {
@@ -466,7 +478,18 @@ class FocusSessionService : Service() {
                             )
                             return@monitor
                         }
-                        stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
+                        when (controller.confirmOverlayRemoved()) {
+                            OverlayRemovalConfirmationResult.CONFIRMED -> Unit
+                            else -> {
+                                controller.markRuntimeLimited()
+                                stateStore.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
+                                finishRecoveryFailure(
+                                    generation,
+                                    "Pemulihan dibatasi: status penghapusan overlay lama atau bukti tampilnya tidak dapat dipastikan.",
+                                )
+                                return@monitor
+                            }
+                        }
                         targetPackages = controller.current().targetPackages
                         targetDisplayNames = targetPackages.associateWith { "Aplikasi pilihan" }
                         sessionStartMillis = controller.currentSessionStartedAtWallClockMillis() ?: 0L
@@ -576,9 +599,9 @@ class FocusSessionService : Service() {
     }
 
     private fun applyRecoveredForegroundObservation(packageForController: String) {
-        val transition = controller.observeForegroundPackage(packageForController)
+        val transition = controller.observeForegroundPackage(packageForController, SystemClock.elapsedRealtime())
         when (val command = transition.overlayCommand) {
-            is FocusOverlayCommand.Show -> mainHandler.post { applyOverlayShow(command.targetPackage) }
+            is FocusOverlayCommand.Show -> mainHandler.post { applyOverlayShow(command) }
             FocusOverlayCommand.Hide -> mainHandler.post { applyOverlayHide() }
             FocusOverlayCommand.None -> Unit
         }
@@ -654,12 +677,12 @@ class FocusSessionService : Service() {
                 }
                 if (!isNewEvent) continue
 
-                val transition = controller.observeForegroundPackage(packageForController)
+                val transition = controller.observeForegroundPackage(packageForController, SystemClock.elapsedRealtime())
                 when (val command = transition.overlayCommand) {
                     is FocusOverlayCommand.Show -> {
                         val displayName = currentTargetDisplayNames[command.targetPackage] ?: "Aplikasi pilihan"
                         updateNotification(TargetAppPresentation.pendingMessage(displayName))
-                        mainHandler.post { applyOverlayShow(command.targetPackage) }
+                        mainHandler.post { applyOverlayShow(command) }
                     }
                     FocusOverlayCommand.Hide -> {
                         mainHandler.post { applyOverlayHide() }
@@ -731,21 +754,45 @@ class FocusSessionService : Service() {
         }
     }
 
-    private fun applyOverlayShow(targetPackage: String) {
-        if (!sessionRunning ||
-            !controller.isOverlayCommandCurrent(FocusOverlayCommand.Show(targetPackage))
-        ) {
+    private fun applyOverlayShow(command: FocusOverlayCommand.Show) {
+        val targetPackage = command.targetPackage
+        if (!sessionRunning || !controller.isOverlayCommandCurrent(command)) {
             return
         }
 
         val displayName = targetDisplayNames[targetPackage] ?: "Aplikasi pilihan"
-        val result = runCatching { overlayHost.show(displayName) }
-            .getOrElse { OverlayOperationResult.FAILED }
+        val result = runCatching {
+            overlayHost.show(displayName) {
+                monitorHandler.post {
+                    val drawn = controller.confirmOverlayDrawn(targetPackage, command.operationId)
+                    if (!drawn &&
+                        (controller.isOverlayCommandCurrent(command) ||
+                            stateStore.snapshot().sessionStatus == FocusSessionRuntimeStatus.LIMITED)
+                    ) {
+                        mainHandler.post {
+                            transitionToLimited("Status gerbang fokus tidak dapat dikonfirmasi setelah proses gambar. Sesi masuk status terbatas.")
+                        }
+                    }
+                }
+            }
+        }.getOrElse { OverlayOperationResult.FAILED }
         when (result) {
             OverlayOperationResult.ATTACHED,
             OverlayOperationResult.ALREADY_ATTACHED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.ATTACHED)
-                updateNotification(TargetAppPresentation.notificationMessage(displayName))
+                monitorHandler.post {
+                    val attached = controller.confirmOverlayAttached(targetPackage, command.operationId)
+                    if (!attached) {
+                        if (controller.isOverlayCommandCurrent(command) ||
+                            stateStore.snapshot().sessionStatus == FocusSessionRuntimeStatus.LIMITED
+                        ) {
+                            mainHandler.post {
+                                transitionToLimited("Status pemasangan gerbang fokus tidak dapat disimpan atau sudah tidak berlaku.")
+                            }
+                        }
+                    } else {
+                        updateNotification(TargetAppPresentation.notificationMessage(displayName))
+                    }
+                }
             }
             OverlayOperationResult.PERMISSION_MISSING ->
                 transitionToLimited("Izin overlay tidak tersedia. Sesi masuk status terbatas.")
@@ -765,8 +812,24 @@ class FocusSessionService : Service() {
         when (result) {
             OverlayOperationResult.REMOVED,
             OverlayOperationResult.ALREADY_REMOVED -> {
-                stateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
-                updateNotification("Gerbang fokus ditutup. Pemantauan lokal tetap aktif.")
+                monitorHandler.post {
+                    when (controller.confirmOverlayRemoved()) {
+                        OverlayRemovalConfirmationResult.CONFIRMED -> {
+                            updateNotification("Gerbang fokus ditutup dan status pelepasan disimpan. Pemantauan lokal tetap aktif.")
+                        }
+                        OverlayRemovalConfirmationResult.OVERLAY_NOT_DRAWN -> {
+                            mainHandler.post {
+                                transitionToLimited("Timer tidak dapat dimulai: overlay terpasang tetapi tidak pernah terkonfirmasi selesai digambar.")
+                            }
+                        }
+                        OverlayRemovalConfirmationResult.STORAGE_FAILURE,
+                        OverlayRemovalConfirmationResult.STALE_OPERATION -> {
+                            mainHandler.post {
+                                transitionToLimited("Status pelepasan gerbang fokus tidak dapat dipastikan. Sesi masuk status terbatas.")
+                            }
+                        }
+                    }
+                }
             }
             OverlayOperationResult.PERMISSION_MISSING,
             OverlayOperationResult.FAILED,

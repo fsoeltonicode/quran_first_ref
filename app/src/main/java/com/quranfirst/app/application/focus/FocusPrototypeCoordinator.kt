@@ -99,6 +99,8 @@ data class FocusPrototypeUiState(
     val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
     val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
     val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
+    val accessDurationPreferenceReady: Boolean = true,
+    val accessDurationPreferenceSaving: Boolean = false,
     val accessTimerMessage: String = "Timer belum dimulai.",
     val targetAppsLoading: Boolean = false,
     val targetAppsMessage: String = "Belum ada aplikasi dipilih. Tekan Tambah aplikasi untuk memilih.",
@@ -131,6 +133,8 @@ data class FocusPrototypeUiState(
             usageAccessGranted &&
             overlayPermissionGranted &&
             selectedTargetPackages.isNotEmpty() &&
+            accessDurationPreferenceReady &&
+            !accessDurationPreferenceSaving &&
             focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
             focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING &&
             !(focusSessionRuntimeStatus == FocusSessionRuntimeStatus.LIMITED &&
@@ -138,6 +142,8 @@ data class FocusPrototypeUiState(
 
     val focusSessionEligibilityMessage: String
         get() = when {
+            !accessDurationPreferenceReady -> "Pengaturan durasi akses belum berhasil dibaca. Sesi belum dapat dimulai."
+            accessDurationPreferenceSaving -> "Menyimpan durasi akses. Tunggu hingga penyimpanan selesai."
             targetAppPickerOpen -> "Tutup daftar aplikasi sebelum memulai sesi fokus uji."
             targetAppsLoading -> "Sedang memuat daftar aplikasi pilihan. Sesi dapat dimulai setelah selesai."
             focusSessionRuntimeStatus == FocusSessionRuntimeStatus.LIMITED &&
@@ -153,7 +159,9 @@ data class FocusPrototypeUiState(
         }
 
     val canChangeAccessDuration: Boolean
-        get() = focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STOPPED &&
+        get() = accessDurationPreferenceReady &&
+            !accessDurationPreferenceSaving &&
+            focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STOPPED &&
             accessTimerSnapshot.status != FocusTimerRuntimeStatus.ACTIVE
 
     val accessDurationOptions: List<Int>
@@ -177,6 +185,8 @@ class FocusPrototypeCoordinator(
     private val worker: Executor = Executor { command -> command.run() },
     private val allowTimerTest: Boolean = false,
     private val diagnosticEventSink: (FocusDiagnosticEvent) -> Unit = {},
+    private val accessDurationPreferences: FocusAccessDurationPreferences? = null,
+    private val focusSessionController: FocusSessionController? = null,
 ) {
     private val lock = Any()
     private val observers = CopyOnWriteArraySet<(FocusPrototypeUiState) -> Unit>()
@@ -192,7 +202,12 @@ class FocusPrototypeCoordinator(
         focusOverlayRuntimeStatus = sessionStateStore.snapshot().overlayStatus,
         accessDurationMinutes = sessionStateStore.snapshot().accessDurationMinutes,
         accessTimerSnapshot = sessionStateStore.snapshot().accessTimerSnapshot,
-        accessTimerMessage = timerMessage(sessionStateStore.snapshot().accessTimerSnapshot),
+        accessDurationPreferenceReady = accessDurationPreferences == null,
+        accessTimerMessage = if (accessDurationPreferences == null) {
+            timerMessage(sessionStateStore.snapshot().accessTimerSnapshot)
+        } else {
+            "Memuat pengaturan durasi akses dari penyimpanan lokal."
+        },
     )
 
     @Suppress("unused")
@@ -217,6 +232,35 @@ class FocusPrototypeCoordinator(
                 accessTimerSnapshot = runtime.accessTimerSnapshot,
                 accessTimerMessage = timerMessage(runtime.accessTimerSnapshot),
             )
+        }
+    }
+
+    init {
+        accessDurationPreferences?.let { preferences ->
+            worker.execute {
+                try {
+                    val minutes = preferences.loadAccessDurationMinutes()
+                    require(minutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
+                        "Durasi akses tersimpan tidak valid."
+                    }
+                    sessionStateStore.restoreConfiguredAccessDurationMinutes(minutes)
+                    updateState {
+                        it.copy(
+                            accessDurationPreferenceReady = true,
+                            accessDurationPreferenceSaving = false,
+                            accessTimerMessage = timerMessage(sessionStateStore.snapshot().accessTimerSnapshot),
+                        )
+                    }
+                } catch (_: Exception) {
+                    updateState {
+                        it.copy(
+                            accessDurationPreferenceReady = false,
+                            accessDurationPreferenceSaving = false,
+                            accessTimerMessage = "Pengaturan durasi akses gagal dibaca. Mulai sesi dinonaktifkan demi keamanan.",
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -286,14 +330,65 @@ class FocusPrototypeCoordinator(
         targetAppSelectionCoordinator.setTargetAppSelected(packageName, selected)
 
     fun setAccessDurationMinutes(minutes: Int) {
-        if (sessionStateStore.updateAccessDurationMinutes(minutes)) {
-            recordDiagnosticEvent("FOCUS_TIMER_DURATION", "UPDATED", "Durasi akses diperbarui.")
+        if (minutes !in FocusAccessTimer.AVAILABLE_DURATION_MINUTES) {
+            updateState { it.copy(accessTimerMessage = "Pilihan durasi akses tidak valid.") }
+            return
+        }
+        if (!state().canChangeAccessDuration) {
             updateState {
-                it.copy(accessTimerMessage = "Durasi akses " + minutes + " menit digunakan untuk sesi berikutnya.")
+                it.copy(
+                    accessTimerMessage = if (!it.accessDurationPreferenceReady) {
+                        "Pengaturan durasi belum siap. Perubahan tidak disimpan."
+                    } else {
+                        "Durasi hanya dapat diubah saat sesi fokus berhenti dan penyimpanan siap."
+                    },
+                )
             }
-        } else {
-            updateState {
-                it.copy(accessTimerMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.")
+            return
+        }
+
+        val preferences = accessDurationPreferences
+        if (preferences == null) {
+            if (sessionStateStore.updateAccessDurationMinutes(minutes)) {
+                recordDiagnosticEvent("FOCUS_TIMER_DURATION", "UPDATED", "Durasi akses diperbarui.")
+                updateState {
+                    it.copy(accessTimerMessage = "Durasi akses " + minutes + " menit digunakan untuk sesi berikutnya.")
+                }
+            } else {
+                updateState { it.copy(accessTimerMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.") }
+            }
+            return
+        }
+
+        synchronized(lock) {
+            if (currentState.accessDurationPreferenceSaving) return
+            currentState = currentState.copy(accessDurationPreferenceSaving = true)
+        }
+        updateState {
+            it.copy(
+                accessDurationPreferenceSaving = true,
+                accessTimerMessage = "Menyimpan durasi akses ke penyimpanan lokal.",
+            )
+        }
+        worker.execute {
+            try {
+                preferences.saveAccessDurationMinutes(minutes)
+                sessionStateStore.restoreConfiguredAccessDurationMinutes(minutes)
+                recordDiagnosticEvent("FOCUS_TIMER_DURATION", "PERSISTED", "Preferensi durasi akses tersimpan.")
+                updateState {
+                    it.copy(
+                        accessDurationPreferenceReady = true,
+                        accessDurationPreferenceSaving = false,
+                        accessTimerMessage = "Durasi akses " + minutes + " menit tersimpan untuk sesi berikutnya.",
+                    )
+                }
+            } catch (_: Exception) {
+                updateState {
+                    it.copy(
+                        accessDurationPreferenceSaving = false,
+                        accessTimerMessage = "Durasi gagal disimpan. Pilihan sebelumnya tetap digunakan.",
+                    )
+                }
             }
         }
     }
@@ -303,8 +398,20 @@ class FocusPrototypeCoordinator(
      * qualification shortcut. It exercises the same guarded controller path
      * while Quran reading/verification is not yet implemented.
      */
-    fun simulateQualifiedActivityForTimerTest() {
+    fun simulateQualifiedActivityForTimerTest(nowElapsedRealtimeMillis: Long? = null) {
         if (!allowTimerTest) return
+        val controller = focusSessionController
+        if (controller != null &&
+            (nowElapsedRealtimeMillis == null ||
+                !controller.recordAppForegroundForTimerRequest(nowElapsedRealtimeMillis))
+        ) {
+            updateState {
+                it.copy(
+                    accessTimerMessage = "Timer tidak diminta: Quran First belum dapat memastikan aplikasi ini berada di depan dan dapat menerima interaksi.",
+                )
+            }
+            return
+        }
         if (!state().canSimulateTemporaryAccess) {
             updateState {
                 it.copy(accessTimerMessage = "Simulasi belum tersedia: pastikan sesi aktif dan gerbang fokus sudah terlepas.")
@@ -491,6 +598,8 @@ class FocusPrototypeCoordinator(
         val overlayCleanupUnconfirmed =
             runtimeSnapshot.overlayStatus != BlockingOverlayRuntimeStatus.NOT_ATTACHED
         val outcome = when {
+            !current.accessDurationPreferenceReady || current.accessDurationPreferenceSaving ->
+                FocusSessionStartOutcome.Failed("Pengaturan durasi akses belum siap")
             runtimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 runtimeStatus == FocusSessionRuntimeStatus.STARTING ||
                 (runtimeStatus == FocusSessionRuntimeStatus.LIMITED && overlayCleanupUnconfirmed) ->
