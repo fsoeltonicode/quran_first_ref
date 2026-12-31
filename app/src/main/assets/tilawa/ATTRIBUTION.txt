@@ -29,3 +29,15 @@ IMPLEMENTATION NOTES
 - Source text and translation strings are not rewritten by the app.
 - This development integration is not a Tashih, scholarly text verification, or LPMQ distribution approval.
 - Before public distribution, confirm the applicable LPMQ review/Tashih and source-specific distribution requirements.
+
+TILAWA V6 LOCAL RECITATION ENGINE
+Upstream project: https://github.com/yazinsai/tilawa
+Android SDK: dev.tilawa:tilawa-android:3.1.0
+Model set: tilawa-v6-lite-int8@2 (stream encoder) and tilawa-v6-verifier-int8@2 (local acoustic verifier).
+Upstream model card: https://github.com/yazinsai/tilawa/blob/main/docs/model-card.md
+Upstream asset layout: https://github.com/yazinsai/tilawa/blob/main/docs/self-hosting.md
+The upstream model card declares MIT for both ONNX model weights.
+The packed reference ref-v6-45.json uses Tanzil Project Uthmani Quran text (CC-BY-3.0, https://tanzil.net) and quran-transcript 0.6.4 phonemization (MIT).
+The model and reference binaries are downloaded only by an explicit DEBUG feasibility build task and are not committed to this repository.
+Pinned sizes and SHA-256 values are documented in app/src/main/assets/tilawa/v6/README.md.
+Before any public or release distribution, preserve the upstream MIT license/notice text, Tanzil attribution, and verify all upstream source-dataset and redistribution obligations independently.
