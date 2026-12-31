@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import com.quranfirst.app.domain.verification.AudioChunk
-import com.quranfirst.app.domain.verification.VerificationAudioContract
+import com.quranfirst.app.application.verification.MicrophoneAudioChunk
+import com.quranfirst.app.application.verification.MicrophoneAudioSource
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
@@ -32,12 +32,12 @@ internal class AndroidMicrophoneAudioSource(
     context: Context,
     private val onRecordingStarted: () -> Unit,
     private val onAudioDuration: (Long) -> Unit,
-) {
+) : MicrophoneAudioSource {
     private val appContext = context.applicationContext
     private val stopRequested = AtomicBoolean(false)
     private val activeRecorder = AtomicReference<AudioRecord?>(null)
 
-    fun capture(): Flow<AudioChunk> = channelFlow {
+    override fun capture(): Flow<MicrophoneAudioChunk> = channelFlow {
         val captureJob = launch(Dispatchers.IO) {
             val pcmBuffer = ShortArray(CHUNK_SAMPLES)
             var recorder: AudioRecord? = null
@@ -93,7 +93,7 @@ internal class AndroidMicrophoneAudioSource(
                             val offsetMs = totalSamples * 1_000L / SAMPLE_RATE_HZ
                             try {
                                 send(
-                                    AudioChunk(
+                                    MicrophoneAudioChunk(
                                         sequenceNumber = sequenceNumber,
                                         offsetMs = offsetMs,
                                         samples = samples,
@@ -153,7 +153,7 @@ internal class AndroidMicrophoneAudioSource(
     }
 
     private companion object {
-        const val SAMPLE_RATE_HZ = VerificationAudioContract.SAMPLE_RATE_HZ
+        const val SAMPLE_RATE_HZ = 16_000
         const val CHUNK_DURATION_MS = 100
         const val CHUNK_SAMPLES = SAMPLE_RATE_HZ * CHUNK_DURATION_MS / 1_000
         const val BYTES_PER_SAMPLE = 2
