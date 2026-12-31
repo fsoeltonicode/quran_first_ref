@@ -541,7 +541,11 @@ private fun TilawaVerseCard(
             )
             if (liveWordIndex != null) {
                 Text(
-                    text = "Posisi AI • kata ke-$liveWordIndex dari ${referenceWords.size} (referensi Tilawa)",
+                    text = if (referenceWords.isNotEmpty()) {
+                        "Posisi AI • kata ke-$liveWordIndex dari ${referenceWords.size} (referensi Tilawa)"
+                    } else {
+                        "Posisi AI • kata ke-$liveWordIndex (referensi kata belum siap)"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
