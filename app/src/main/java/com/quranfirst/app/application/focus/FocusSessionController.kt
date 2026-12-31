@@ -16,7 +16,7 @@ sealed interface FocusOverlayCommand {
         val targetPackage: String,
         val operationId: Long = 0L,
     ) : FocusOverlayCommand
-    data object Hide : FocusOverlayCommand
+    data class Hide(val operationId: Long = 0L) : FocusOverlayCommand
     data object None : FocusOverlayCommand
 }
 
@@ -70,6 +70,8 @@ class FocusSessionController(
     private var currentGateTargetPackage: String? = null
     private var currentGateOperationId: Long? = null
     private var nextOverlayOperationId = 0L
+    private var currentHideOperationId: Long? = null
+    private var nextHideOperationId = 0L
     private var currentGateRequiredVisibleOverlay = false
     private var currentGateOverlayDrawConfirmed = false
     /** Only a target/non-target classification is retained, never a package ID. */
@@ -82,7 +84,6 @@ class FocusSessionController(
         context: FocusSessionStartContext? = null,
     ): FocusSnapshot {
         clearReleaseEvidence()
-        nextOverlayOperationId = 0L
         val configuredMinutes = runtimeStateStore.snapshot().accessDurationMinutes
         val checkpoint = if (repository != null) {
             val start = requireNotNull(context) { "Konteks waktu sesi wajib tersedia." }
@@ -265,7 +266,6 @@ class FocusSessionController(
 
         persistedCheckpoint = restored
         clearReleaseEvidence()
-        nextOverlayOperationId = 0L
         runtimeStateStore.restoreAccessDurationMinutes(checkpoint.accessDurationMinutes)
         engine.restoreSession(checkpoint.selectedTargetPackageIds, temporaryAccessActive)
         runtimeStateStore.updateAccessTimer(accessTimer.snapshot().toRuntimeSnapshot())
@@ -295,7 +295,7 @@ class FocusSessionController(
 
             previous.phase == FocusPhase.GATE_REQUIRED &&
                 current.phase != FocusPhase.GATE_REQUIRED ->
-                FocusOverlayCommand.Hide
+                newOverlayHideCommand()
 
             else -> FocusOverlayCommand.None
         }
@@ -310,7 +310,10 @@ class FocusSessionController(
                 currentGateOverlayDrawConfirmed = false
                 pendingOverlayCommand = command
             }
-            FocusOverlayCommand.Hide -> pendingOverlayCommand = FocusOverlayCommand.Hide
+            is FocusOverlayCommand.Hide -> {
+                currentHideOperationId = command.operationId
+                pendingOverlayCommand = command
+            }
             FocusOverlayCommand.None -> Unit
         }
         return FocusSessionTransition(current, command)
@@ -366,8 +369,8 @@ class FocusSessionController(
     }
 
     /**
-     * A frame-commit callback on API 29+ (or a post-OnDraw fallback on older
-     * supported versions) confirms an app-observable draw traversal for the
+     * A frame-commit callback on hardware-accelerated API 29+ (or a post-OnDraw
+     * fallback on older or software-rendered views) confirms an app-observable draw traversal for the
      * attached overlay. It is not an attestation that every pixel reached the
      * display or that another app is fully interactive.
      */
@@ -407,8 +410,15 @@ class FocusSessionController(
 
     /** Persist confirmed removal before the release condition can be accepted. */
     @Synchronized
-    fun confirmOverlayRemoved(): OverlayRemovalConfirmationResult {
-        if (pendingOverlayCommand != null && pendingOverlayCommand != FocusOverlayCommand.Hide) {
+    fun confirmOverlayRemoved(operationId: Long? = null): OverlayRemovalConfirmationResult {
+        val pending = pendingOverlayCommand
+        if (pending != null) {
+            val pendingHide = pending as? FocusOverlayCommand.Hide
+                ?: return OverlayRemovalConfirmationResult.STALE_OPERATION
+            if (operationId == null || pendingHide.operationId != operationId) {
+                return OverlayRemovalConfirmationResult.STALE_OPERATION
+            }
+        } else if (operationId != null && currentHideOperationId != operationId) {
             return OverlayRemovalConfirmationResult.STALE_OPERATION
         }
         val checkpoint = persistedCheckpoint
@@ -427,6 +437,7 @@ class FocusSessionController(
             persistedCheckpoint = removed
         }
         pendingOverlayCommand = null
+        currentHideOperationId = null
         runtimeStateStore.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
 
         if (currentGateRequiredVisibleOverlay && !currentGateOverlayDrawConfirmed) {
@@ -535,6 +546,7 @@ class FocusSessionController(
         engine.beginTemporaryAccess()
         currentGateTargetPackage = null
         currentGateOperationId = null
+        currentHideOperationId = null
         currentGateRequiredVisibleOverlay = false
         currentGateOverlayDrawConfirmed = false
         pendingOverlayCommand = null
@@ -631,7 +643,9 @@ class FocusSessionController(
                 snapshot.phase == FocusPhase.GATE_REQUIRED &&
                     snapshot.lastTargetPackage == command.targetPackage &&
                     currentGateOperationId == command.operationId
-            FocusOverlayCommand.Hide -> snapshot.phase == FocusPhase.FOCUSING
+            is FocusOverlayCommand.Hide ->
+                snapshot.phase == FocusPhase.FOCUSING &&
+                    currentHideOperationId == command.operationId
             FocusOverlayCommand.None -> false
         }
     }
@@ -701,10 +715,17 @@ class FocusSessionController(
         return command
     }
 
+    private fun newOverlayHideCommand(): FocusOverlayCommand.Hide {
+        val command = FocusOverlayCommand.Hide(nextHideOperationId)
+        nextHideOperationId += 1L
+        return command
+    }
+
     private fun clearReleaseEvidence() {
         pendingOverlayCommand = null
         currentGateTargetPackage = null
         currentGateOperationId = null
+        currentHideOperationId = null
         currentGateRequiredVisibleOverlay = false
         currentGateOverlayDrawConfirmed = false
         foregroundIsSelectedTarget = null

@@ -351,7 +351,7 @@ The modular-monolith direction remains recommended. Follow Android's layered arc
 ### Explicit architecture constraints
 
 - `ForegroundAppMonitor` returns observation + timestamp/freshness + source status; stale or unavailable observations are UNKNOWN, not "no selected app".
-- The Android overlay host distinguishes ATTACHED, DRAW_CONFIRMED, NOT_ATTACHED, FAILED and UNKNOWN. DRAW_CONFIRMED uses a frame-commit callback on API 29+ and a post-OnDraw fallback on older supported Android versions, for an attached, shown, non-zero-sized view. This is app-observable evidence, not an OS attestation that every pixel reached the display or that another app is fully interactive. addView success alone is not visibility.
+- The Android overlay host distinguishes ATTACHED, DRAW_CONFIRMED, NOT_ATTACHED, FAILED and UNKNOWN. DRAW_CONFIRMED uses a frame-commit callback on hardware-accelerated API 29+ views and a post-OnDraw fallback on older or software-rendered Android views, for an attached, shown, non-zero-sized view. This is app-observable evidence, not an OS attestation that every pixel reached the display or that another app is fully interactive. addView success alone is not visibility.
 - `FocusSessionController` owns the only access-grant transition. Grant creation is idempotent and operation-ID based; process recovery never creates a fresh full-duration grant when previous side-effect state is unknown.
 - `PrototypeQualificationPort` exists only in a developer-only prototype variant. It cannot be linked into the production app or mutate production progress.
 - `LocalRecitationVerifier` has no dependency on focus control, Android window manager, notification manager or timer implementation.

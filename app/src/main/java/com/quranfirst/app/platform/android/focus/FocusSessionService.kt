@@ -396,7 +396,7 @@ class FocusSessionService : Service() {
                 updateNotification("Waktu akses habis. Gerbang fokus sedang diaktifkan kembali.")
                 mainHandler.post { applyOverlayShow(command) }
             }
-            FocusOverlayCommand.Hide,
+            is FocusOverlayCommand.Hide,
             FocusOverlayCommand.None -> {
                 updateNotification(
                     "Waktu akses habis. Focus kembali aktif dan menunggu aplikasi pilihan berikutnya.",
@@ -602,7 +602,7 @@ class FocusSessionService : Service() {
         val transition = controller.observeForegroundPackage(packageForController, SystemClock.elapsedRealtime())
         when (val command = transition.overlayCommand) {
             is FocusOverlayCommand.Show -> mainHandler.post { applyOverlayShow(command) }
-            FocusOverlayCommand.Hide -> mainHandler.post { applyOverlayHide() }
+            is FocusOverlayCommand.Hide -> mainHandler.post { applyOverlayHide(command) }
             FocusOverlayCommand.None -> Unit
         }
     }
@@ -684,8 +684,8 @@ class FocusSessionService : Service() {
                         updateNotification(TargetAppPresentation.pendingMessage(displayName))
                         mainHandler.post { applyOverlayShow(command) }
                     }
-                    FocusOverlayCommand.Hide -> {
-                        mainHandler.post { applyOverlayHide() }
+                    is FocusOverlayCommand.Hide -> {
+                        mainHandler.post { applyOverlayHide(command) }
                     }
                     FocusOverlayCommand.None -> Unit
                 }
@@ -804,8 +804,8 @@ class FocusSessionService : Service() {
         }
     }
 
-    private fun applyOverlayHide() {
-        if (!sessionRunning || !controller.isOverlayCommandCurrent(FocusOverlayCommand.Hide)) return
+    private fun applyOverlayHide(command: FocusOverlayCommand.Hide) {
+        if (!sessionRunning || !controller.isOverlayCommandCurrent(command)) return
 
         val result = runCatching { overlayHost.hide() }
             .getOrElse { OverlayOperationResult.FAILED }
@@ -813,7 +813,7 @@ class FocusSessionService : Service() {
             OverlayOperationResult.REMOVED,
             OverlayOperationResult.ALREADY_REMOVED -> {
                 monitorHandler.post {
-                    when (controller.confirmOverlayRemoved()) {
+                    when (controller.confirmOverlayRemoved(command.operationId)) {
                         OverlayRemovalConfirmationResult.CONFIRMED -> {
                             updateNotification("Gerbang fokus ditutup dan status pelepasan disimpan. Pemantauan lokal tetap aktif.")
                         }

@@ -118,14 +118,15 @@ internal class BlockingOverlayHost(context: Context) {
         view: TouchConsumingFrameLayout,
         generation: Long,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && view.isHardwareAccelerated) {
             // API 29+ can confirm that a rendered frame was committed to the
             // surface, which is stronger than addView or an OnDraw callback.
             view.viewTreeObserver.registerFrameCommitCallback {
-                confirmDrawTraversal(view, generation)
+                // Serialize view and host state checks on the UI thread.
+                view.post { confirmDrawTraversal(view, generation) }
             }
         } else {
-            // Older supported Android versions expose only a pre-draw signal.
+            // Older Android or software-rendered views expose only a pre-draw signal.
             // Posting back to the UI queue ensures the current traversal returns
             // before we publish this best-available app-level evidence.
             val listener = object : ViewTreeObserver.OnDrawListener {

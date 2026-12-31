@@ -33,11 +33,14 @@ class FocusSessionControllerTest {
     fun anotherTargetUpdatesOverlayTarget() {
         val controller = FocusSessionController("com.quranfirst.app")
         controller.start(setOf("com.whatsapp", "com.shopee.id"))
-        controller.observeForegroundPackage("com.whatsapp")
+        val firstShow = controller.observeForegroundPackage("com.whatsapp")
+            .overlayCommand as FocusOverlayCommand.Show
 
         val result = controller.observeForegroundPackage("com.shopee.id")
+        val secondShow = result.overlayCommand as FocusOverlayCommand.Show
 
-        assertEquals(FocusOverlayCommand.Show("com.shopee.id"), result.overlayCommand)
+        assertEquals("com.shopee.id", secondShow.targetPackage)
+        assertTrue(secondShow.operationId > firstShow.operationId)
     }
 
     @Test
@@ -49,7 +52,7 @@ class FocusSessionControllerTest {
         val result = controller.observeForegroundPackage("com.android.launcher")
 
         assertEquals(FocusPhase.FOCUSING, result.snapshot.phase)
-        assertEquals(FocusOverlayCommand.Hide, result.overlayCommand)
+        assertEquals(FocusOverlayCommand.Hide(), result.overlayCommand)
     }
 
     @Test
@@ -61,7 +64,7 @@ class FocusSessionControllerTest {
         val result = controller.observeForegroundPackage("com.quranfirst.app")
 
         assertEquals(FocusPhase.FOCUSING, result.snapshot.phase)
-        assertEquals(FocusOverlayCommand.Hide, result.overlayCommand)
+        assertEquals(FocusOverlayCommand.Hide(), result.overlayCommand)
     }
 
     @Test
@@ -116,7 +119,7 @@ class FocusSessionControllerTest {
         controller.stop()
 
         assertFalse(controller.isOverlayCommandCurrent(show))
-        assertFalse(controller.isOverlayCommandCurrent(FocusOverlayCommand.Hide))
+        assertFalse(controller.isOverlayCommandCurrent(FocusOverlayCommand.Hide()))
     }
 
 
@@ -310,13 +313,12 @@ class FocusSessionControllerTest {
             controller.observeForegroundPackage("com.whatsapp", 1_000L).overlayCommand,
         )
         assertTrue(controller.confirmOverlayAttached("com.whatsapp"))
-        assertEquals(
-            FocusOverlayCommand.Hide,
-            controller.observeForegroundPackage("com.quranfirst.app", 2_000L).overlayCommand,
-        )
+        val hide = controller.observeForegroundPackage("com.quranfirst.app", 2_000L).overlayCommand
+            as FocusOverlayCommand.Hide
+        assertEquals(FocusOverlayCommand.Hide(hide.operationId), hide)
         assertEquals(
             OverlayRemovalConfirmationResult.OVERLAY_NOT_DRAWN,
-            controller.confirmOverlayRemoved(),
+            controller.confirmOverlayRemoved(hide.operationId),
         )
         assertEquals(FocusSessionRuntimeStatus.LIMITED, store.snapshot().sessionStatus)
         assertEquals(BlockingOverlayRuntimeStatus.NOT_ATTACHED, store.snapshot().overlayStatus)
@@ -338,11 +340,13 @@ class FocusSessionControllerTest {
         assertTrue(controller.confirmOverlayDrawn("com.whatsapp"))
         assertEquals(BlockingOverlayRuntimeStatus.DRAW_CONFIRMED, store.snapshot().overlayStatus)
 
+        val hide = controller.observeForegroundPackage("com.quranfirst.app", 2_000L).overlayCommand
+            as FocusOverlayCommand.Hide
+        assertEquals(FocusOverlayCommand.Hide(hide.operationId), hide)
         assertEquals(
-            FocusOverlayCommand.Hide,
-            controller.observeForegroundPackage("com.quranfirst.app", 2_000L).overlayCommand,
+            OverlayRemovalConfirmationResult.CONFIRMED,
+            controller.confirmOverlayRemoved(hide.operationId),
         )
-        assertEquals(OverlayRemovalConfirmationResult.CONFIRMED, controller.confirmOverlayRemoved())
         assertTrue(controller.recordAppForegroundForTimerRequest(2_500L))
         assertEquals(
             TemporaryAccessStartOutcome.STARTED,
@@ -376,8 +380,12 @@ class FocusSessionControllerTest {
         val firstShow = firstGate.overlayCommand as FocusOverlayCommand.Show
         assertTrue(controller.confirmOverlayAttached("com.whatsapp", firstShow.operationId))
         assertTrue(controller.confirmOverlayDrawn("com.whatsapp", firstShow.operationId))
-        controller.observeForegroundPackage("com.quranfirst.app", 2_000L)
-        assertEquals(OverlayRemovalConfirmationResult.CONFIRMED, controller.confirmOverlayRemoved())
+        val firstHide = controller.observeForegroundPackage("com.quranfirst.app", 2_000L)
+            .overlayCommand as FocusOverlayCommand.Hide
+        assertEquals(
+            OverlayRemovalConfirmationResult.CONFIRMED,
+            controller.confirmOverlayRemoved(firstHide.operationId),
+        )
 
         val secondGate = controller.observeForegroundPackage("com.whatsapp", 3_000L)
         val secondShow = secondGate.overlayCommand as FocusOverlayCommand.Show
@@ -386,13 +394,48 @@ class FocusSessionControllerTest {
         assertTrue(controller.confirmOverlayAttached("com.whatsapp", secondShow.operationId))
         // A late frame callback from the first gate must not confirm the second.
         assertFalse(controller.confirmOverlayDrawn("com.whatsapp", firstShow.operationId))
-        controller.observeForegroundPackage("com.quranfirst.app", 4_000L)
+        val secondHide = controller.observeForegroundPackage("com.quranfirst.app", 4_000L)
+            .overlayCommand as FocusOverlayCommand.Hide
 
         assertEquals(
             OverlayRemovalConfirmationResult.OVERLAY_NOT_DRAWN,
-            controller.confirmOverlayRemoved(),
+            controller.confirmOverlayRemoved(secondHide.operationId),
         )
         assertEquals(FocusSessionRuntimeStatus.LIMITED, store.snapshot().sessionStatus)
     }
 
+    @Test
+    fun staleOverlayHideConfirmationCannotConfirmALaterGateCycle() {
+        val store = FocusSessionStateStore()
+        val controller = FocusSessionController("com.quranfirst.app", store)
+        controller.start(setOf("com.whatsapp"))
+        store.updateSessionStatus(FocusSessionRuntimeStatus.RUNNING)
+
+        val firstShow = controller.observeForegroundPackage("com.whatsapp", 1_000L)
+            .overlayCommand as FocusOverlayCommand.Show
+        assertTrue(controller.confirmOverlayAttached("com.whatsapp", firstShow.operationId))
+        assertTrue(controller.confirmOverlayDrawn("com.whatsapp", firstShow.operationId))
+        val firstHide = controller.observeForegroundPackage("com.quranfirst.app", 2_000L)
+            .overlayCommand as FocusOverlayCommand.Hide
+
+        val secondShow = controller.observeForegroundPackage("com.whatsapp", 3_000L)
+            .overlayCommand as FocusOverlayCommand.Show
+        assertTrue(controller.confirmOverlayAttached("com.whatsapp", secondShow.operationId))
+        assertTrue(controller.confirmOverlayDrawn("com.whatsapp", secondShow.operationId))
+        val secondHide = controller.observeForegroundPackage("com.quranfirst.app", 4_000L)
+            .overlayCommand as FocusOverlayCommand.Hide
+
+        assertTrue(secondHide.operationId > firstHide.operationId)
+        assertEquals(
+            OverlayRemovalConfirmationResult.STALE_OPERATION,
+            controller.confirmOverlayRemoved(firstHide.operationId),
+        )
+        assertEquals(BlockingOverlayRuntimeStatus.DRAW_CONFIRMED, store.snapshot().overlayStatus)
+        assertEquals(
+            OverlayRemovalConfirmationResult.CONFIRMED,
+            controller.confirmOverlayRemoved(secondHide.operationId),
+        )
+    }
+
 }
+
