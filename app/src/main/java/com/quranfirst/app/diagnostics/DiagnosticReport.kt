@@ -48,7 +48,7 @@ data class DiagnosticReport(
 object DiagnosticReportJson {
     fun encode(report: DiagnosticReport): String = buildString {
         appendLine("{")
-        appendLine("  \"reportSchemaVersion\": 2,")
+        appendLine("  \"reportSchemaVersion\": 3,")
         appendLine("  \"reportType\": \"QURAN_FIRST_DIAGNOSTIC_REPORT\",")
         appendLine("  \"generatedAtUtc\": \"" + escape(report.generatedAtUtc) + "\",")
         appendLine("  \"appSessionId\": " + (report.appSessionId?.let { "\"" + escape(it) + "\"" } ?: "null") + ",")
