@@ -45,7 +45,7 @@ class MainActivityTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Ekspor laporan diagnostik")
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("konten tilawah, verifikasi bacaan", substring = true)
+        composeRule.onNodeWithText("Alur tilawah dan verifikasi bacaan belum dibuat", substring = true)
             .performScrollTo().assertIsDisplayed()
     }
 
