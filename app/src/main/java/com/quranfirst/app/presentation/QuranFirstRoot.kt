@@ -49,7 +49,7 @@ private enum class QuranFirstModule {
  * Focus remains independently reachable as a secondary module.
  */
 @Composable
-fun QuranFirstRoot(
+internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
     onStartTilawaRecording: (Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
