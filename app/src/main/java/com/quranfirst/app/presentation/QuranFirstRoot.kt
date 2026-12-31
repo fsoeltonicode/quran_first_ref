@@ -431,9 +431,11 @@ private fun TilawaHomeScreen(
             ) { verse ->
                 val live = recordingState as? TilawaRecordingState.Recording
                 val wordIndex = live?.takeIf { it.currentAyah == verse.number }?.currentWordIndex
-                val findings = assessment?.findings.orEmpty().filter {
-                    it.location?.surahNumber == loadedChapter.number &&
-                        it.location.ayahNumber == verse.number
+                val findings = assessment?.findings.orEmpty().filter { finding ->
+                    finding.location?.let { location ->
+                        location.surahNumber == loadedChapter.number &&
+                            location.ayahNumber == verse.number
+                    } == true
                 }
                 val unclear = assessment?.coverage?.unclearAyahs.orEmpty().any {
                     it.surahNumber == loadedChapter.number && it.ayahNumber == verse.number
