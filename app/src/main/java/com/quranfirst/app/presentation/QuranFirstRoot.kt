@@ -95,6 +95,7 @@ private fun TilawaHomeScreen(
 
     LaunchedEffect(selectedSurah, repository) {
         isLoading = true
+        chapter = null
         loadError = null
         val result = withContext(Dispatchers.IO) {
             runCatching { repository.loadChapter(selectedSurah) }
@@ -136,7 +137,11 @@ private fun TilawaHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Data Al-Qur'an offline siap",
+                        text = when {
+                            isLoading -> "Memuat data Al-Qur'an offline"
+                            loadError != null -> "Data Al-Qur'an gagal dimuat"
+                            else -> "Data Al-Qur'an offline siap"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
