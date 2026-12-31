@@ -53,9 +53,45 @@ jobs:
       - name: Check committed whitespace
         run: git diff --check HEAD^ HEAD
       - name: Run lint, unit tests and build debug APK
-        run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug -PtilawaExperimentalAssets=true
+        run: gradle --no-daemon clean lintDebug testDebugUnitTest assembleDebug bundleRelease -PtilawaExperimentalAssets=true
       - name: Verify merged manifest has no INTERNET permission
         run: python3 tools/check_merged_manifest.py app/build/intermediates
+      - name: Verify release AAB contains pinned offline Tilawa assets
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import zipfile
+
+          aab_path = "app/build/outputs/bundle/release/app-release.aab"
+          expected = {
+              "assets/tilawa/v6/models/tilawa-v6-lite-int8/2/model.onnx": (
+                  25_730_001,
+                  "fa3afec750979740f4477cee9837f9fbe07290eea239e11743baddb06f19d8a0",
+              ),
+              "assets/tilawa/v6/models/tilawa-v6-verifier-int8/2/verifier.onnx": (
+                  13_692_713,
+                  "292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a",
+              ),
+              "assets/tilawa/v6/reference/ref-v6-45.json": (
+                  2_274_422,
+                  "09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08",
+              ),
+          }
+          with zipfile.ZipFile(aab_path) as bundle:
+              names = bundle.namelist()
+              for relative_path, (expected_size, expected_sha) in expected.items():
+                  matches = [name for name in names if name.endswith(relative_path)]
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected one AAB entry ending in {relative_path}; found {matches}")
+                  payload = bundle.read(matches[0])
+                  actual_sha = hashlib.sha256(payload).hexdigest()
+                  if len(payload) != expected_size or actual_sha != expected_sha:
+                      raise SystemExit(
+                          f"Release AAB asset mismatch for {relative_path}: "
+                          f"size={len(payload)}, sha256={actual_sha}"
+                      )
+                  print(f"PASS {matches[0]} ({len(payload)} bytes, sha256 verified)")
+          PY
       - name: Add APK checksum and build metadata
         run: |
           mkdir -p delivery
