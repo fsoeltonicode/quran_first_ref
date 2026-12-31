@@ -20,13 +20,13 @@ class MainActivityTest {
     fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
-        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText(
                 "Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.",
             ).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
             .performScrollTo().assertIsDisplayed()
 
