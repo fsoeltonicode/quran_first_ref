@@ -1,7 +1,7 @@
 package com.quranfirst.app.data.quran
 
 import android.content.res.AssetManager
-import java.util.concurrent.ConcurrentHashMap
+import java.util.LinkedHashMap
 import org.json.JSONObject
 
 data class QuranVerse(
@@ -29,6 +29,9 @@ data class QuranChapter(
 class QuranCorpusRepository(
     private val assets: AssetManager,
 ) {
+    private companion object {
+        const val MAX_CACHED_CHAPTERS = 3
+    }
     private val arabicCorpus: JSONObject by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         readJsonAsset("tilawa/quran-kemenag-msi.json")
     }
@@ -37,7 +40,9 @@ class QuranCorpusRepository(
         readJsonAsset("tilawa/translation-indonesian-kemenag.json")
     }
 
-    private val chapterCache = ConcurrentHashMap<Int, QuranChapter>()
+    // Keep only the most recently used chapters; the parsed source snapshots
+    // are process-scoped, but visited chapter objects must not grow unbounded.
+    private val chapterCache = LinkedHashMap<Int, QuranChapter>(4, 0.75f, true)
 
     private val canonicalStarts: IntArray by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         IntArray(115).also { starts ->
@@ -67,11 +72,19 @@ class QuranCorpusRepository(
      * Returns a cached immutable chapter when it has already been parsed.
      * Concurrent callers for the same chapter share one parse operation.
      */
+    @Synchronized
     fun loadChapter(chapterNumber: Int): QuranChapter {
         require(chapterNumber in 1..114) {
             "Nomor surah harus berada pada rentang 1 sampai 114."
         }
-        return chapterCache.computeIfAbsent(chapterNumber, ::parseChapter)
+        chapterCache[chapterNumber]?.let { return it }
+        val loaded = parseChapter(chapterNumber)
+        chapterCache[chapterNumber] = loaded
+        while (chapterCache.size > MAX_CACHED_CHAPTERS) {
+            val oldestChapter = chapterCache.keys.iterator().next()
+            chapterCache.remove(oldestChapter)
+        }
+        return loaded
     }
 
     private fun parseChapter(chapterNumber: Int): QuranChapter {
