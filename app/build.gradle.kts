@@ -118,13 +118,11 @@ abstract class DownloadAndVerifyTilawaCorpusTask : DefaultTask() {
 
 
 /**
- * Downloads the exact pinned Tilawa v6 assets into generated DEBUG assets.
+ * Downloads the exact pinned Tilawa v6 assets into every Android build variant.
  *
- * DEBUG builds include the verified assets by default so Android Studio Run
- * works without a hidden Gradle property. Pass -PtilawaExperimentalAssets=false
- * only to intentionally omit the experimental model bundle. Release variants
- * never receive these generated assets. Runtime downloads remain prohibited;
- * the DEBUG APK contains the verified files and runs offline.
+ * Both DEBUG and RELEASE APKs include the verified model and reference files.
+ * Runtime downloads remain prohibited; installed builds run fully offline.
+ * The assets are pinned by byte length and SHA-256 before being packaged.
  */
 abstract class DownloadAndVerifyTilawaV6AssetsTask : DefaultTask() {
     @get:OutputDirectory
@@ -251,25 +249,17 @@ androidComponents {
             DownloadAndVerifyTilawaCorpusTask::outputDirectory,
         )
 
-        // The model stack is fetched only for explicit local DEBUG experiments.
-        // It is not added to release variants and is never fetched by the installed app.
-        if (variant.buildType == "debug") {
-            val modelAssetsTask = tasks.register<DownloadAndVerifyTilawaV6AssetsTask>(
-                "downloadAndVerify${variantSuffix}TilawaV6Assets"
-            ) {
-                outputDirectory.set(
-                    layout.buildDirectory.dir("generated/assets/tilawa-v6-models/${variant.name}")
-                )
-                onlyIf {
-                    providers.gradleProperty("tilawaExperimentalAssets")
-                        .orNull?.equals("false", ignoreCase = true) != true
-                }
-            }
-            variant.sources.assets?.addGeneratedSourceDirectory(
-                modelAssetsTask,
-                DownloadAndVerifyTilawaV6AssetsTask::outputDirectory,
-            )
+        // Package the same pinned local inference assets in DEBUG and RELEASE.
+        // The installed application never downloads models at runtime.
+        val modelAssetsTask = tasks.register<DownloadAndVerifyTilawaV6AssetsTask>(
+            "downloadAndVerify${variantSuffix}TilawaV6Assets"
+        ) {
+            outputDirectory.set(layout.buildDirectory.dir("generated/assets/tilawa-v6-models/${variant.name}"))
         }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            modelAssetsTask,
+            DownloadAndVerifyTilawaV6AssetsTask::outputDirectory,
+        )
     }
 }
 
