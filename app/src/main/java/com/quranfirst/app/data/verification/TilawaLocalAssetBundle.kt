@@ -34,9 +34,12 @@ internal class TilawaLocalAssetBundle(
 
     private fun loadReferenceAyahs(): Map<Long, List<String>> {
         val path = "$ASSET_DIRECTORY/reference/ref-v6-45.json"
-        val reference = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { reader ->
-            JSONObject(reader.readText())
+        val bytes = context.assets.open(path).use { input -> input.readBytes() }
+        val actualSha = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
+        if (actualSha != REFERENCE_SHA256) {
+            throw IOException("Packaged Tilawa reference failed SHA-256 verification.")
         }
+        val reference = JSONObject(String(bytes, Charsets.UTF_8))
         if (reference.optString("version") != "ref-v6-45") {
             throw IOException("Unexpected Tilawa reference version.")
         }
