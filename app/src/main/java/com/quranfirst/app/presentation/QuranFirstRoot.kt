@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.quranfirst.app.data.quran.QuranChapter
 import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
+import com.quranfirst.app.application.verification.TilawaRecordingState
+import com.quranfirst.app.domain.verification.AssessmentOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -48,6 +50,9 @@ private enum class QuranFirstModule {
  */
 @Composable
 fun QuranFirstRoot(
+    tilawaState: TilawaRecordingState,
+    onStartTilawaRecording: (Int, Int, Int) -> Unit,
+    onStopTilawaRecording: () -> Unit,
     focusContent: @Composable (Modifier) -> Unit,
 ) {
     var selectedModule by rememberSaveable { mutableStateOf(QuranFirstModule.TILAWA.name) }
@@ -75,6 +80,9 @@ fun QuranFirstRoot(
         when (activeModule) {
             QuranFirstModule.TILAWA -> TilawaHomeScreen(
                 modifier = Modifier.padding(innerPadding),
+                recordingState = tilawaState,
+                onStartRecording = onStartTilawaRecording,
+                onStopRecording = onStopTilawaRecording,
             )
             QuranFirstModule.FOCUS -> focusContent(
                 Modifier.padding(innerPadding),
@@ -86,6 +94,9 @@ fun QuranFirstRoot(
 @Composable
 private fun TilawaHomeScreen(
     modifier: Modifier = Modifier,
+    recordingState: TilawaRecordingState,
+    onStartRecording: (Int, Int, Int) -> Unit,
+    onStopRecording: () -> Unit,
 ) {
     val context = LocalContext.current
     val repository = remember(context) { QuranCorpusRepository(context.assets) }
@@ -93,16 +104,21 @@ private fun TilawaHomeScreen(
     var chapter by remember { mutableStateOf<QuranChapter?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var canonicalOrderStart by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(selectedSurah, repository) {
         isLoading = true
         chapter = null
         loadError = null
         val result = withContext(Dispatchers.IO) {
-            runCatching { repository.loadChapter(selectedSurah) }
+            runCatching {
+                repository.loadChapter(selectedSurah) to repository.canonicalOrderStart(selectedSurah)
+            }
         }
-        result.onSuccess { chapter = it }
-            .onFailure { loadError = it.message ?: "Data surah tidak dapat dibaca." }
+        result.onSuccess { (loadedChapter, canonicalStart) ->
+            chapter = loadedChapter
+            canonicalOrderStart = canonicalStart
+        }.onFailure { loadError = it.message ?: "Data surah tidak dapat dibaca." }
         isLoading = false
     }
 
@@ -239,19 +255,106 @@ private fun TilawaHomeScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = "Pemeriksaan bacaan",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    when (val state = recordingState) {
+                        TilawaRecordingState.Idle -> Text(
+                            text = "Tekan Mulai untuk merekam bacaan surah yang sedang dipilih. Mikrofon hanya aktif setelah izin diberikan dan tindakan ini dilakukan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        is TilawaRecordingState.Starting -> Text(
+                            text = "Menyiapkan mesin Tilawa untuk Surah ${state.surah}…",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        is TilawaRecordingState.Recording -> {
+                            Text(
+                                text = "Mikrofon aktif • Surah ${state.surah} • ${formatRecordingDuration(state.elapsedMs)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = state.currentAyah?.let { "Posisi bacaan terdeteksi: ayat $it" }
+                                    ?: "Menangkap audio bacaan…",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (state.provisionalFindingCount > 0) {
+                                Text(
+                                    text = "${state.provisionalFindingCount} indikasi sementara terdeteksi. Ini bukan keputusan akhir.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                        is TilawaRecordingState.Processing -> Text(
+                            text = "Merekam selesai. Menyelesaikan analisis Surah ${state.surah}…",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        is TilawaRecordingState.Completed -> {
+                            val assessment = state.assessment
+                            val resultText = when (assessment.outcome) {
+                                AssessmentOutcome.MISMATCHED ->
+                                    "Ada indikasi ketidaksesuaian bacaan. Periksa kembali ayat dan temuan yang ditampilkan."
+                                AssessmentOutcome.UNCERTAIN ->
+                                    "Bacaan belum dapat dipastikan oleh mesin. Hasil ini bukan penilaian lulus."
+                                AssessmentOutcome.TECHNICAL_FAILURE ->
+                                    "Pemeriksaan gagal secara teknis. Mesin Tilawa atau input audio belum siap."
+                                AssessmentOutcome.MATCHED ->
+                                    "Sinyal bacaan selesai diproses, tetapi belum menjadi keputusan kelulusan."
+                            }
+                            Text(resultText, style = MaterialTheme.typography.bodyMedium)
+                            if (assessment.findings.isNotEmpty()) {
+                                Text(
+                                    text = "Indikasi yang perlu ditinjau: ${assessment.findings.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                        is TilawaRecordingState.Failed -> Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    when (recordingState) {
+                        is TilawaRecordingState.Recording -> Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onStopRecording,
+                        ) {
+                            Text("Hentikan & periksa bacaan")
+                        }
+                        is TilawaRecordingState.Starting,
+                        is TilawaRecordingState.Processing -> Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = false,
+                            onClick = {},
+                        ) {
+                            Text("Menyiapkan pemeriksaan…")
+                        }
+                        else -> Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = chapter != null && !isLoading && loadError == null,
+                            onClick = {
+                                val loadedChapter = chapter ?: return@Button
+                                onStartRecording(
+                                    selectedSurah,
+                                    loadedChapter.verses.size,
+                                    canonicalOrderStart,
+                                )
+                            },
+                        ) {
+                            Text("Mulai rekam bacaan")
+                        }
+                    }
                     Text(
-                        text = "Tampilan teks dan terjemahan sudah terhubung. Perekaman mikrofon dan penilaian bacaan belum diaktifkan; hasil pemeriksaan belum dapat diberikan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        text = "Tidak ada audio yang direkam atau dikirim otomatis.",
+                        text = "Audio diproses lokal di perangkat, tidak disimpan sebagai file rekaman, dan tidak diunggah. Hasil mesin bersifat bantuan dan bukan keputusan kelulusan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -295,4 +398,12 @@ private fun TilawaVerseCard(
             }
         }
     }
+}
+
+
+private fun formatRecordingDuration(durationMs: Long): String {
+    val totalSeconds = durationMs / 1_000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%02d:%02d".format(minutes, seconds)
 }
