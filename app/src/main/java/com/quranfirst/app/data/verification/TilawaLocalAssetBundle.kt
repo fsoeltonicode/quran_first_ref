@@ -114,8 +114,9 @@ internal class TilawaLocalAssetBundle(
         val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
         try {
-            // Read and hash the APK asset on every initialization. A previously
-            // copied private file is not a substitute for verifying the package.
+            // Only rebuild from the APK when the private copy is missing or fails
+            // its pinned size/SHA-256 check. The temporary file is verified before
+            // it replaces the previous copy.
             context.assets.open("${ASSET_DIRECTORY}/${pin.urlPath}").use { input ->
                 temporary.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
