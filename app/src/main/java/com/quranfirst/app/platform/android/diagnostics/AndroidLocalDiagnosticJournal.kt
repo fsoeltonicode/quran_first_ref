@@ -74,22 +74,26 @@ internal class AndroidLocalDiagnosticJournal(
         }
     }
 
-    private fun append(event: FocusDiagnosticEvent) = synchronized(lock) {
-        directory.mkdirs()
-        if (currentFile.exists() && currentFile.length() >= maxFileBytes) {
-            if (previousFile.exists()) previousFile.delete()
-            currentFile.renameTo(previousFile)
-        }
-        val line = listOf(
-            event.occurredAtUtc,
-            event.sessionId.orEmpty(),
-            event.relatedSessionId.orEmpty(),
-            event.code,
-            event.status,
-            event.detail,
-        ).joinToString(FIELD_SEPARATOR.toString()) { encode(it) } + "\n"
-        FileOutputStream(currentFile, true).bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.append(line)
+    private fun append(event: FocusDiagnosticEvent) {
+        synchronized(lock) {
+            runCatching {
+                directory.mkdirs()
+                if (currentFile.exists() && currentFile.length() >= maxFileBytes) {
+                    if (previousFile.exists()) previousFile.delete()
+                    currentFile.renameTo(previousFile)
+                }
+                val line = listOf(
+                    event.occurredAtUtc,
+                    event.sessionId.orEmpty(),
+                    event.relatedSessionId.orEmpty(),
+                    event.code,
+                    event.status,
+                    event.detail,
+                ).joinToString(FIELD_SEPARATOR.toString()) { encode(it) } + "\n"
+                FileOutputStream(currentFile, true).bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.append(line)
+                }
+            }
         }
     }
 
@@ -97,17 +101,19 @@ internal class AndroidLocalDiagnosticJournal(
         if (!file.isFile) return emptyList()
         return runCatching {
             file.readLines(Charsets.UTF_8).mapNotNull { line ->
-                val fields = line.split(FIELD_SEPARATOR)
-                if (fields.size != FIELD_COUNT) return@mapNotNull null
-                val decoded = fields.map(::decode)
-                FocusDiagnosticEvent(
-                    occurredAtUtc = decoded[0],
-                    sessionId = decoded[1].ifBlank { null },
-                    relatedSessionId = decoded[2].ifBlank { null },
-                    code = decoded[3],
-                    status = decoded[4],
-                    detail = decoded[5],
-                )
+                runCatching {
+                    val fields = line.split(FIELD_SEPARATOR)
+                    if (fields.size != FIELD_COUNT) return@runCatching null
+                    val decoded = fields.map(::decode)
+                    FocusDiagnosticEvent(
+                        occurredAtUtc = decoded[0],
+                        sessionId = decoded[1].ifBlank { null },
+                        relatedSessionId = decoded[2].ifBlank { null },
+                        code = decoded[3],
+                        status = decoded[4],
+                        detail = decoded[5],
+                    )
+                }.getOrNull()
             }
         }.getOrDefault(emptyList())
     }
