@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.LauncherApps
+import android.os.Process
+import com.quranfirst.app.data.local.RoomFocusSessionRepository
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -43,6 +46,35 @@ internal class AndroidFocusPrototypeGateway(
 
     override fun launchableTargetApps(): List<SelectableTargetApp> =
         AndroidLaunchableTargetAppCatalog(appContext).load()
+
+    override fun activeSessionSelectedTargetApps(): List<SelectableTargetApp> {
+        if (!databaseReady.isDone || databaseReady.isCompletedExceptionally || databaseReady.isCancelled) {
+            return emptyList()
+        }
+        val checkpoint = RoomFocusSessionRepository(databaseReady).loadActiveSession() ?: return emptyList()
+        val launcherApps = appContext.getSystemService(LauncherApps::class.java)
+        return checkpoint.selectedTargetPackageIds.map { packageName ->
+            val activity = runCatching {
+                launcherApps?.getActivityList(packageName, Process.myUserHandle())?.firstOrNull()
+            }.getOrNull()
+            val activityClassName = activity?.componentName?.className.orEmpty()
+            if (activityClassName.isNotBlank()) {
+                SelectedTargetAppResolver.resolve(appContext, packageName, activityClassName)
+                    ?: SelectableTargetApp(
+                        packageName = packageName,
+                        displayName = "Nama aplikasi tidak tersedia",
+                        activityClassName = activityClassName,
+                        metadataComplete = false,
+                    )
+            } else {
+                SelectableTargetApp(
+                    packageName = packageName,
+                    displayName = "Aplikasi tersimpan (metadata tidak tersedia)",
+                    metadataComplete = false,
+                )
+            }
+        }
+    }
 
     override fun resolveSelectedTargetApp(
         packageName: String,
