@@ -31,12 +31,19 @@ import com.quranfirst.app.ui.theme.QuranFirstTheme
  * immutable application state and forwards user actions. Platform operations
  * and diagnostic I/O are delegated to the application coordinator.
  */
+private data class PendingTilawaStart(
+    val surah: Int,
+    val ayahNumber: Int,
+    val canonicalOrder: Int,
+    val displayWordCount: Int,
+)
+
 class MainActivity : ComponentActivity() {
     private lateinit var coordinator: FocusPrototypeCoordinator
     private lateinit var tilawaRecordingController: TilawaRecordingController
     private var uiState by mutableStateOf(FocusPrototypeUiState())
     private var tilawaState by mutableStateOf<TilawaRecordingState>(TilawaRecordingState.Idle)
-    private var pendingTilawaStart: Triple<Int, Int, Int>? = null
+    private var pendingTilawaStart: PendingTilawaStart? = null
     private var stateSubscription: AutoCloseable? = null
 
     private val microphonePermissionLauncher = registerForActivityResult(
@@ -45,7 +52,12 @@ class MainActivity : ComponentActivity() {
         val pending = pendingTilawaStart
         pendingTilawaStart = null
         if (granted && pending != null && ::tilawaRecordingController.isInitialized) {
-            tilawaRecordingController.start(pending.first, pending.second, pending.third)
+            tilawaRecordingController.start(
+                pending.surah,
+                pending.ayahNumber,
+                pending.canonicalOrder,
+                pending.displayWordCount,
+            )
         } else if (!granted && ::tilawaRecordingController.isInitialized) {
             tilawaRecordingController.permissionDenied()
         }
@@ -157,11 +169,26 @@ class MainActivity : ComponentActivity() {
         surah: Int,
         ayahNumber: Int,
         canonicalOrderStart: Int,
+        displayWordCount: Int,
     ) {
+        val referenceWordCount = runCatching {
+            TilawaLocalAssetBundle(this).referenceWordCount(surah, ayahNumber)
+        }.getOrElse {
+            tilawaRecordingController.preparationFailed(
+                "Aset referensi Tilawa v6 belum tersedia atau tidak valid. Jalankan build DEBUG dengan -PtilawaExperimentalAssets=true."
+            )
+            return
+        }
+        if (referenceWordCount != displayWordCount) {
+            tilawaRecordingController.preparationFailed(
+                "Jumlah kata pada teks Mushaf dan referensi AI tidak sama. Ayat ini tidak akan dinilai agar tidak memberi hasil keliru."
+            )
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart)
+            tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
         } else {
-            pendingTilawaStart = Triple(surah, ayahNumber, canonicalOrderStart)
+            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart, displayWordCount)
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
