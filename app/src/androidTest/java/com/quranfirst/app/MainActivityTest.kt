@@ -33,6 +33,8 @@ class MainActivityTest {
             .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
             .assertIsDisplayed()
+        composeRule.onNodeWithText("Mulai rekam bacaan")
+            .performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Android Focus").performClick()
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
