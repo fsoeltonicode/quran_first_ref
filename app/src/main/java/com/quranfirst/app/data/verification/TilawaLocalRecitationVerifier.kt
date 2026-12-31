@@ -145,7 +145,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 // pushAudio() and end() return value so no terminal event is lost or awaited
                 // on an event channel that remains open until dispose().
                 val endEvents = activeSession.end()
-                eventCollector.cancelAndJoin()
+                eventCollector?.cancelAndJoin()
                 eventCollector = null
                 eventCollectionFailure?.let { throw it }
                 (pushedEvents + endEvents).forEach { event ->
