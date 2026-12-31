@@ -2,6 +2,7 @@ package com.quranfirst.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,6 +22,11 @@ class MainActivityTest {
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
         composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(
+                "Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.",
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
             .performScrollTo().assertIsDisplayed()
 
@@ -57,6 +63,10 @@ class MainActivityTest {
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Alif Lām Mīm.4)")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
             .performScrollTo().assertIsDisplayed()
     }
