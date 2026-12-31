@@ -106,6 +106,35 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun candidateSpanCannotFillAnUnobservedIntermediateWord() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = listOf(
+                positionEvent(wordIndex = 1, ayahNumber = 1),
+                positionEvent(
+                    wordIndex = 3,
+                    ayahNumber = 1,
+                    spanStartWord = 1,
+                    spanEndWord = 3,
+                ),
+            ),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(request().copy(passage = singleAyah), flowOf(audioChunk())).toList()
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, terminal(events).outcome)
+        assertEquals(2f / 3f, terminal(events).coverage.estimatedCoverage!!, 0.0001f)
+        verifier.dispose()
+    }
+
+    @Test
     fun lostFinalPositionCannotProduceMatchedEvenAfterEveryWordWasSeen() = runBlocking {
         val singleAyah = passage().copy(
             start = AyahCoordinate(1, 1),
@@ -421,13 +450,15 @@ class TilawaLocalRecitationVerifierTest {
         ayahNumber: Int = 2,
         expectedWordIndex: Int = wordIndex,
         state: String = "locked",
+        spanStartWord: Int = wordIndex,
+        spanEndWord: Int = wordIndex,
     ): TilawaEvent.Position {
         val word = WordRef(1, ayahNumber, wordIndex)
         val expected = WordRef(1, ayahNumber, expectedWordIndex)
         val candidate = TilawaEvent.Candidate(
             word = word,
-            spanStart = word,
-            spanEnd = word,
+            spanStart = WordRef(1, ayahNumber, spanStartWord),
+            spanEnd = WordRef(1, ayahNumber, spanEndWord),
             confidence = 0.9,
             cost = 0.1,
             per = 0.1,
