@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -105,6 +106,8 @@ private fun TilawaHomeScreen(
     val context = LocalContext.current
     val repository = remember(context) { QuranCorpusRepository(context.assets) }
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
+    var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
+    val listState = rememberLazyListState()
     var chapter by remember { mutableStateOf<QuranChapter?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -112,6 +115,17 @@ private fun TilawaHomeScreen(
     val recordingInProgress = recordingState is TilawaRecordingState.Starting ||
         recordingState is TilawaRecordingState.Recording ||
         recordingState is TilawaRecordingState.Processing
+
+    LaunchedEffect(selectedSurah) {
+        selectedAyah = 1
+    }
+
+    LaunchedEffect(selectedAyah, chapter, isLoading) {
+        if (chapter != null && !isLoading) {
+            // Four fixed sections precede the ayah cards in the loaded reader.
+            listState.animateScrollToItem(index = 4 + selectedAyah - 1)
+        }
+    }
 
     LaunchedEffect(selectedSurah, repository) {
         isLoading = true
@@ -131,6 +145,7 @@ private fun TilawaHomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().testTag("tilawa-content"),
+        state = listState,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -222,6 +237,35 @@ private fun TilawaHomeScreen(
                             onClick = { selectedSurah += 1 },
                         ) {
                             Text("Berikutnya")
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            enabled = selectedAyah > 1 && !recordingInProgress && chapter != null,
+                            onClick = { selectedAyah -= 1 },
+                        ) {
+                            Text("Ayat sebelumnya")
+                        }
+                        Text(
+                            text = "Ayat $selectedAyah / ${chapter?.verses?.size ?: "—"}",
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            enabled = chapter != null &&
+                                selectedAyah < (chapter?.verses?.size ?: 0) &&
+                                !recordingInProgress,
+                            onClick = { selectedAyah += 1 },
+                        ) {
+                            Text("Ayat berikutnya")
                         }
                     }
                 }
