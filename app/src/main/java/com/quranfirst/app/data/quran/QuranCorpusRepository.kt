@@ -33,6 +33,21 @@ class QuranCorpusRepository(
         readJsonAsset("tilawa/translation-indonesian-kemenag.json")
     }
 
+    /**
+     * Returns the 1-based canonical ayah index at which this surah begins.
+     * Counts come from the same pinned Arabic corpus used to render the reader.
+     */
+    fun canonicalOrderStart(chapterNumber: Int): Int {
+        require(chapterNumber in 1..114) {
+            "Nomor surah harus berada pada rentang 1 sampai 114."
+        }
+        var start = 1
+        for (chapter in 1 until chapterNumber) {
+            start += arabicCorpus.getJSONArray(chapter.toString()).length()
+        }
+        return start
+    }
+
     fun loadChapter(chapterNumber: Int): QuranChapter {
         require(chapterNumber in 1..114) {
             "Nomor surah harus berada pada rentang 1 sampai 114."
