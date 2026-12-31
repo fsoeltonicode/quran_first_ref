@@ -1,6 +1,9 @@
 package com.quranfirst.app.data.verification
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import com.quranfirst.app.domain.verification.AudioChunk
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -24,6 +28,39 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class TilawaV6AssetRuntimeTest {
+
+    @Test
+    fun preparedAssetsAreReusedAndCorruptCopiesAreRepaired() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = TilawaLocalAssetBundle(context)
+        val assetBase = assets.prepare()
+        val modelFile = File(URI(assetBase).path, "models/tilawa-v6-lite-int8/2/model.onnx")
+        assertEquals(25_730_001L, modelFile.length())
+
+        val preservedTimestamp = 1_650_000_000_000L
+        assertTrue("Could not set the test timestamp.", modelFile.setLastModified(preservedTimestamp))
+        assets.prepare()
+        assertEquals(
+            "A valid local model should be verified and reused, not recopied.",
+            preservedTimestamp,
+            modelFile.lastModified(),
+        )
+
+        modelFile.writeBytes(byteArrayOf(1, 2, 3))
+        assets.prepare()
+        assertEquals(25_730_001L, modelFile.length())
+        val digest = MessageDigest.getInstance("SHA-256")
+        modelFile.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actualSha = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        assertEquals(TilawaLocalAssetBundle.MODEL_SHA256, actualSha)
+    }
 
     @Test
     fun pinnedOnnxModelsLoadAndSilenceStaysUncertain() = runBlocking {
