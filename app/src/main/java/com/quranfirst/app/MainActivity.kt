@@ -53,28 +53,28 @@ class MainActivity : ComponentActivity() {
                     QuranFirstHome(
                         modifier = focusModifier,
                         state = uiState,
-                    onOpenUsageSettings = {
-                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    },
-                    onOpenOverlaySettings = {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName"),
-                        )
-                        startActivity(intent)
-                    },
-                    onProbeForegroundEvent = coordinator::probeForegroundEvent,
-                    onStartOverlayTest = coordinator::showManualOverlayTest,
-                    onStopOverlayTest = coordinator::removeManualOverlayTest,
-                    onAddTargetApp = coordinator::openTargetAppPicker,
-                    onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
-                    onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
-                    onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
-                    onStartFocusSession = ::requestStartFocusSession,
-                    onStopFocusSession = coordinator::stopFocusSession,
-                    onAccessDurationChanged = coordinator::setAccessDurationMinutes,
-                    onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
-                    showTimerTestControls = BuildConfig.DEBUG,
+                        onOpenUsageSettings = {
+                            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        },
+                        onOpenOverlaySettings = {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName"),
+                            )
+                            startActivity(intent)
+                        },
+                        onProbeForegroundEvent = coordinator::probeForegroundEvent,
+                        onStartOverlayTest = coordinator::showManualOverlayTest,
+                        onStopOverlayTest = coordinator::removeManualOverlayTest,
+                        onAddTargetApp = coordinator::openTargetAppPicker,
+                        onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
+                        onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
+                        onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
+                        onStartFocusSession = ::requestStartFocusSession,
+                        onStopFocusSession = coordinator::stopFocusSession,
+                        onAccessDurationChanged = coordinator::setAccessDurationMinutes,
+                        onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
+                        showTimerTestControls = BuildConfig.DEBUG,
                         onExport = coordinator::exportDiagnostic,
                     )
                 }
