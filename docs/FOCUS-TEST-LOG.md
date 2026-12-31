@@ -13,6 +13,32 @@
 - A passing unit/UI test does not prove behavior on physical devices, OEM compatibility, or Google Play approval.
 - Use these statuses: NOT_RUN, IN_PROGRESS, OBSERVED, FAILED, BLOCKED, NOT_IMPLEMENTED, REVIEW_REQUIRED.
 
+## Final prototype validation snapshot — 31 December 2026
+
+**Final prototype:** v0.3.2 / versionCode 14  
+**Implementation commit:** `4949cc483cacf29fbe7bb1d8db850def10663ba8`  
+**Documentation closeout:** [Android Focus Prototype Results](ANDROID-FOCUS-PROTOTYPE-RESULTS.md) and [device test closeout](ANDROID-FOCUS-DEVICE-TEST-REPORT.md)  
+**CI:** [GitHub Actions #412 — SUCCESS](https://github.com/fsoeltonicode/quran_first/actions/runs/52941213602)  
+**Artifact:** [quran-first-debug-412](https://github.com/fsoeltonicode/quran_first/actions/runs/52941213602/artifacts/18319014254)
+
+### Current outcome
+
+- Product owner accepts v0.3.2 / versionCode 14 as the final Android Focus prototype.
+- Reference device reported: Samsung Galaxy A52 (SM-A525F), Android 14 / API 34.
+- Usage Access and Display over other apps were granted; two selected target apps were used.
+- Product owner confirms Instagram and TikTok each displayed the overlay while Focus was active and the overlay was removed after leaving the target.
+- Product owner reports same-session recovery and post-reboot recovery worked during hands-on testing.
+- Normal Stop was recorded as STOPPED and the active checkpoint was cleared.
+- The sanitized JSON export records five ATTACHED / DRAW_CONFIRMED / NOT_ATTACHED cycles. Its `foregroundProbeOutcome` and `pickerOutcome` fields remain `NOT_TESTED`; target identities are intentionally absent. The export therefore does not independently prove which two apps were exercised.
+- Recovery success is an owner-reported device observation, not a result independently inferable from the JSON export.
+- CI #412 passed architecture/privacy gates, lint, JVM unit tests, debug APK build, checksum/metadata and artifact upload. Optional Compose instrumentation was skipped and is not counted as a pass.
+
+### Decision
+
+**Prototype exit: ACCEPTED.** The branch provides evidence that the core Focus approach can be implemented and operated on the reference device. Reuse its reviewed architecture findings and constraints for production design; do not copy its source tree wholesale into `main`.
+
+Still open before production distribution: wider Android/OEM matrix, service/notification and battery-policy validation, timer-specific edge cases, privacy/security review, and written Google Play policy assessment. Overlay remains best-effort, not OS-level app suspension or an unbypassable lock.
+
 ## Current implementation checkpoint
 
 | Feature | Scope of the check | Implementation status | Validation still needed |
