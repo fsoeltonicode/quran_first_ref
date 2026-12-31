@@ -140,7 +140,7 @@ internal fun TargetAppPickerCard(
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                "Pilihan sesi hanya tersimpan selama proses Quran First berjalan; pilih kembali setelah proses aplikasi dimulai ulang.",
+                "Pilihan target dipulihkan dari checkpoint terenkripsi selama sesi masih aktif. Setelah sesi dihentikan atau pemulihan dibatalkan Android, pilih kembali untuk sesi berikutnya.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
