@@ -74,6 +74,8 @@ data class FocusDiagnosticSnapshot(
 interface FocusPrototypeGateway {
     fun readCapabilities(): FocusPrototypeCapabilities
     fun launchableTargetApps(): List<SelectableTargetApp>
+    /** Restores only targets belonging to a still-active encrypted session checkpoint. */
+    fun activeSessionSelectedTargetApps(): List<SelectableTargetApp> = emptyList()
     fun resolveSelectedTargetApp(packageName: String, activityClassName: String): SelectableTargetApp?
     fun latestForegroundApp(targetPackages: Set<String>): ForegroundAppObservation?
     fun startFocusSession(selectedTargetApps: List<SelectableTargetApp>): FocusSessionStartOutcome
@@ -313,6 +315,31 @@ class FocusPrototypeCoordinator(
             diagnosticEventCallback = ::recordDiagnosticEvent,
             metadataSummaryCallback = ::metadataDiagnosticSummary,
         )
+    }
+
+    /** Rehydrates the visible target list from the encrypted active-session checkpoint after process recreation. */
+    fun restoreActiveSessionTargets() {
+        if (state().selectedTargetPackages.isNotEmpty() || state().targetAppsLoading) return
+        updateState { it.copy(targetAppsLoading = true, targetAppsMessage = "Memulihkan pilihan dari sesi aktif...") }
+        worker.execute {
+            val restored = runCatching { gateway.activeSessionSelectedTargetApps() }.getOrDefault(emptyList())
+                .distinctBy { it.packageName }
+            updateState { current ->
+                if (current.selectedTargetPackages.isNotEmpty()) {
+                    current.copy(targetAppsLoading = false)
+                } else if (restored.isNotEmpty()) {
+                    recordDiagnosticEvent("APP_SELECTION_RESTORE", "RESTORED", "Pilihan sesi aktif dipulihkan dari penyimpanan lokal terenkripsi.")
+                    current.copy(
+                        selectableTargetApps = restored.sortedBy { it.displayName.lowercase() },
+                        selectedTargetPackages = restored.mapTo(linkedSetOf()) { it.packageName },
+                        targetAppsLoading = false,
+                        targetAppsMessage = "Pilihan aplikasi dari sesi aktif berhasil dipulihkan.",
+                    )
+                } else {
+                    current.copy(targetAppsLoading = false)
+                }
+            }
+        }
     }
 
     fun openTargetAppPicker() = targetAppSelectionCoordinator.openTargetAppPicker()
