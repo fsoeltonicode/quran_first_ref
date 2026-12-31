@@ -24,8 +24,7 @@ class MainActivityTest {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
-        awaitQuranCorpusReady()
-        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
+        awaitQuranCorpusReady("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
@@ -66,22 +65,28 @@ class MainActivityTest {
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
-        awaitQuranCorpusReady()
+        awaitQuranCorpusReady("Alif Lām Mīm.4)")
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Alif Lām Mīm.4)"))
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
             .assertIsDisplayed()
     }
-    private fun awaitQuranCorpusReady() {
+
+    private fun awaitQuranCorpusReady(expectedVerseText: String) {
         composeRule.waitUntil(30_000) {
-            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
+            composeRule.onAllNodesWithText(expectedVerseText)
                 .fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
                     .fetchSemanticsNodes().isNotEmpty()
         }
-        // Fail immediately with a meaningful assertion if loading completed
-        // with an error; do not let a data failure masquerade as a timeout.
-        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
+        val loadFailed = composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
+            .fetchSemanticsNodes().isNotEmpty()
+        if (loadFailed) {
+            composeRule.onNodeWithText("Data Al-Qur'an gagal dimuat").assertIsDisplayed()
+            throw AssertionError("Quran corpus loading completed with an error.")
+        }
+        // The reader automatically scrolls to the selected ayah after loading.
+        // Assert the ayah content, not the status card that has scrolled off-screen.
+        composeRule.onNodeWithText(expectedVerseText).assertIsDisplayed()
     }
-
 }
