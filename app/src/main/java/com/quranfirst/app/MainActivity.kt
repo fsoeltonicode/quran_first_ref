@@ -155,13 +155,13 @@ class MainActivity : ComponentActivity() {
 
     private fun requestStartTilawaRecording(
         surah: Int,
-        verseCount: Int,
+        ayahNumber: Int,
         canonicalOrderStart: Int,
     ) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            tilawaRecordingController.start(surah, verseCount, canonicalOrderStart)
+            tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart)
         } else {
-            pendingTilawaStart = Triple(surah, verseCount, canonicalOrderStart)
+            pendingTilawaStart = Triple(surah, ayahNumber, canonicalOrderStart)
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
