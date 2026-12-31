@@ -1,0 +1,58 @@
+package com.quranfirst.app.data.quran
+
+import android.os.SystemClock
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Isolates bundled Quran corpus access from Compose so cold-start failures can
+ * be attributed to asset packaging/parsing or to UI/lifecycle orchestration.
+ */
+@RunWith(AndroidJUnit4::class)
+class QuranCorpusRepositoryRuntimeTest {
+    @Test
+    fun bundledCorpusLoadsSurahOneAndTwoOffMainThread() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assetNames = context.assets.list("tilawa").orEmpty().toSet()
+        assertTrue("Missing Arabic corpus asset: $assetNames", "quran-kemenag-msi.json" in assetNames)
+        assertTrue(
+            "Missing Indonesian translation asset: $assetNames",
+            "translation-indonesian-kemenag.json" in assetNames,
+        )
+
+        val repository = QuranCorpusRepository(context.assets)
+        val startedAt = SystemClock.elapsedRealtime()
+        val results = withContext(Dispatchers.IO) {
+            val first = repository.loadChapter(1)
+            val firstCanonicalStart = repository.canonicalOrderStart(1)
+            val second = repository.loadChapter(2)
+            val secondCanonicalStart = repository.canonicalOrderStart(2)
+            first to (firstCanonicalStart to (second to secondCanonicalStart))
+        }
+        val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+        val first = results.first
+        val firstCanonicalStart = results.second.first
+        val second = results.second.second.first
+        val secondCanonicalStart = results.second.second.second
+
+        assertEquals(1, first.number)
+        assertEquals(7, first.verses.size)
+        assertEquals(1, firstCanonicalStart)
+        assertEquals(2, second.number)
+        assertEquals(286, second.verses.size)
+        assertEquals(8, secondCanonicalStart)
+        Log.i(TAG, "QURAN_CORPUS_DIAGNOSTIC elapsed_ms=$elapsedMs surah1=7 surah2=286")
+    }
+
+    private companion object {
+        const val TAG = "QuranCorpusRuntimeTest"
+    }
+}
