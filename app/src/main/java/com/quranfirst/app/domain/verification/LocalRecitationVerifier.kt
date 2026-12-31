@@ -114,6 +114,8 @@ sealed interface VerificationEvent {
         val elapsedMs: Long,
         val estimatedCoverage: Float?,
         val currentAyah: AyahCoordinate?,
+        /** 1-based Quran word index when the SDK exposes a locked observed word. */
+        val currentWordIndex: Int? = null,
         val findings: List<ProvisionalFinding>,
     ) : VerificationEvent {
         val isProvisional: Boolean = true
@@ -122,6 +124,7 @@ sealed interface VerificationEvent {
             require(activityId.isNotBlank())
             require(elapsedMs >= 0)
             require(estimatedCoverage == null || estimatedCoverage in 0.0f..1.0f)
+            require(currentWordIndex == null || currentWordIndex >= 1)
         }
     }
 
