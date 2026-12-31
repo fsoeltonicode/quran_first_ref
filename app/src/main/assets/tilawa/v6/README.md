@@ -6,4 +6,14 @@ The runtime adapter expects these files under this directory:
 - `models/tilawa-v6-verifier-int8/2/verifier.onnx` — 13,692,713 bytes, SHA-256 `292b3eb01361e3d6c43b4ab07f68770026708e74abd0f9b0a91fc95057299a2a`
 - `reference/ref-v6-45.json` — 2,274,422 bytes, SHA-256 `09d628ac59dde4dd5f2c6cb159a3019f1ac95761c012d2eea347991aadc8ee08`
 
-The files are intentionally not included yet. DEC-029 distribution/legal clearance remains unresolved. Do not replace these pins, download assets at runtime, or fall back to the vendor HTTPS asset base. The adapter fails closed until the exact files and required license/notice material are supplied.
+The binary files are not committed to Git. To fetch and verify them for a local DEBUG build only:
+
+```bash
+gradle --no-daemon clean assembleDebug -PtilawaExperimentalAssets=true
+```
+
+The Gradle task downloads from the official Tilawa v6 asset origin and checks exact byte length and SHA-256 before packaging generated DEBUG assets. RELEASE variants never receive these assets. The installed app uses the packaged files through a local `file://` asset base; it does not download model files at runtime.
+
+See [the local feasibility test plan](../../../../../../docs/TILAWA-V6-LOCAL-TEST.md) for the device test and verdict criteria.
+
+Distribution/notice review remains a separate gate. Do not replace these pins with other models or silently update them.
