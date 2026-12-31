@@ -11,11 +11,14 @@ import com.quranfirst.app.domain.verification.VerificationAudioContract
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * User-started, in-memory microphone capture.
@@ -130,8 +133,9 @@ internal class AndroidMicrophoneAudioSource(
             // Also unblocks a blocking AudioRecord.read() when the downstream
             // verifier is cancelled or the screen is destroyed.
             stop()
-            captureJob.cancel()
-            captureJob.join()
+            withContext(NonCancellable) {
+                captureJob.cancelAndJoin()
+            }
         }
     }
 
