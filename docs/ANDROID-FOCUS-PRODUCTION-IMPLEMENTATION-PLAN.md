@@ -37,27 +37,30 @@ The verifier must not import or call the Focus Controller. Focus receives only a
 
 ### Phase 0 — Governance and source reconciliation
 
-**Purpose:** establish one unambiguous decision and architecture baseline before implementation.
+**Purpose:** establish a collision-free decision baseline and an explicit branch-safe implementation plan before production implementation.
 
 **Entry conditions**
-- Review `docs/ANDROID-FOCUS-DECISION-RECONCILIATION.md`.
-- Confirm the current main baseline and source branch revisions at the time of approval.
-- Product owner explicitly approves the proposed DEC-030–DEC-034 mapping or supplies a revised mapping.
+- Review `docs/ANDROID-FOCUS-PHASE-0A-REVIEW.md` and `docs/ANDROID-FOCUS-DECISION-RECONCILIATION.md`.
+- Confirm the current `main` baseline and source branch revisions at the time of the next approval.
+- Product owner selects the canonical Decision Register baseline and explicitly approves or revises the provisional DEC-030–DEC-034 crosswalk. The mapping is not approved merely because this review document recommends it.
+- Record the owner's planning assumption that required permissions/rights are available for planning and controlled non-public technical work. This is not legal clearance.
 
 **Deliverables**
-- One canonical Decision Register on the approved integration baseline.
-- Source-commit manifest for Focus and AI workstreams.
-- A reference audit mapping branch-local decision IDs to canonical IDs.
+- A reviewed crosswalk identifying branch-local IDs and their proposed canonical IDs.
+- A source-commit manifest for Focus and AI workstreams.
+- A canonical-register migration proposal for a separately authorized integration branch.
 - A reviewed implementation branch strategy and architecture checklist.
 
 **Acceptance criteria**
 - Every decision identifier resolves to exactly one canonical decision or is clearly marked historical/branch-local.
-- Owners, dates, rationale, evidence links, status and gates are preserved exactly.
-- DEC-011 and DEC-012 remain BLOCKED until their required human and evaluation evidence is approved.
-- Proposed DEC-034 remains BLOCKED until packaging and commercial redistribution evidence is complete.
+- The live audit finding is addressed: DEC-021 is shared with identical wording; Focus DEC-023–DEC-025 must be preserved; Focus and AI meanings collide at DEC-022 and DEC-026–DEC-029.
+- If the owner selects the Focus register as the baseline, Focus DEC-021–DEC-029 are deliberately carried forward to the future integration baseline before AI-specific decisions are appended. The current `main` register ends at DEC-020; do not assume the later Focus decisions are already present there.
+- Owners, dates, rationale, evidence links, status and gates are preserved exactly. Do not promote OPEN, RECOMMENDED, BLOCKED or DEFERRED to DECIDED.
+- Provisional DEC-030–DEC-034 remain provisional until the owner approves the baseline and mapping. The AI source DEC-029 commercial/public distribution gate remains BLOCKED under its source meaning.
+- The permissions assumption may support planning and controlled non-public technical work; it does not waive exact-artifact, privacy, security, attribution, legal/IP or release evidence.
 - No bulk register replacement, blind text substitution, feature-branch merge, or production-code change is included in this phase.
 
-**Stop condition:** any unresolved ID ambiguity or missing product-owner approval.
+**Stop condition:** unresolved ID ambiguity, no owner selection of the canonical baseline, or a technical/privacy condition that prevents the planned work. Pending legal verification alone does not stop documentation planning under the owner assumption, but it continues to block public/commercial distribution.
 
 ### Phase 1 — Production domain contracts and architecture skeleton
 
@@ -91,6 +94,8 @@ The verifier must not import or call the Focus Controller. Focus receives only a
 **Dependencies / gates**
 - DEC-006: authoritative content source and commercial/offline/caching terms — BLOCKED.
 - DEC-007: page-to-ayah map and rights — BLOCKED.
+
+The owner planning assumption allows architecture, UI scaffolding and controlled non-public planning to proceed without waiting solely for legal paperwork. It does not change DEC-006/DEC-007 source-register statuses or authorize public distribution of Quran text/reference assets before the applicable terms and rights are verified.
 - DEC-008: sequential journey/cursor rules — OPEN.
 - DEC-009: progress metrics and calendar rules — OPEN.
 
@@ -116,17 +121,17 @@ The verifier must not import or call the Focus Controller. Focus receives only a
 **Purpose:** evaluate local passage/content matching without allowing it to grant access.
 
 **Dependencies / gates**
-- Proposed DEC-030: staged architecture direction only.
-- Proposed DEC-031: Tilawa v6 / Abdou Quran-ASR Small shortlist only.
-- Proposed DEC-032: local inference and local user/voice-data boundary.
-- Proposed DEC-033: bundled distribution direction only.
-- Proposed DEC-034: commercial redistribution clearance — BLOCKED.
+- Provisional future DEC-030 (AI source DEC-022): staged architecture direction only; not yet a canonical ID.
+- Provisional future DEC-031 (AI source DEC-026): Tilawa v6 / Abdou Quran-ASR Small feasibility shortlist only; not a production model/runtime choice.
+- Provisional future DEC-032 (AI source DEC-027): local inference and local user/voice-data boundary.
+- Provisional future DEC-033 (AI source DEC-028): bundled distribution direction only.
+- Provisional future DEC-034 (AI source DEC-029): commercial/public distribution gate remains BLOCKED; the owner planning assumption does not convert it to cleared.
 - DEC-010: exact model/runtime baseline — OPEN.
 - DEC-017: no telemetry / third-party SDK policy — DECIDED baseline.
 
 **Deliverables**
 - Exact pinned model, tokenizer/reference and runtime artifact inventory with SHA-256.
-- License/provenance/SBOM and package-size review.
+- Exact artifact identity, provenance, dependency/SBOM and package-size inventory for controlled technical work; separately record the later rights/notice/legal review required for public distribution.
 - Local-only inference adapter implementing the app-owned verifier contract.
 - Reproducible evaluation harness and held-out challenge-set report.
 - Device measurements for latency, memory, thermal behavior, install/download size and offline operation.
@@ -139,9 +144,10 @@ The verifier must not import or call the Focus Controller. Focus receives only a
 - Evaluation separates speakers and sessions between development and held-out sets; reports uncertainty and confidence intervals.
 - Model output is represented as a structured assessment, not a Quran correctness guarantee or tajwid judgement.
 - No automatic access permit or production progress update is issued by the verifier.
-- Commercial/public distribution remains blocked until all proposed DEC-034 evidence and legal/IP approval are recorded.
+- The owner planning assumption may support controlled non-public technical work, but it does not establish legal clearance. Commercial/public distribution remains blocked until the exact shipped artifacts, rights, notices, SBOM, package evidence and legal/IP approval are recorded.
+- This production plan does not modify or waive the separate `feat/ai-local-evaluation` Phase 0 execution gates and does not authorize Stage A inference on that branch.
 
-**Stop condition:** artifact hash, provenance, license, local-only behavior, network audit or reproducible evaluation cannot be established. Keep the verifier behind a disabled/test-only adapter.
+**Stop condition:** exact artifact identity/hash, provenance, local-only behavior, network audit or reproducible evaluation cannot be established. Keep the verifier behind a disabled/test-only adapter. Pending legal verification alone is not a reason to halt planning under the owner assumption, but it remains a hard stop for public/commercial distribution. Any AI-branch Stage A execution remains subject to that branch's own approved Phase 0 gates.
 
 ### Phase 4 — Qualification policy and human review
 
@@ -292,7 +298,7 @@ Every production implementation PR must include:
 
 ## 6. Branch and repository safety protocol
 
-1. Keep `feat/android-focus-prototype` as the read-only reference for v0.3.2 behavior, implementation evidence and design documents.
+1. Keep `feat/android-focus-prototype` as the read-only reference for v0.3.2 application code and device evidence; allow only explicitly authorized documentation/planning updates on this branch.
 2. Keep `feat/ai-local-evaluation` as its own evaluation workstream. Do not cherry-pick its implementation or register wholesale.
 3. Do not rebase, reset, force-push, rename or merge either feature branch as part of this plan.
 4. After Phase 0 approval, create a new integration branch from the explicitly approved `main` SHA. Record that SHA and the owner approval in the branch's first planning commit.
@@ -303,4 +309,4 @@ Every production implementation PR must include:
 
 ## 7. Immediate next action
 
-The immediate next action is **review and approval of the decision-ID crosswalk and this phase plan**. Until that approval is recorded, continue documentation-only work on the Focus branch. Do not begin production application code or alter `main`.
+The immediate next action is **owner review of the Phase 0A audit, selection of the canonical register baseline, and approval or revision of the provisional DEC-030–DEC-034 mapping**. Until those decisions are explicit, continue documentation-only work on the Focus branch. Do not begin production application code, change either source Decision Register, or alter `main`.
