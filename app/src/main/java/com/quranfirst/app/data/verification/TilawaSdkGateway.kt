@@ -30,7 +30,7 @@ internal interface TilawaSdkGateway {
 internal interface TilawaSdkSession {
     val events: Flow<TilawaEvent>
 
-    suspend fun pushAudio(samples: FloatArray, sampleRate: Int)
+    suspend fun pushAudio(samples: FloatArray, sampleRate: Int): List<TilawaEvent>
 
     suspend fun end(): List<TilawaEvent>
 
@@ -80,9 +80,8 @@ internal class AndroidTilawaSdkGateway private constructor(
     ) : TilawaSdkSession {
         override val events: Flow<TilawaEvent> = session.events
 
-        override suspend fun pushAudio(samples: FloatArray, sampleRate: Int) {
+        override suspend fun pushAudio(samples: FloatArray, sampleRate: Int): List<TilawaEvent> =
             session.pushAudio(samples = samples, sampleRate = sampleRate)
-        }
 
         override suspend fun end(): List<TilawaEvent> = session.end()
 
