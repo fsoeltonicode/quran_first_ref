@@ -85,8 +85,9 @@ internal class TilawaLocalAssetBundle(
             throw IOException("Unable to create local Tilawa asset directory.")
         }
         PINNED_ASSETS.forEach(::copyAndVerifyPackagedAsset)
-        verifySdkCache(requireAll = false)
-        return sourceRoot.toURI().toString()
+        // The SDK cache is verified once after Tilawa.create() has populated it.
+        // Rechecking an optional cache here would hash the same 41.7 MB twice.
+        return sourceRoot.toURI().toString
     }
 
     fun verifySdkCache(requireAll: Boolean) {
