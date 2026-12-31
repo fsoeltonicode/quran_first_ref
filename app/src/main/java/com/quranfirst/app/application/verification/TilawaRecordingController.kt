@@ -187,8 +187,8 @@ internal class TilawaRecordingController(
         expectedWordCount: Int,
     ): VerificationRequest {
         val passage = QuranPassageReference(
-            editionId = "quran-kemenag-msi",
-            editionVersion = "sha256-01788dff3f4eeae066238f54a2f5ad111a088dd526fdd49fdbb780570c5d10c1",
+            editionId = "tanzil-uthmani-tilawa-ref-v6-45",
+            editionVersion = "ref-v6-45",
             recitationTradition = RecitationTradition.HAFS_AN_ASIM,
             start = AyahCoordinate(surah, ayahNumber),
             endInclusive = AyahCoordinate(surah, ayahNumber),
