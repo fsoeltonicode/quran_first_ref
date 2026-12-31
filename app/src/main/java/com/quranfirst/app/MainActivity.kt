@@ -35,7 +35,6 @@ private data class PendingTilawaStart(
     val surah: Int,
     val ayahNumber: Int,
     val canonicalOrder: Int,
-    val displayWordCount: Int,
 )
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +55,7 @@ class MainActivity : ComponentActivity() {
                 pending.surah,
                 pending.ayahNumber,
                 pending.canonicalOrder,
-                pending.displayWordCount,
+                TilawaLocalAssetBundle(this).referenceWordCount(pending.surah, pending.ayahNumber),
             )
         } else if (!granted && ::tilawaRecordingController.isInitialized) {
             tilawaRecordingController.permissionDenied()
@@ -169,7 +168,6 @@ class MainActivity : ComponentActivity() {
         surah: Int,
         ayahNumber: Int,
         canonicalOrderStart: Int,
-        displayWordCount: Int,
     ) {
         val referenceWordCount = runCatching {
             TilawaLocalAssetBundle(this).referenceWordCount(surah, ayahNumber)
@@ -179,16 +177,10 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (referenceWordCount != displayWordCount) {
-            tilawaRecordingController.preparationFailed(
-                "Jumlah kata pada teks Mushaf dan referensi AI tidak sama. Ayat ini tidak akan dinilai agar tidak memberi hasil keliru."
-            )
-            return
-        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
         } else {
-            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart, displayWordCount)
+            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart)
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
