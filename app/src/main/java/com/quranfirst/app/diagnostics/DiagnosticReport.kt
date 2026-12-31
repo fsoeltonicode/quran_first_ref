@@ -7,6 +7,7 @@ data class DiagnosticEvent(
     val code: String,
     val status: String,
     val detail: String,
+    val sessionId: String? = null,
 )
 
 data class DiagnosticReport(
@@ -38,14 +39,18 @@ data class DiagnosticReport(
     val events: List<DiagnosticEvent>,
     val droppedEventCount: Int,
     val checks: List<DiagnosticCheck>,
+    val appSessionId: String? = null,
+    val processMemoryUsedBytes: Long = 0L,
+    val processMemoryMaxBytes: Long = 0L,
 )
 
 object DiagnosticReportJson {
     fun encode(report: DiagnosticReport): String = buildString {
         appendLine("{")
         appendLine("  \"reportSchemaVersion\": 2,")
-        appendLine("  \"reportType\": \"ANDROID_FOCUS_TEST_LOG\",")
+        appendLine("  \"reportType\": \"QURAN_FIRST_DIAGNOSTIC_REPORT\",")
         appendLine("  \"generatedAtUtc\": \"" + escape(report.generatedAtUtc) + "\",")
+        appendLine("  \"appSessionId\": " + (report.appSessionId?.let { "\"" + escape(it) + "\"" } ?: "null") + ",")
         appendLine("  \"application\": {")
         appendLine("    \"applicationId\": \"" + escape(report.applicationId) + "\",")
         appendLine("    \"versionName\": \"" + escape(report.appVersionName) + "\",")
@@ -61,6 +66,10 @@ object DiagnosticReportJson {
         appendLine("    \"androidRelease\": \"" + escape(report.androidRelease) + "\",")
         appendLine("    \"sdkInt\": " + report.sdkInt + ",")
         appendLine("    \"securityPatch\": \"" + escape(report.securityPatch) + "\"")
+        appendLine("  },")
+        appendLine("  \"processMemory\": {")
+        appendLine("    \"usedBytes\": " + report.processMemoryUsedBytes + ",")
+        appendLine("    \"maxBytes\": " + report.processMemoryMaxBytes)
         appendLine("  },")
         appendLine("  \"prototypeStage\": \"" + escape(report.prototypeStage) + "\",")
         appendLine("  \"permissions\": {")
@@ -96,6 +105,7 @@ object DiagnosticReportJson {
             append("\"code\": \"" + escape(event.code) + "\", ")
             append("\"status\": \"" + escape(event.status) + "\", ")
             append("\"detail\": \"" + escape(event.detail) + "\"")
+            event.sessionId?.let { append(", \"sessionId\": \"" + escape(it) + "\"") }
             append("}")
             if (index != report.events.lastIndex) append(',')
             appendLine()
@@ -111,7 +121,10 @@ object DiagnosticReportJson {
         appendLine("    \"usageHistoryIncluded\": false,")
         appendLine("    \"audioIncluded\": false,")
         appendLine("    \"transcriptIncluded\": false,")
-        appendLine("    \"deviceSerialOrHardwareIdIncluded\": false")
+        appendLine("    \"deviceSerialOrHardwareIdIncluded\": false,")
+        appendLine("    \"rawExceptionMessagesIncluded\": false,")
+        appendLine("    \"stackTracesIncluded\": false,")
+        appendLine("    \"networkUploadPerformed\": false")
         appendLine("  }")
         appendLine("}")
     }
