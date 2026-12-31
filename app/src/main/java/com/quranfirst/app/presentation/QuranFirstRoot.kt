@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,9 +37,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.data.quran.QuranChapter
+import com.quranfirst.app.data.quran.QuranCorpusRepository
 import com.quranfirst.app.data.quran.QuranVerse
+import com.quranfirst.app.data.verification.TilawaLocalAssetBundle
 import com.quranfirst.app.application.verification.TilawaRecordingState
-import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,6 +56,8 @@ private enum class QuranFirstModule {
  */
 @Composable
 internal fun QuranFirstRoot(
+    quranCorpusRepository: QuranCorpusRepository,
+    tilawaAssetBundle: TilawaLocalAssetBundle,
     tilawaState: TilawaRecordingState,
     onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
@@ -90,6 +92,8 @@ internal fun QuranFirstRoot(
         when (activeModule) {
             QuranFirstModule.TILAWA -> TilawaHomeScreen(
                 modifier = Modifier.padding(innerPadding),
+                quranCorpusRepository = quranCorpusRepository,
+                tilawaAssetBundle = tilawaAssetBundle,
                 recordingState = tilawaState,
                 onStartRecording = onStartTilawaRecording,
                 onStopRecording = onStopTilawaRecording,
@@ -104,14 +108,14 @@ internal fun QuranFirstRoot(
 @Composable
 private fun TilawaHomeScreen(
     modifier: Modifier = Modifier,
+    quranCorpusRepository: QuranCorpusRepository,
+    tilawaAssetBundle: TilawaLocalAssetBundle,
     recordingState: TilawaRecordingState,
     onStartRecording: (Int, Int, Int, Int) -> Unit,
     onStopRecording: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val application = remember(context) { context.applicationContext as QuranFirstApplication }
-    val repository = remember(application) { application.quranCorpusRepository }
-    val tilawaAssets = remember(application) { application.tilawaAssetBundle }
+    val repository = quranCorpusRepository
+    val tilawaAssets = tilawaAssetBundle
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
     var surahMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
