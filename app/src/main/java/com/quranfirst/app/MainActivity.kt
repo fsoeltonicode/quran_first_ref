@@ -35,6 +35,7 @@ private data class PendingTilawaStart(
     val surah: Int,
     val ayahNumber: Int,
     val canonicalOrder: Int,
+    val expectedWordCount: Int,
 )
 
 class MainActivity : ComponentActivity() {
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 pending.surah,
                 pending.ayahNumber,
                 pending.canonicalOrder,
-                TilawaLocalAssetBundle(this).referenceWordCount(pending.surah, pending.ayahNumber),
+                pending.expectedWordCount,
             )
         } else if (!granted && ::tilawaRecordingController.isInitialized) {
             tilawaRecordingController.permissionDenied()
@@ -180,7 +181,7 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             tilawaRecordingController.start(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
         } else {
-            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart)
+            pendingTilawaStart = PendingTilawaStart(surah, ayahNumber, canonicalOrderStart, referenceWordCount)
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
