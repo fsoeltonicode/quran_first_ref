@@ -271,16 +271,9 @@ class TilawaLocalRecitationVerifier internal constructor(
                 position.observed.forEach candidateLoop@ { candidate ->
                     val word = candidate.word
                     if (word != expected || !request.containsWord(word)) return@candidateLoop
-                    val start = candidate.spanStart
-                    val end = candidate.spanEnd
-                    if (start.surah == word.surah && start.ayah == word.ayah &&
-                        end.surah == word.surah && end.ayah == word.ayah &&
-                        start.word in 1..word.word && end.word in word.word..(expectedWordCount ?: Int.MAX_VALUE)
-                    ) {
-                        (start.word..end.word).forEach { add(it) }
-                    } else {
-                        add(word.word)
-                    }
+                    // Do not infer skipped intermediate words from a candidate span.
+                    // Each reference word must have its own locked observed==expected event.
+                    add(word.word)
                 }
             }
         }
