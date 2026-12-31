@@ -446,7 +446,7 @@ private fun TilawaHomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = chapter != null && !isLoading && loadError == null,
                             onClick = {
-                                val loadedChapter = chapter ?: return@Button
+                                if (chapter == null) return@Button
                                 onStartRecording(
                                     selectedSurah,
                                     selectedAyah,
@@ -529,37 +529,45 @@ private fun TilawaVerseCard(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
-            val arabicDisplay = buildAnnotatedString {
-                val words = verse.arabicText.trim().split(Regex("\\s+"))
-                words.forEachIndexed { index, word ->
-                    if (index > 0) append(" ")
-                    if (liveWordIndex == index + 1) {
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                background = MaterialTheme.colorScheme.primaryContainer,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        ) {
-                            append(word)
-                        }
-                    } else {
-                        append(word)
-                    }
-                }
-            }
+            // Keep the Kemenag Mushaf text verbatim. Its whitespace tokenization
+            // differs from Tilawa's Uthmani reference in many ayahs, so never
+            // apply the model's word index directly to this display string.
             Text(
-                text = arabicDisplay,
+                text = verse.arabicText,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.End,
             )
             if (liveWordIndex != null) {
                 Text(
-                    text = "Sedang dibaca • kata ke-$liveWordIndex (indikator sementara)",
+                    text = "Posisi AI • kata ke-$liveWordIndex dari ${referenceWords.size} (referensi Tilawa)",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (referenceWords.isNotEmpty()) {
+                    val referenceDisplay = buildAnnotatedString {
+                        referenceWords.forEachIndexed { index, word ->
+                            if (index > 0) append(" ")
+                            if (liveWordIndex == index + 1) {
+                                withStyle(
+                                    SpanStyle(
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        background = MaterialTheme.colorScheme.primaryContainer,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                ) { append(word) }
+                            } else {
+                                append(word)
+                            }
+                        }
+                    }
+                    Text(
+                        text = referenceDisplay,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.End,
+                    )
+                }
             }
             ayahResult?.let { result ->
                 Text(
