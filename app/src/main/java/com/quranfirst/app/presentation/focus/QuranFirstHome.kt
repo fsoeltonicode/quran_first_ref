@@ -84,7 +84,7 @@ fun QuranFirstHome(
             onTargetAppSelectionChanged = onTargetAppSelectionChanged,
             onCatalogTargetAppSelectionChanged = onCatalogTargetAppSelectionChanged,
             onDismissTargetAppPicker = onDismissTargetAppPicker,
-            onExport = { createDocument.launch("quran-first-focus-diagnostic.json") },
+            onExport = { createDocument.launch("quran-first-diagnostic-report.json") },
         )
     }
 }
@@ -275,6 +275,11 @@ private fun QuranFirstContent(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Laporan pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Pencatatan diagnostik aktif otomatis sejak aplikasi dibuka. Catatan disimpan lokal dan mencakup siklus aplikasi, event pengujian, error, serta waktu startup. Audio, transkrip, isi layar, dan identitas aplikasi target tidak direkam.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
                     Text("Ekspor laporan diagnostik")
