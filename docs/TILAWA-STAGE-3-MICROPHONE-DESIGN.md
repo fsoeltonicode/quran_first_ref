@@ -1,38 +1,30 @@
-# Tahap 3 — Rancangan Integrasi Mikrofon Lokal
+# Tahap 3 — Integrasi Mikrofon Android Lokal
 
-**Status:** Proposal desain — belum diimplementasikan  
-**Branch sasaran:** `feat/tilawa-mainline-adapter`  
-**Baseline:** Tahap 2 CI hijau pada commit `d77f346cbbe7dc9d554bd7bf751833946cf02a3b`  
-**SDK:** `dev.tilawa:tilawa-android:3.1.0`
+**Status:** Implementasi tersedia; validasi dan penerimaan Tahap 3 masih berlangsung  
+**Branch:** `feat/tilawa-mainline-adapter`  
+**SDK:** `dev.tilawa:tilawa-android:3.1.0`  
+**Privasi:** foreground-only, local processing, no audio persistence, no runtime network access.
 
-## 1. Tujuan
+## 1. Tujuan dan batas ruang lingkup
 
-Menghubungkan input mikrofon Android ke adapter Tilawa melalui pipeline audio lokal yang terbatas, dapat dihentikan, dan dapat diuji. Tahap ini menguji jalur **mikrofon → PCM → adapter → sesi Tilawa**, bukan menjanjikan akurasi pengenalan bacaan atau kesiapan produksi.
+Menghubungkan input mikrofon Android ke adapter Tilawa melalui pipeline audio lokal yang terbatas, dapat dihentikan, dan dapat diuji. Tahap ini memvalidasi jalur mikrofon → PCM → adapter → sesi Tilawa; bukan klaim akurasi bacaan atau kesiapan produksi.
 
-## 2. Batas ruang lingkup
+Termasuk:
+- Runtime permission diminta hanya setelah pengguna menekan Mulai Tilawah.
+- AudioRecord mono signed PCM16 pada 16.000 Hz.
+- Konversi Float32 finite dalam rentang [-1, 1].
+- Chunk lengkap 1.600 sampel / 100 ms, urut dan kontigu.
+- Backpressure terbatas melalui sink sinkron tanpa antrean audio tambahan.
+- Stop manual, penghentian saat Activity meninggalkan foreground, dan fail-closed saat error/interupsi.
+- Status UI untuk izin, persiapan, mikrofon aktif, berhenti dan gagal.
 
-### Termasuk dalam Tahap 3
+Tetap dilarang:
+- Menyimpan audio, membuat evidence recording, mengirim audio atau metadata ke jaringan.
+- Telemetry, report creation/upload, Focus unlock, verified progress, qualification, pronunciation/tajwid, dan automatic end-of-ayah.
+- Background recording atau foreground service.
+- Menganggap event posisi SDK sebagai bukti bacaan benar.
 
-- Meminta izin `RECORD_AUDIO` hanya setelah pengguna menekan tombol mulai.
-- Membuka `AudioRecord` dengan konfigurasi mono PCM 16-bit, 16.000 Hz.
-- Mengubah PCM16 menjadi Float32 ternormalisasi pada rentang [-1, 1].
-- Membentuk chunk tetap 100 ms (1.600 sampel pada 16 kHz), dengan penanganan pembacaan parsial.
-- Mengirim chunk secara berurutan melalui `RecitationSessionAdapter.pushAudio`.
-- Menghentikan dan melepaskan mikrofon secara deterministik saat pengguna berhenti, sesi berakhir, layar meninggalkan foreground, atau terjadi error.
-- Status UI yang jelas: menunggu izin, siap, merekam, berhenti, dan gagal.
-- Unit test untuk konversi PCM, chunking, backpressure, dan state lifecycle; instrumentation test untuk permission dan pengelolaan resource.
-
-### Tidak termasuk / tetap dilarang
-
-- Tidak menyimpan audio mentah, rekaman, atau file sementara.
-- Tidak mengirim audio, event, atau metadata ke jaringan.
-- Tidak menambah telemetry, evidence recording, laporan, atau upload.
-- Tidak mengaktifkan Focus, verified progress, penilaian kelulusan, pronunciation, atau tajwid.
-- Tidak membuat automatic end-of-ayah atau menganggap event posisi sebagai bukti bacaan benar.
-- Tidak merekam di background atau ketika aplikasi tidak aktif.
-- Tidak mengklaim akurasi pengenalan bacaan dari tes sintetis atau sekadar berhasil membuka mikrofon.
-
-## 3. Arsitektur yang diusulkan
+## 2. Arsitektur yang diimplementasikan
 
 ```text
 User taps Start
@@ -43,128 +35,97 @@ LocalMicrophoneSource (AudioRecord)
       |
 PCM16 mono / 16 kHz
       |
-Pcm16ToFloatConverter
+Pcm16ToFloatConverter + 1,600-sample chunker
       |
-AudioChunker (1,600 samples / 100 ms)
+AudioChunkTimeline (sample-index clock)
       |
-Bounded channel (preserve order; no unbounded queue)
-      |
-PcmAudioContract + AudioChunkTimeline
+Synchronous bounded sink / backpressure
       |
 RecitationSessionAdapter.pushAudio()
       |
 Tilawa SDK session
-      |
-App-owned events (informational only)
 ```
 
-Komponen yang disarankan:
+- `LocalMicrophoneSource` memiliki AudioRecord, audio focus, recording-configuration callback dan route-change listener.
+- `AudioCaptureCoordinator` memiliki worker capture tunggal dan mengoordinasikan stop, join serta exactly-once release.
+- `RecitationSessionAdapter` tetap satu-satunya batas aplikasi ke SDK.
+- Blocking audio read berjalan pada worker, bukan UI thread.
+- Lifecycle callbacks hanya meminta stop; penghentian blocking dan join dilakukan di thread cleanup.
+- Audio focus loss, input route change, capture silencing atau format input yang berubah menghentikan sesi. Tidak ada recovery diam-diam; pengguna harus memulai ulang.
 
-- **LocalMicrophoneSource:** satu pemilik tunggal `AudioRecord`; bertanggung jawab atas start, read, stop, dan release.
-- **Pcm16ToFloatConverter:** konversi signed PCM16 little-endian ke Float32 dengan normalisasi yang konsisten; tidak melakukan AGC atau noise suppression pada tahap pertama.
-- **AudioChunker:** menggabungkan pembacaan parsial menjadi chunk 1.600 sampel; chunk terakhir yang tidak lengkap tidak dikirim sebagai chunk valid.
-- **AudioCaptureCoordinator:** mengatur permission, sesi Tilawa, aliran chunk, cancellation, error, dan stop.
-- **RecitationSessionAdapter:** tetap menjadi satu-satunya batas aplikasi ke SDK; jangan bocorkan tipe SDK ke UI.
+## 3. Kontrak audio
 
-Gunakan satu coroutine/dispatcher khusus untuk operasi blocking audio. Gunakan channel berkapasitas terbatas. Jika konsumen tertinggal, jangan menimbun audio tanpa batas atau mengirim ulang chunk lama; hentikan sesi dengan status error yang dapat dipahami dan catat hanya kode error non-audio.
+- Input: mono, PCM signed 16-bit, 16 kHz.
+- SDK ingress: Float32 mono 16 kHz, finite, rentang [-1.0, 1.0].
+- Ukuran chunk: 1.600 sampel (100 ms).
+- Timeline memakai indeks sampel kumulatif, bukan akumulasi durasi ms yang dibulatkan.
+- Gap, overlap, overflow, read error, sink error dan discontinuity menyebabkan sesi berhenti.
+- Chunk tidak lengkap tidak dikirim, tidak dipadding dan tidak dibuat-buat. Jumlah sampel tail yang tidak dikirim ditampilkan pada status stop normal; jika terjadi interupsi/error, jumlah tail ikut dicantumkan pada kegagalan.
+- Tidak ada antrean tanpa batas: worker tidak membaca sumber berikutnya sebelum sink menyelesaikan chunk saat ini.
 
-## 4. Kontrak audio
+## 4. Permission dan lifecycle
 
-- Input perangkat: mono, PCM signed 16-bit, 16 kHz.
-- Format ingress SDK: Float32 mono, 16 kHz, finite, rentang inklusif [-1.0, 1.0].
-- Target chunk: 1.600 sampel (100 ms).
-- Timeline memakai indeks sampel kumulatif, bukan penjumlahan durasi milidetik yang dibulatkan per chunk.
-- Chunk harus berurutan dan kontigu. Gap, overlap, overflow, read error, atau kehilangan sampel yang tidak dapat dipulihkan menyebabkan sesi dihentikan; jangan menyamarkan diskontinuitas.
-- Jangan melakukan resampling diam-diam. Jika perangkat tidak dapat menyediakan konfigurasi yang disepakati, tampilkan kegagalan yang jelas.
+1. Permission runtime hanya diminta setelah tindakan eksplisit pengguna.
+2. Penolakan izin tidak membuat sesi atau AudioRecord. Penolakan permanen mengarahkan pengguna ke pengaturan aplikasi setelah tindakan Mulai berikutnya.
+3. Setelah izin tersedia, runtime dan sesi Tilawa dibuat sebelum AudioRecord.
+4. Jika inisialisasi gagal, resource yang sudah dibuat dibersihkan.
+5. Tombol Berhenti tersedia selama capture berlangsung.
+6. `onPause()`, `onStop()`, dan `onDestroy()` meminta penghentian; cleanup berlangsung pada thread non-UI.
+7. Stop/dispose/release memiliki perlindungan idempotensi.
+8. Audio focus loss, rute input berubah, format input berubah atau framework membisukan capture menyebabkan sesi dihentikan dan pengguna diminta memulai ulang.
+9. Tidak ada rekaman di background dan tidak ada foreground service.
 
-## 5. Permission dan lifecycle
+## 5. Privasi dan keamanan
 
-1. Permission diminta hanya setelah tindakan eksplisit pengguna.
-2. Jika ditolak, jangan membuat sesi mikrofon; jelaskan bahwa fitur membutuhkan izin untuk berjalan.
-3. Jika ditolak permanen, arahkan pengguna ke pengaturan aplikasi tanpa mengulang dialog terus-menerus.
-4. Setelah izin diberikan, buat sesi Tilawa dan sumber mikrofon; jika salah satu gagal, bersihkan resource yang sudah dibuat.
-5. Saat stop, hentikan pembacaan lebih dahulu, batalkan producer/consumer secara terkoordinasi, panggil finish bila sesi masih valid, lalu release AudioRecord.
-6. Saat aplikasi masuk background atau layar recitation meninggalkan foreground, hentikan capture. Tidak ada foreground service pada tahap ini.
-7. Tangani audio focus/interruption, device disconnect, perubahan route, dan error read sebagai kondisi penghentian yang eksplisit.
-8. Semua jalur keluar harus idempotent: stop, cancel, dispose, dan release tidak boleh meninggalkan mikrofon aktif.
+- Tidak ada file audio, cache rekaman, log sampel, dump PCM atau analytics.
+- SDK dibuat dengan `telemetry = false` dan `recordEvidence = false`.
+- SDK report APIs tidak diekspos melalui adapter.
+- Merged manifest harus tetap tanpa `INTERNET`; CI memeriksa packaged debug APK.
+- `RECORD_AUDIO` boleh tercantum pada manifest, tetapi runtime grant hanya diminta setelah tap Mulai.
+- Log/status hanya boleh memuat kode dan alasan teknis non-audio; jangan log sampel, teks bacaan, identitas pengguna atau lokasi ayat.
+- Jangan menyatakan no-egress hanya dari source manifest; periksa merged manifest dan APK final.
 
-## 6. Privasi dan keamanan
+## 6. Bukti pengujian dan batasannya
 
-- Manifest boleh menambahkan `RECORD_AUDIO` hanya pada implementasi Tahap 3 setelah rancangan ini disetujui.
-- Tetap hapus `INTERNET` dari merged APK.
-- Tidak ada file audio, cache rekaman, log sampel, dump PCM, atau analytics.
-- Log hanya kode status/error teknis yang tidak mengandung audio, teks bacaan, lokasi ayat, atau identitas pengguna.
-- Indikator UI harus selalu terlihat ketika mikrofon aktif; tombol stop harus tersedia.
-- Permission mikrofon tidak boleh diminta saat startup aplikasi.
-- Tidak ada klaim “offline terjamin” hanya berdasarkan tidak adanya permission INTERNET; validasi konfigurasi SDK dan dependency tetap diperlukan.
+### Unit-tested
+- Konversi PCM16 signed termasuk minimum, maksimum, nol, nilai negatif/positif, offset dan panjang.
+- Pembacaan parsial digabung menjadi chunk lengkap; tail tidak dikirim.
+- Coordinator meneruskan chunk lengkap, menghentikan pipeline pada sink failure dan release idempotent.
+- Audio timeline, PCM contract dan Position timing tests Tahap 2.
 
-## 7. Rencana pengujian
+### Emulator-tested
+- CI #743 lulus pada commit sebelumnya `4c184a9`, termasuk build, JVM tests, debug APK permission assertion dan instrumentation SDK dengan synthetic audio.
+- Synthetic audio tidak menguji microphone permission prompt atau AudioRecord.
+- CI #745 adalah run untuk commit lifecycle hardening `d7e44ff`; hasilnya harus diperiksa sebelum klaim lulus.
 
-### Unit test
+### Physical-device-tested
+- **Belum dilakukan.** Emulator bukan bukti kompatibilitas mikrofon perangkat fisik.
+- Wajib dua perangkat fisik (versi Android lebih lama yang didukung dan versi lebih baru), kondisi ruangan tenang/biasa, sesi berkelanjutan, panggilan masuk, background, layar mati, headset/Bluetooth, stop manual, dan pengukuran stabilitas/resource.
 
-- PCM16 minimum, maksimum, nol, nilai positif/negatif, dan konversi endian.
-- Konversi menghasilkan nilai finite dan berada pada [-1, 1].
-- Pembacaan parsial digabung menjadi chunk tepat 1.600 sampel.
-- Chunk terakhir tidak lengkap ditangani sesuai kebijakan (tidak dikirim).
-- Backpressure tidak menghasilkan antrean tak terbatas.
-- Gap/overlap/overflow dan read error menghentikan pipeline.
-- Start/stop/cancel/release berulang tetap idempotent.
-- Error pada pembukaan sumber atau pembuatan sesi membersihkan resource pasangannya.
+### Belum diuji / blocker
+- Dedicated Activity instrumentation untuk grant/deny/permanent-deny belum ada.
+- Dedicated microphone instrumentation untuk start/read/stop/release dan interupsi belum ada.
+- Audio focus, route callback dan capture-silencing callback perlu verifikasi runtime.
+- CPU, memori, thermal, baterai dan sesi panjang di perangkat fisik belum diukur.
+- Release APK/merged release manifest belum diperiksa.
 
-### Instrumentation test
+## 7. Kriteria penerimaan
 
-- Permission belum diberikan: tidak ada AudioRecord yang berjalan.
-- Permission ditolak: sesi capture tidak dimulai.
-- Permission diberikan: source dapat start dan stop, lalu resource dilepas.
-- Stop, cancellation, background, dan error memastikan capture berhenti.
-- Manifest final memiliki RECORD_AUDIO dan tetap tidak memiliki INTERNET.
-- Tidak ada file rekaman yang dibuat oleh pipeline.
+Tahap 3 hanya dapat dinyatakan selesai jika:
+1. Audit lifecycle dan race condition ditutup dengan bukti.
+2. Seluruh unit tests lulus pada head commit.
+3. Instrumentation permission dan microphone lifecycle lulus.
+4. Merged manifest/APK final tidak memiliki INTERNET; RECORD_AUDIO hanya diminta melalui tindakan eksplisit.
+5. Tidak ada audio persistence, telemetry, upload atau network egress.
+6. Stop manual, background, interupsi, route change dan error menghentikan capture secara aman.
+7. Pengujian fisik pada dua perangkat dan seluruh matriks kondisi selesai serta terdokumentasi.
 
-### Uji perangkat fisik — wajib sebelum klaim perangkat nyata
+Jika salah satu kriteria belum terpenuhi, status tetap **TAHAP 3 BELUM SELESAI**. Build sukses saja tidak cukup.
 
-- Minimal satu perangkat Android fisik pada API minimum yang didukung dan satu perangkat Android versi lebih baru.
-- Uji ruangan tenang dan kondisi lingkungan biasa.
-- Uji panggilan/interupsi, layar mati, perpindahan aplikasi, headset/Bluetooth route change, dan low-memory.
-- Verifikasi konsumsi CPU/memori, suhu, stabilitas sesi, dan keterlambatan pipeline.
-- Catat model perangkat, versi OS, hasil, dan error code; jangan menyimpan audio pengguna.
+## 8. Pekerjaan tersisa
 
-Emulator CI tidak dianggap sebagai bukti mikrofon fisik bekerja.
-
-## 8. Gerbang penerimaan Tahap 3
-
-Tahap 3 hanya dapat diterima jika seluruh syarat berikut terpenuhi:
-
-1. Unit test konversi/chunking/lifecycle lulus.
-2. Instrumentation permission/resource lifecycle lulus.
-3. APK final tidak memiliki permission INTERNET dan hanya meminta RECORD_AUDIO pada alur yang dirancang.
-4. Tidak ada file audio atau jalur jaringan/telemetry yang diperkenalkan.
-5. Penghentian capture terbukti pada stop, cancel, background, dan error.
-6. Uji perangkat fisik selesai dan hasilnya terdokumentasi.
-7. Tidak ada integrasi Focus, verified progress, penilaian, pronunciation, tajwid, atau automatic end-of-ayah.
-
-Kegagalan satu gerbang berarti Tahap 3 belum diterima; jangan lanjut ke fitur penilaian atau pengalaman belajar berbasis hasil pengenalan.
-
-## 9. Risiko dan keputusan yang perlu dikunci sebelum coding
-
-| Topik | Rekomendasi awal |
-|---|---|
-| Strategi sample rate | Wajib native 16 kHz; tidak melakukan resampling pada increment pertama |
-| Ukuran chunk | 100 ms / 1.600 sampel |
-| Buffer penuh | Fail closed dan hentikan sesi, jangan drop diam-diam |
-| Lifecycle | Foreground-only, tanpa foreground service |
-| Interupsi audio | Stop dan minta pengguna memulai ulang secara eksplisit |
-| Audio terakhir tidak lengkap | Jangan kirim sebagai chunk penuh; tutup sesi secara aman |
-| UI hasil Tilawa | Informasional saja; tidak menjadi status kelulusan/progress |
-
-## 10. Urutan implementasi setelah persetujuan
-
-1. Tambahkan desain interface dan fake audio source tanpa permission.
-2. Implementasikan converter dan chunker dengan unit test.
-3. Implementasikan coordinator dan bounded channel dengan fake source.
-4. Tambahkan AudioRecord dan permission runtime.
-5. Integrasikan ke sesi Tilawa tanpa mengubah batas adapter.
-6. Tambahkan instrumentation test dan pemeriksaan manifest.
-7. Jalankan CI; lanjutkan ke uji perangkat fisik.
-8. Perbarui status implementasi dan matriks kapabilitas berdasarkan bukti yang benar-benar diperoleh.
-
-**Keputusan yang diminta:** persetujuan atas ruang lingkup Tahap 3 sebagai integrasi mikrofon lokal foreground-only dengan penghentian manual, tanpa penyimpanan audio dan tanpa fitur penilaian. Dokumen ini belum mengubah kode aplikasi atau meminta permission mikrofon.
+- Verifikasi CI #745 untuk commit yang tepat dan perbaiki kegagalan bila ada.
+- Tambahkan dedicated instrumentation untuk permission flow dan AudioRecord lifecycle/interruption.
+- Periksa merged manifest dan APK final pada commit terbaru.
+- Selesaikan pengujian dua perangkat fisik dan dokumentasikan hasil aktual.
+- Perbarui status implementasi berdasarkan bukti; jangan membuat klaim recognition accuracy dari synthetic input.
