@@ -27,6 +27,14 @@ class TilawaOfflineRuntimeTest {
                 context.packageName,
             ) == PackageManager.PERMISSION_GRANTED,
         )
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS,
+        )
+        assertTrue(
+            "RECORD_AUDIO must be declared for explicit runtime permission flow",
+            packageInfo.requestedPermissions?.contains(android.Manifest.permission.RECORD_AUDIO) == true,
+        )
 
         val adapter = TilawaSdkAdapter.create(context)
         try {
