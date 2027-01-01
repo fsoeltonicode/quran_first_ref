@@ -794,3 +794,19 @@ The register is the single source of truth for unresolved decisions. Prototype s
 - [Android UsageStatsManager](https://developer.android.com/reference/android/app/usage/UsageStatsManager)
 - [Android application overlay behavior](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#TYPE_APPLICATION_OVERLAY)
 
+
+## 12. Tilawa-first interaction requirements
+
+Design the interface around the complete Tilawa capability model, not just one record-and-submit button.
+
+- **Engine readiness:** show model/reference preparation, cached/ready state, supported capability summary and recoverable technical errors.
+- **Live position:** show current surah/ayah/word only for a sufficiently locked position. Show acquiring, ambiguous and lost states distinctly; never display a guessed cursor as certain.
+- **Live checker feedback:** distinguish suspected/provisional from confirmed, resolved/self-corrected and uncertain findings.
+- **Free recitation:** allow reading without choosing a passage while keeping position and history honest about incomplete/unknown coverage.
+- **Setoran/memorization:** show selected passage, live progress and supported content errors without implying all pronunciation/tajwid is graded.
+- **Pronunciation learning:** separate opt-in surface, disabled or marked experimental until each class has approved evidence and wording.
+- **Session controls:** clear start/recording/processing/stop/cancel states; permission prompts in context; visible microphone state; no hidden recording.
+- **Result screen:** separate engine observations, product qualification, Focus access state and verified progress. Technical failure or uncertainty is not a recitation failure and never grants access.
+- **Accessibility:** explain Arabic word positions and categories in clear Indonesian and offer a route to review the relevant ayah.
+
+UI is capability-driven: unsupported features are hidden or unavailable, and a feature is enabled only when SDK support, device readiness, asset readiness and product approval permit it.
