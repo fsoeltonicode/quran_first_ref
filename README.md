@@ -51,8 +51,8 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Product Requirements](docs/03-product-requirements.md) | Testable product, permission, activity, Focus, progress, and privacy requirements |
 | [Android Platform Assessment](docs/04-android-first-platform-assessment.md) | Android capabilities, constraints, policy risks, and feasibility questions |
 | [Technical Architecture](docs/05-technical-architecture.md) | Normative component boundaries, dependency rules, and data flows |
-| [Quran Data & Progress](docs/06-quran-data-progress-specification.md) | Quran reference content, passage mapping, history, and progress |
-| [AI Recitation Verification](docs/07-ai-recitation-verification-specification.md) | On-device evaluation scope, candidate approaches, privacy, and qualification risks |
+| [Quran Data & Progress](docs/06-quran-data-progress-specification.md) | Quran reference content, passage mapping, history, and progress |\n| [Tilawa Quran Corpus PoC](docs/12-tilawa-corpus-poc.md) | Development-only MSI/Kemenag Arabic and Indonesian translation snapshots, offline packaging, and MSI word-highlight alignment limitations |
+| [AI Recitation Verification](docs/07-ai-recitation-verification-specification.md) | On-device evaluation scope, candidate approaches, privacy, and qualification risks |\n| [Stage A Tilawa Contract](docs/08-stage-a-tilawa-contract.md) | Frozen live-feedback and terminal-assessment contract plus SDK-neutral Kotlin interfaces |\n| [ADR-0012: Tilawa v6 Android SDK](docs/adr/0012-tilawa-v6-android-sdk.md) | Approved Stage A SDK, model/verifier/reference pins, local-only runtime constraints and validation gates |\n| [Tilawa v6 Technical Audit & Next Jobs](docs/TILAWA-V6-TECHNICAL-AUDIT-NEXT-JOBS.md) | Technical audit, verified CI findings, engineering risks, and acceptance criteria for the integration branch |\n| [Local Diagnostic Recorder](docs/11-diagnostic-recorder-specification.md) | Automatic local diagnostic capture, report export, and recitation-session feedback |
 | [UI/UX Specification](docs/08-ui-ux-specification.md) | Screens, interaction, accessibility, and truthful operational states |
 | [Data & Privacy](docs/09-data-privacy-specification.md) | Data inventory, local processing, storage, deletion, and privacy requirements |
 | [Testing & Release Plan](docs/10-testing-release-plan.md) | Shared QA strategy, separate Focus/AI evidence tracks, and product release gates |
@@ -61,7 +61,7 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Repository Readiness](docs/REPOSITORY-READINESS.md) | Repository roles, verified readiness snapshot, integration gates, and non-disruptive maintenance plan |
 | [AI Start Instructions](docs/AI-START-INSTRUCTIONS.md) | Current branch selection, safe GitHub workflow, and contributor guardrails |
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Focus experiment plan |
-| [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
+| [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |\n| [Android Architecture Cleanup & Quality Gate](docs/ANDROID-ARCHITECTURE-CLEANUP-QUALITY-GATE.md) | Historical Focus prototype architecture/privacy checks |\n| [Android Focus Timer Implementation](docs/ANDROID-FOCUS-TIMER-IMPLEMENTATION.md) | Historical Focus prototype timer policy and validation plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
 
 ## Working rules
