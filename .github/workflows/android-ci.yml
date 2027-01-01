@@ -70,6 +70,10 @@ jobs:
 
       - name: Run offline Tilawa runtime instrumentation on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose KVM; newer emulator builds
+          # require this explicit opt-in to use the TCG software CPU backend.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
