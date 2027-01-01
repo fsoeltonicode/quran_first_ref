@@ -720,3 +720,21 @@ Treat these as evidence-producing experiments, not production features. Their ou
 - [GitHub Actions documentation](https://docs.github.com/actions)
 - [GitHub Actions workflow syntax](https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions)
 - [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)
+
+
+## 17. Tilawa-first verification and release gates
+
+Tilawa Android SDK 3.1.0 is the selected engine. Testing now establishes that the pinned integration is safe, sufficiently accurate for the approved purpose, private, compatible and distributable; it is no longer a comparison to choose generic tiny/small Quran-ASR as the primary engine.
+
+Required validation tracks:
+1. **SDK contract:** pinned version/API compatibility, complete public capability mapping, unknown-event preservation, lifecycle, errors and policy options.
+2. **Assets:** exact model/verifier/reference byte counts and SHA-256, corrupted/missing cache recovery, packaged asset verification, local file URI and offline cold/cached startup.
+3. **Audio:** 16 kHz mono capture, ordering, backpressure, cancellation, permission denial/revocation, buffer clearing, silence/noise, device disconnection and stop/drain.
+4. **Tracking/checker:** free and bounded sessions; acquiring/locked/ambiguous/lost; repeated passages; basmala; word/ayah boundaries; wrong/omitted/added/skipped; suspected/confirmed/resolved/uncertain.
+5. **Pronunciation:** per-class evaluation only in controlled tests; no product enablement without class-specific expert approval and false-flag/miss-rate evidence.
+6. **Qualification safety:** false-qualified challenge set, false-not-qualified, uncertainty, calibration, confidence intervals, accepted variants, waqf/resumption and reviewer adjudication.
+7. **Device/runtime:** representative low/mid/high devices; CPU/XNNPACK/NNAPI where supported; startup, model load, RAM, latency, thermal and battery.
+8. **Privacy:** telemetry disabled, report APIs unused, merged manifest inspected, network capture confirms no user-data egress, offline inference after assets installed.
+9. **Legal/distribution:** written rights for SDK code, native runtime, model, verifier, reference, data provenance and redistribution in intended commercial app.
+
+Every SDK/model/verifier/reference/runtime/preprocessing/policy update invalidates affected evidence and requires targeted regression. Public release remains blocked until licensing, privacy, device, Quran reviewer and product gates pass.
