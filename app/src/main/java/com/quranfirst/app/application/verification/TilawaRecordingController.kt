@@ -10,6 +10,7 @@ import com.quranfirst.app.domain.verification.RecitationTradition
 import com.quranfirst.app.domain.verification.VerificationEvent
 import com.quranfirst.app.domain.verification.VerificationRequest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,7 @@ internal class TilawaRecordingController(
 
         recordingJob = scope.launch {
             val activityDetector = RecitationActivityDetector()
-            var autoEndDetected = false
+            val autoEndDetected = AtomicBoolean(false)
             try {
                 val audio = source.capture().transform { chunk ->
                     val state = currentState
@@ -138,7 +139,7 @@ internal class TilawaRecordingController(
                             }
                         }
                         RecitationActivityDetector.Signal.AYAH_END_DETECTED -> {
-                            autoEndDetected = true
+                            autoEndDetected.set(true)
                             publish(
                                 TilawaRecordingState.Processing(
                                     surah = surah,
@@ -195,7 +196,7 @@ internal class TilawaRecordingController(
                                     surah = surah,
                                     ayah = ayahNumber,
                                     assessment = event.assessment,
-                                    autoDetected = autoEndDetected,
+                                    autoDetected = autoEndDetected.get(),
                                 ),
                             )
                         }
