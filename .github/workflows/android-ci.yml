@@ -57,3 +57,13 @@ jobs:
 
       - name: Build debug APK and run unit tests
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Assert packaged APK has no INTERNET permission
+        shell: bash
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee /tmp/quran-first-apk-permissions.txt
+          if grep -q "android.permission.INTERNET" /tmp/quran-first-apk-permissions.txt; then
+            echo "Unexpected INTERNET permission in the packaged APK" >&2
+            exit 1
+          fi
