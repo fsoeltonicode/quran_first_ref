@@ -338,7 +338,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             (1..expectedWordCount).all { it in lockedWordIndexes } &&
             reachedFinalExpectedWord
 
-        val findings = if (!hasUsableAudio) emptyList() else latestCheckers.mapNotNull { checker ->
+        val findings = latestCheckers.mapNotNull { checker ->
             val category = TilawaStageAFindingMapper.category(checker.errorClass)
                 ?: return@mapNotNull null
             val certainty = when (checker.state) {
@@ -368,7 +368,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             else -> AssessmentOutcome.UNCERTAIN
         }
 
-        val unclearAyahs = if (!hasUsableAudio) emptyList() else buildList {
+        val unclearAyahs = buildList {
             positions.filter { it.state == "ambiguous" || it.state == "lost" }.forEach { position ->
                 position.expected?.takeIf { request.containsWord(it) }
                     ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
