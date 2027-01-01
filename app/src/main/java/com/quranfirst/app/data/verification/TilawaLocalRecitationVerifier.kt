@@ -63,6 +63,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
             var terminalSent = false
             var eventCollectionFailure: Exception? = null
+            var hasNonZeroAudioSample = false
 
             try {
                 validateRequest(request)
@@ -128,7 +129,6 @@ class TilawaLocalRecitationVerifier internal constructor(
 
                 var lastSequence: Long? = null
                 var totalSamples = 0L
-                var hasNonZeroAudioSample = false
                 audio.collect { chunk ->
                     try {
                         validateChunk(chunk, lastSequence, totalSamples)
