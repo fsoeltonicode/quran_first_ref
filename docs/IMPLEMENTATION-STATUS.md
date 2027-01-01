@@ -14,13 +14,13 @@ The runtime adapter deliberately does not expose microphone capture, evidence re
 
 - Hosted Android CI run #609 passed the original Android foundation.
 - Hosted Android CI run #627 passed the generated BuildConfig contract test and verified the first explicit BuildConfig feature configuration.
-- The later SDK/asset integration is under validation in CI run #639. Do not treat the earlier green runs as proof that the newly added SDK integration builds or that the APK has no INTERNET permission.
+- Hosted Android CI runs #653 and #654 passed on the current integration increment: SDK/asset integration compiled, unit tests passed, and the packaged debug APK passed the no-INTERNET-permission assertion.
 - The SDK is pinned to `dev.tilawa:tilawa-android:3.1.0`.
 - Build task `prepareTilawaAssets` fetches three exact v3.1.0 assets and rejects size or SHA-256 mismatches. Assets are generated under the app's build directory; binary model files are not committed to Git.
 - `TilawaAssetBootstrap` re-hashes existing cache files on every initialization and installs verified files under the SDK's exact `noBackupFilesDir/tilawa` cache keys. A same-length corrupt file is replaced.
 - `TilawaSdkAdapter` initializes with `tier = lite`, `telemetry = false`, and `recordEvidence = false`. It exposes only the app-owned recitation facade and does not expose report or microphone APIs.
 - `SpeechSilenceBoundary` and its tests use `speechMs` and exclusive chunk end, with fail-closed handling for missing/invalid timestamps.
-- The app manifest removes the SDK's INTERNET permission; CI now inspects the packaged debug APK permissions and fails if INTERNET remains. This new gate still needs a successful run on the current head.
+- The app manifest removes the SDK's INTERNET permission; CI inspects the packaged debug APK permissions and fails if INTERNET remains. This gate passed in CI #653 and #654.
 
 ## Legacy evidence review — read-only
 
@@ -34,9 +34,9 @@ The frozen legacy branch remains untouched. Its CI #601 evidence was inspected o
 
 ## Required next gates
 
-1. Confirm CI #639 compiles the SDK adapter, downloads/verifies the pinned assets, and passes unit tests.
-2. Confirm the packaged debug APK contains no INTERNET permission. If the merger directive fails, inspect the merged manifest and correct it; do not weaken the gate.
-3. Add instrumentation coverage that initializes Tilawa from the preinstalled cache while INTERNET permission is absent, verifies model/reference identity, and confirms telemetry is disabled.
+1. CI #653 and #654 compile the SDK adapter, download/verify pinned assets, pass unit tests, and verify that the packaged debug APK has no INTERNET permission.
+2. Added `TilawaOfflineRuntimeTest` and an emulator CI step. This test initializes the SDK from bundled assets, checks the app has no INTERNET permission, and asserts the loaded model, tier, and Quran reference identity. Its emulator result is pending.
+3. Telemetry is explicitly disabled in `TilawaSdkAdapter.create` (`telemetry = false`); the no-INTERNET runtime boundary is also checked by the instrumentation test. A separate SDK-internal telemetry assertion is not exposed by the Android wrapper and is not claimed.
 4. Add a session-level adapter test that distinguishes `timeMs`, `audioMs`, and `speechMs`; test missing/null/negative/regressing values.
 5. Diagnose the legacy first-launch Compose instrumentation timeout with a regression test before porting product UI.
 6. Only after the offline/runtime gates pass, proceed to audio capture integration and physical-device profiling.
