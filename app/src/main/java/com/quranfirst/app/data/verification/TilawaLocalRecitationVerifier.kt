@@ -1,6 +1,7 @@
 package com.quranfirst.app.data.verification
 
 import android.content.Context
+import java.util.concurrent.atomic.AtomicBoolean
 import com.quranfirst.app.domain.verification.AssessmentFinding
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import com.quranfirst.app.domain.verification.AudioInputQuality
@@ -63,7 +64,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             val activeFindings = linkedMapOf<String, ProvisionalFinding>()
             var terminalSent = false
             var eventCollectionFailure: Exception? = null
-            var hasNonZeroAudioSample = false
+            val hasNonZeroAudioSample = AtomicBoolean(false)
 
             try {
                 validateRequest(request)
@@ -78,7 +79,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                             if (observedEventJson.add(event.json)) observedEvents += event
                             when (event) {
                                 is TilawaEvent.Position -> {
-                                    if (hasNonZeroAudioSample) {
+                                    if (hasNonZeroAudioSample.get()) {
                                         send(positionFeedback(request, event, activeFindings.values.toList()))
                                     }
                                 }
@@ -104,7 +105,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                                         }
                                         else -> activeFindings.remove(event.id)
                                     }
-                                    if (hasNonZeroAudioSample) send(
+                                    if (hasNonZeroAudioSample.get()) send(
                                         VerificationEvent.LiveFeedback(
                                             activityId = request.activityId,
                                             elapsedMs = event.timeMs,
@@ -132,7 +133,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 audio.collect { chunk ->
                     try {
                         validateChunk(chunk, lastSequence, totalSamples)
-                        hasNonZeroAudioSample = hasNonZeroAudioSample || chunk.samples.any { it != 0.0f }
+                        if (chunk.samples.any { it != 0.0f }) hasNonZeroAudioSample.set(true)
                         // pushAudio is suspendable and runs away from the real-time capture callback.
                         pushedEvents += activeSession.pushAudio(
                             samples = chunk.samples,
@@ -163,7 +164,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                         request = request,
                         events = observedEvents,
                         model = tilawa.modelIdentity,
-                        hasUsableAudio = totalSamples > 0L && hasNonZeroAudioSample,
+                        hasUsableAudio = totalSamples > 0L && hasNonZeroAudioSample.get(),
                     ),
                 )
                 terminalSent = true
