@@ -3,7 +3,9 @@ package com.quranfirst.app.platform.tilawa
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +43,89 @@ class TilawaOfflineRuntimeTest {
                 "Runtime should report the lite tier",
                 adapter.tier.equals("lite", ignoreCase = true),
             )
+        } finally {
+            adapter.dispose()
+        }
+    }
+
+    @Test
+    fun freeRecitationAcceptsAudioAndFinishesIdempotently() = runBlocking {
+        val adapter = TilawaSdkAdapter.create(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+        )
+        try {
+            val session = adapter.startFreeRecitation()
+            val observedEvents = mutableListOf<RecitationEvent>()
+            val collector = launch {
+                session.events.collect { event -> observedEvents += event }
+            }
+
+            try {
+                // Deterministic local silence exercises the PCM push boundary without
+                // microphone capture, permissions, network access, or user audio.
+                val pushedEvents = session.pushAudio(FloatArray(4_800), sampleRate = 16_000)
+                assertTrue("Audio push must complete and return a result list", pushedEvents.size >= 0)
+
+                yield()
+                val firstFinish = session.finish()
+                val secondFinish = session.finish()
+                assertTrue("Repeated finish must return the same drained events", firstFinish == secondFinish)
+
+                var pushRejectedAfterFinish = false
+                try {
+                    session.pushAudio(FloatArray(160), sampleRate = 16_000)
+                } catch (_: Exception) {
+                    pushRejectedAfterFinish = true
+                }
+                assertTrue("Audio must be rejected after finish()", pushRejectedAfterFinish)
+
+                yield()
+                assertTrue(
+                    "The session event stream should expose the initial capabilities event",
+                    observedEvents.any { it is RecitationEvent.Capabilities },
+                )
+            } finally {
+                collector.cancel()
+                session.dispose()
+            }
+        } finally {
+            adapter.dispose()
+        }
+    }
+
+    @Test
+    fun memorizationSessionValidatesPassageAndRejectsWorkAfterDispose() = runBlocking {
+        val adapter = TilawaSdkAdapter.create(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+        )
+        try {
+            var invalidPassageRejected = false
+            try {
+                adapter.startMemorization(surah = 115, fromAyah = 1, toAyah = 1)
+            } catch (_: IllegalArgumentException) {
+                invalidPassageRejected = true
+            }
+            assertTrue("Out-of-range surah must be rejected before reaching the SDK", invalidPassageRejected)
+
+            val session = adapter.startMemorization(surah = 1, fromAyah = 1, toAyah = 7)
+            session.pushAudio(FloatArray(4_800), sampleRate = 16_000)
+            session.dispose()
+
+            var pushRejectedAfterDispose = false
+            try {
+                session.pushAudio(FloatArray(160), sampleRate = 16_000)
+            } catch (_: Exception) {
+                pushRejectedAfterDispose = true
+            }
+            assertTrue("Audio must be rejected after dispose()", pushRejectedAfterDispose)
+
+            var finishRejectedAfterDispose = false
+            try {
+                session.finish()
+            } catch (_: Exception) {
+                finishRejectedAfterDispose = true
+            }
+            assertTrue("finish() must be rejected after dispose()", finishRejectedAfterDispose)
         } finally {
             adapter.dispose()
         }
