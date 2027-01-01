@@ -108,7 +108,7 @@ class MainActivityTest {
         awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Ayat 1"))
-        composeRule.onNodeWithTag("msi-arabic-text").assertIsDisplayed()
+        composeRule.onNodeWithTag("msi-arabic-text-1").assertIsDisplayed()
         composeRule.onNodeWithText("بِسْمِ", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("بِسْمِ ٱللَّهِ", substring = true).assertDoesNotExist()
     }
