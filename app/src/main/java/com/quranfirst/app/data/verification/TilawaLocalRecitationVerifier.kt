@@ -77,7 +77,9 @@ class TilawaLocalRecitationVerifier internal constructor(
                             if (observedEventJson.add(event.json)) observedEvents += event
                             when (event) {
                                 is TilawaEvent.Position -> {
-                                    send(positionFeedback(request, event, activeFindings.values.toList()))
+                                    if (hasNonZeroAudioSample) {
+                                        send(positionFeedback(request, event, activeFindings.values.toList()))
+                                    }
                                 }
                                 is TilawaEvent.Checker -> {
                                     if (!request.containsWord(event.location)) {
@@ -101,7 +103,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                                         }
                                         else -> activeFindings.remove(event.id)
                                     }
-                                    send(
+                                    if (hasNonZeroAudioSample) send(
                                         VerificationEvent.LiveFeedback(
                                             activityId = request.activityId,
                                             elapsedMs = event.timeMs,
@@ -126,9 +128,11 @@ class TilawaLocalRecitationVerifier internal constructor(
 
                 var lastSequence: Long? = null
                 var totalSamples = 0L
+                var hasNonZeroAudioSample = false
                 audio.collect { chunk ->
                     try {
                         validateChunk(chunk, lastSequence, totalSamples)
+                        hasNonZeroAudioSample = hasNonZeroAudioSample || chunk.samples.any { it != 0.0f }
                         // pushAudio is suspendable and runs away from the real-time capture callback.
                         pushedEvents += activeSession.pushAudio(
                             samples = chunk.samples,
@@ -159,6 +163,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                         request = request,
                         events = observedEvents,
                         model = tilawa.modelIdentity,
+                        hasUsableAudio = totalSamples > 0L && hasNonZeroAudioSample,
                     ),
                 )
                 terminalSent = true
@@ -254,6 +259,7 @@ class TilawaLocalRecitationVerifier internal constructor(
         request: VerificationRequest,
         events: List<TilawaEvent>,
         model: ModelIdentity,
+        hasUsableAudio: Boolean,
     ): VerificationEvent.TerminalAssessment {
         val positions = events.filterIsInstance<TilawaEvent.Position>().filter { position ->
             position.expected?.let { request.containsWord(it) } == true ||
@@ -331,7 +337,7 @@ class TilawaLocalRecitationVerifier internal constructor(
             (1..expectedWordCount).all { it in lockedWordIndexes } &&
             reachedFinalExpectedWord
 
-        val findings = latestCheckers.mapNotNull { checker ->
+        val findings = if (!hasUsableAudio) emptyList() else latestCheckers.mapNotNull { checker ->
             val category = TilawaStageAFindingMapper.category(checker.errorClass)
                 ?: return@mapNotNull null
             val certainty = when (checker.state) {
@@ -354,13 +360,14 @@ class TilawaLocalRecitationVerifier internal constructor(
         // MATCHED is derived only from complete locked word coverage plus final-word
         // evidence; absence of checker warnings alone can never produce MATCHED.
         val outcome = when {
+            !hasUsableAudio -> AssessmentOutcome.UNCERTAIN
             unsupportedOrUnknown || unresolved -> AssessmentOutcome.UNCERTAIN
             confirmedStageA.isNotEmpty() -> AssessmentOutcome.MISMATCHED
             completeAyahCoverage -> AssessmentOutcome.MATCHED
             else -> AssessmentOutcome.UNCERTAIN
         }
 
-        val unclearAyahs = buildList {
+        val unclearAyahs = if (!hasUsableAudio) emptyList() else buildList {
             positions.filter { it.state == "ambiguous" || it.state == "lost" }.forEach { position ->
                 position.expected?.takeIf { request.containsWord(it) }
                     ?.let { add(AyahCoordinate(it.surah, it.ayah)) }
@@ -377,7 +384,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                 activityType = request.activityType,
                 passage = request.passage,
                 outcome = outcome,
-                coverage = CoverageSummary(
+                coverage = if (hasUsableAudio) CoverageSummary(
                     estimatedCoverage = expectedWordCount?.let { count ->
                         (lockedWordIndexes.size.toFloat() / count.toFloat()).coerceIn(0.0f, 1.0f)
                     },
@@ -385,7 +392,7 @@ class TilawaLocalRecitationVerifier internal constructor(
                         listOf(request.passage.start)
                     } else emptyList(),
                     unclearAyahs = unclearAyahs,
-                ),
+                ) else CoverageSummary(null, emptyList(), emptyList()),
                 findings = findings,
                 inputQuality = AudioInputQuality(AudioInputQualityStatus.UNKNOWN, emptySet()),
                 model = model,
