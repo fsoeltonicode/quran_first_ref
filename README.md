@@ -77,3 +77,18 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 ## Current delivery status
 
 The Focus prototype has an accepted exit and is frozen as a technical reference; `baseline/focus-v1.0.0` is the read-only reference pointer. `feat/ai-local-evaluation` remains separate, and `feat/tilawa-quran-integration` is the active integration workstream. The active integration branch is not merged into `main`. This README is not a live CI dashboard: always inspect the exact branch HEAD and matching GitHub Actions run before reporting build or test status. No production release is implied.
+
+## Product and architecture decision — Tilawa is the canonical recitation engine
+
+**Owner direction recorded 1 January 2027:** Quran First adopts `dev.tilawa:tilawa-android:3.1.0` as its canonical local recitation-tracking and recitation-assessment engine. New product requirements and architecture must be designed around the full supported Android SDK surface, not around a generic interchangeable ASR engine or the former tiny/small model comparison.
+
+- Authoritative capability inventory: [Tilawa SDK Capability Matrix](docs/TILAWA-SDK-CAPABILITY-MATRIX.md).
+- Accepted integration decision: [ADR-0013](docs/adr/0013-tilawa-sdk-platform-adoption.md).
+- Tilawa is **experimental**. Adoption does not approve commercial redistribution, public release, automatic qualification or tajwid judgments.
+- Every relevant SDK feature must be represented through app-owned adapter/capability contracts. Domain and UI code must not depend directly on vendor SDK types.
+- Use local checksum-verified assets, disable telemetry, remove unnecessary network permission, and keep audio/evidence/report transmission disabled.
+- Preserve raw event JSON and unknown event types for forward compatibility.
+- A Tilawa result is not by itself permission to release Focus or award verified progress.
+- The old candidate-model comparison is superseded as the primary engine-selection path. Retain its evaluation methods only to validate Tilawa quality, privacy, device performance and product qualification.
+
+**100% plug-and-play** is an integration objective: every public SDK capability relevant and permitted by Quran First must be reachable through stable app-owned contracts, tested and discoverable at runtime. It is not a claim of 100% recognition accuracy or production readiness.
