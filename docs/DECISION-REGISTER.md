@@ -79,3 +79,8 @@ Do not resolve a decision by convenience, model defaults, API availability, or a
 - Speaker/session-disjoint ASR evaluation: https://arxiv.org/abs/2208.12888
 - On-device Quran recitation research: https://aclanthology.org/2026.arabicnlp-main.30.pdf
 - Quranic pronunciation benchmark: https://www.isca-archive.org/interspeech_2025/elkheir25b_interspeech.pdf
+
+
+**1 January 2027 — Product-owner decision: Tilawa is the canonical recitation engine (DEC-010).** Adopt `dev.tilawa:tilawa-android:3.1.0` as the selected Android recitation-tracking and local assessment engine. All shared product requirements and architecture must cover its complete relevant public capability surface through an app-owned adapter and capability registry. This supersedes the former undecided generic tiny/small primary engine comparison. Accepted for architecture/integration direction only; experimental SDK status, code/model/verifier/reference/runtime rights, offline/network proof, physical-device performance and distribution clearance remain release gates. See ADR-0013 and `docs/TILAWA-SDK-CAPABILITY-MATRIX.md`.
+
+DEC-011 and DEC-012 remain BLOCKED: engine adoption does not approve qualification policy or quality thresholds. DEC-013 remains DEFERRED: pronunciation/tajwid classes are represented but not product-enabled without per-class qualified review and evidence. No SDK result may directly grant Focus access or write verified progress.
