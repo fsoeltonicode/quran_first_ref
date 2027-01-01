@@ -71,6 +71,12 @@ class MainActivity : Activity() {
         isForeground = true
     }
 
+    override fun onPause() {
+        isForeground = false
+        stopCapture("Mikrofon dihentikan karena aplikasi tidak lagi berada di foreground.")
+        super.onPause()
+    }
+
     override fun onStop() {
         isForeground = false
         stopCapture("Mikrofon dihentikan karena aplikasi meninggalkan layar aktif.")
