@@ -629,7 +629,7 @@ private fun TilawaVerseCard(
             // never rendered as a second Arabic line.
             Text(
                 text = annotatedArabic,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("msi-arabic-text"),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.End,
             )
