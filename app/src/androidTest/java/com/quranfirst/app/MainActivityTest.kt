@@ -92,9 +92,10 @@ class MainActivityTest {
     }
 
     private fun awaitQuranCorpusReady() {
-        // The verse cards are inside a LazyColumn and are only composed when
-        // brought into the viewport. Wait for the repository-backed ready state
-        // here; each caller then scrolls to and asserts the verse it needs.
+        // Keep the status card in the LazyColumn viewport while waiting. Verse
+        // cards are lazy too, so callers scroll to the requested verse afterward.
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Quran First"))
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty() ||
