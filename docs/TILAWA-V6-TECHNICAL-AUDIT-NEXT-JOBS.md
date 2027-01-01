@@ -403,3 +403,32 @@ Setelah JOB-01 lulus, lanjut JOB-02 untuk menguji semantik SDK adapter. Ini adal
 
 ---
 **Audit conclusion:** Branch ini berada pada tahap initial feasibility adapter, belum pada tahap end-to-end recitation verification. Build harus dipulihkan lebih dahulu. Tidak ada dasar teknis maupun persetujuan produk untuk menyatakan AI sudah dapat mengesahkan bacaan atau membuka Focus.
+
+
+---
+
+## Addendum — MSI reader alignment implementation (1 January 2027)
+
+This addendum records work performed after the audit baseline above, following the product owner's instruction to proceed carefully with the reader alignment. The earlier recommendations and CI snapshot remain historical evidence for commit `9546eea`; they are not a statement of the current branch head.
+
+### Implemented scope
+
+- The reader now renders the original MSI Arabic source string as its only Arabic text line.
+- The Tilawa reference remains internal to the verifier and is used for passage word counts and 1-based word positions; it is no longer rendered as a duplicate Arabic line.
+- `QuranWordAligner` maps reference word positions onto UTF-16 ranges in the unchanged MSI string.
+- Matching normalization is temporary and is never applied to the displayed Quran text.
+- A word is highlighted only when every normalized reference character has one unambiguous, identical character position across all optimal alignments. A word with an unmatched or ambiguous character is left unhighlighted.
+- The live position uses the primary highlight; confirmed findings and provisional findings use separate visual treatments. The underlying assessment certainty is unchanged.
+
+### Validation added
+
+- JVM unit tests cover exact mapping, superscript-alef/tokenization differences, partial word failure, high-difference fallback, repeated-letter ambiguity, and UTF-16 offsets.
+- An opt-in Android instrumentation test checks all 6,236 bundled ayahs, in-range/non-overlapping source spans, and a minimum 98% safe reference-word mapping ratio.
+- A Compose instrumentation test checks that the first reader ayah displays the MSI text and does not render the separate Tilawa reference line.
+- The existing Compose corpus-ready matcher was corrected to use a stable substring because its previous exact matcher did not match the longer status text.
+
+These tests are acceptance checks added to the branch; their execution status must be taken from the matching GitHub Actions run, not inferred from their presence.
+
+### Product and policy boundaries unchanged
+
+This implementation does not change the SDK adapter's assessment semantics, live-feedback/terminal-event contract, audio handling, passage coverage rules, qualification policy, Focus behavior, or progress writes. It does not introduce a production `QUALIFIED` outcome and does not close DEC-011 or DEC-012. The MSI/translation corpus remains a development-only POC and is not Tashih-approved or cleared for public distribution.
