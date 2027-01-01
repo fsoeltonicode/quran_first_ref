@@ -10,13 +10,28 @@ This increment establishes the smallest Android application and CI build gate on
 
 The temporary launch screen is a scaffold only. It is not a product feature or a release candidate.
 
+## Validation completed
+
+- Hosted Android CI run #609 passed: Gradle setup, Android SDK setup, debug APK assembly, and unit tests all completed successfully.
+- Replaced the tautological scaffold test with an assertion against generated `BuildConfig.APPLICATION_ID` and `BuildConfig.VERSION_NAME`. This checks the configured application identity rather than comparing two hard-coded strings.
+
+## Legacy evidence review — read-only
+
+The frozen legacy branch remains untouched. Its CI #601 evidence was inspected only to inform the mainline port:
+
+- Unit tests: 160 executed, 1 failed — `RecitationActivityDetectorTest.lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative`, assertion at test line 72.
+- The capture source calculates `MicrophoneAudioChunk.offsetMs` from `totalSamples` before emitting the chunk. Therefore `offsetMs` is the start of the chunk; for 16 kHz mono audio, the end is `offsetMs + samples.size * 1000 / 16000`.
+- The detector currently compares the current chunk end against the stored speech timestamp. The failing test expects one additional 100 ms chunk before the end signal. This is a start-vs-end boundary expectation mismatch, not proof that either side should be changed blindly.
+- The SDK adapter maps `TilawaEvent.Position.timeMs` into `VerificationEvent.LiveFeedback.elapsedMs`. Before porting the detector, verify the SDK timestamp's precise boundary semantics, then add explicit tests for chunk start, chunk end, exact silence threshold, and one sample/chunk before and after the threshold.
+- Emulator instrumentation: 13 tests executed, 1 failed. The only failure was `MainActivityTest.startsOnTilawaAndKeepsFocusAsSecondaryModule`, timing out after 10 seconds while waiting for the Quran corpus-ready status. The two other `MainActivityTest` cases passed. The isolated bundled-corpus runtime test also passed and logged 647 ms cold load / 4 ms warm cache. Current evidence points to a UI startup/test synchronization issue rather than a demonstrated corpus asset or parser failure; the exact cause is still open.
+
 ## Required next gates
 
-1. Obtain a green hosted Android build and unit-test run on this branch.
-2. Resolve the legacy audio timestamp contract using explicit chunk-start/chunk-end semantics and boundary tests before carrying over the detector.
-3. Inspect the existing emulator instrumentation XML report and identify exact failing test(s); do not infer the failure from the generic job result.
-4. Add the pinned Tilawa SDK behind app-owned contracts, with telemetry explicitly disabled and no report APIs.
-5. Add contract tests before audio integration.
+1. Replace the initial scaffold test with the generated-identity contract test (done in this increment).
+2. Define the SDK event timestamp boundary and write chunk-boundary tests before carrying over the detector.
+3. Diagnose the first-launch Compose instrumentation timeout; do not hide it by merely increasing the timeout without evidence.
+4. Add the pinned Tilawa SDK only behind app-owned contracts, with telemetry explicitly disabled and no report APIs.
+5. Add adapter contract tests before audio integration.
 6. Keep Focus, qualification, verified progress, and pronunciation/tajwid product enablement outside this increment.
 
 ## Privacy and release boundary
