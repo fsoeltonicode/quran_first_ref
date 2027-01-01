@@ -198,4 +198,5 @@ class TilawaOfflineRuntimeTest {
             adapter.dispose()
         }
     }
-\n}\n
+\
+}
