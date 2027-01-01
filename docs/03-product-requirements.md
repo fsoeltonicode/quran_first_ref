@@ -279,3 +279,39 @@ These decisions must be resolved in the relevant design or technical work before
 10. **Data lifecycle:** implement the approved baseline in Document 9; close the remaining retention periods, deletion/export details, backup implementation, encryption, and key-management decisions.
 
 Do not resolve these questions by assumption. Record the decision and its rationale before treating the related requirement as final.
+
+## 13. Binding requirements — Tilawa-first capability coverage
+
+The canonical recitation engine is Tilawa Android SDK 3.1.0. This supersedes earlier generic or undecided primary model/runtime selection.
+
+### Engine and compatibility
+- **TIL-001:** All recitation tracking and supported local assessment MUST use the app-owned Tilawa adapter.
+- **TIL-002:** Presentation, domain and progress code MUST NOT import `dev.tilawa.*` or depend on SDK event classes.
+- **TIL-003:** Expose SDK version, model identity/version/checksum/tier/backend, reference version, supported/unsupported classes and loading progress.
+- **TIL-004:** Preserve complete raw JSON for every SDK event and represent unknown event types without dropping them.
+- **TIL-005:** Support free-recitation and declared-passage sessions, audio push, event collection, explicit end/dispose, mistake retrieval and typed error mapping.
+- **TIL-006:** Expose session policy: confirmation strategy, confidence threshold, self-correction handling, evidence window and pronunciation configuration where supported.
+- **TIL-007:** Pin SDK upgrades and review API, event schema, assets, licensing, privacy and device evidence.
+
+### Product experiences
+- **TIL-010:** Support free-recitation tracking and bounded passage recitation.
+- **TIL-011:** Support selected surah/ayah ranges and live position/checker feedback for memorization.
+- **TIL-012:** Distinguish confirmed, suspected, resolved, uncertain, ambiguous, lost, unsupported, technical-failure and cancelled states where applicable.
+- **TIL-013:** Pronunciation/tajwid capability MUST be discoverable and representable, but MUST remain disabled/experimental until per-class validation and Quran-reviewer approval.
+- **TIL-014:** Multi-surah journeys MUST be composed from explicit per-surah SDK sessions; app-owned cursor and transition logic must be tested.
+
+### Local audio, assets and privacy
+- **TIL-020:** Initially use app-owned 16 kHz mono audio capture/push so permission, lifecycle and memory clearing remain under Quran First control. SDK microphone API may be an alternate only after equivalent tests.
+- **TIL-021:** Pin model, verifier and reference by exact byte size and SHA-256; package locally or use a separately approved inbound-only update flow.
+- **TIL-022:** Explicitly disable SDK telemetry. No SDK report upload, audio upload, transcript/phoneme/embedding upload, remote inference or user-linked diagnostics.
+- **TIL-023:** SDK evidence recording/report APIs remain unavailable in product baseline.
+- **TIL-024:** Verify merged manifest and runtime traffic; removing INTERNET permission alone is not evidence.
+
+### Qualification and progress
+- **TIL-030:** SDK outputs MUST pass through separate Quran First qualification policy before an activity qualifies.
+- **TIL-031:** Uncertain, unsupported, ambiguous, incomplete, failed or cancelled evidence MUST NOT become a pass.
+- **TIL-032:** Keep tilawah and memorization qualification policies and progress units separate.
+- **TIL-033:** No SDK event may directly control Focus, overlay, timer, temporary access or verified progress.
+- **TIL-034:** Automatic qualification and access release remain disabled until DEC-011 and DEC-012 are closed.
+
+See [TILAWA-SDK-CAPABILITY-MATRIX.md](TILAWA-SDK-CAPABILITY-MATRIX.md) for full API mapping, deliberate exclusions, limitations and acceptance tests.
