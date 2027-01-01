@@ -24,7 +24,7 @@ The Focus prototype is now closed as a frozen technical reference. The AI evalua
 
 | Branch | Responsibility | Expected output |
 |---|---|---|
-| `feat/android-focus-prototype` | Completed Focus prototype; frozen technical reference for Focus behavior, architecture, tests, decisions, and limitations | Pinned baseline at commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`; see [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) |
+| `feat/android-focus-prototype` | Completed Focus prototype; frozen technical reference for Focus behavior, architecture, tests, decisions, and limitations | Pinned GitHub reference branch `baseline/focus-v1.0.0` at commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`; see [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) |
 | `feat/ai-local-evaluation` | Test whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy, and device performance | Model/runtime evaluation report, dataset/evidence manifest, and a recommendation |
 | `feat/tilawa-quran-integration` | Active integration work for Quran Reader, Tilawa AI, and Focus using the accepted Focus baseline | Integrated app implementation with documented baseline deviations and regression evidence |
 | `main` | Preserve the shared product and architecture baseline; host approved documentation and, later, the integrated production app | Product implementation based on approved findings and decisions |
