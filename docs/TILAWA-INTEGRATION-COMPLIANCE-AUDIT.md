@@ -12,7 +12,7 @@
 
 The legacy branch contains useful implementation assets, but it is not a compliant implementation of the current main-branch Tilawa capability matrix. It already contains user-facing Tilawa UI wiring, while the intended recovery sequence requires build, adapter, contract tests, audio and privacy proof before product UI/Focus integration.
 
-The branch is **not merge-ready**. Its latest mandatory build/unit-test job fails because one of 160 unit tests fails. Kotlin debug/release compilation succeeded in that run; the failing task is `testDebugUnitTest`, not `compileDebugKotlin`. The optional emulator instrumentation job was still running at the time of this audit snapshot and must not be counted as passed.
+The branch is **not merge-ready**. Its latest mandatory build/unit-test job fails because one of 160 unit tests fails. Kotlin debug/release compilation succeeded in that run; the failing task is `testDebugUnitTest`, not `compileDebugKotlin`. The optional emulator instrumentation job also completed with failure at `connectedDebugAndroidTest`; its XML report artifact is retained, but the streamed log does not identify the individual failing test.
 
 ## 2. Baseline and evidence
 
