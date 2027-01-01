@@ -32,6 +32,22 @@ class AudioCaptureCoordinatorTest {
         assertEquals(1, received.size)
         assertEquals(1_600, received.first().size)
         assertEquals(1, source.releaseCount.get())
+        assertEquals(1, source.stopCount.get())
+        assertFalse(coordinator.isRunning)
+    }
+
+    @Test
+    fun repeatedStopAndRequestStopReleaseTheSourceExactlyOnce() {
+        val source = FakePcmSource(emptyList())
+        val coordinator = AudioCaptureCoordinator(source = source, sink = {})
+        coordinator.start()
+
+        coordinator.requestStop()
+        coordinator.stop()
+        coordinator.stop()
+
+        assertEquals(1, source.stopCount.get())
+        assertEquals(1, source.releaseCount.get())
         assertFalse(coordinator.isRunning)
     }
 
@@ -47,6 +63,7 @@ class AudioCaptureCoordinatorTest {
 
         coordinator.start()
         assertTrue(failed.await(2, TimeUnit.SECONDS))
+        assertEquals(1, source.stopCount.get())
         assertEquals(1, source.releaseCount.get())
         assertFalse(coordinator.isRunning)
     }
@@ -55,6 +72,7 @@ class AudioCaptureCoordinatorTest {
         private val queue = ArrayDeque(reads)
         private val stopSignal = CountDownLatch(1)
         val releaseCount = AtomicInteger(0)
+        val stopCount = AtomicInteger(0)
         private val released = java.util.concurrent.atomic.AtomicBoolean(false)
 
         override fun start() = Unit
@@ -72,6 +90,7 @@ class AudioCaptureCoordinatorTest {
         }
 
         override fun stop() {
+            stopCount.incrementAndGet()
             stopSignal.countDown()
         }
 

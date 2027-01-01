@@ -2,10 +2,13 @@ package com.quranfirst.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -27,6 +30,9 @@ class MainActivity : Activity() {
     private var isForeground = false
 
     @Volatile
+    private var isDestroyed = false
+
+    @Volatile
     private var adapter: TilawaSdkAdapter? = null
 
     @Volatile
@@ -34,6 +40,8 @@ class MainActivity : Activity() {
 
     @Volatile
     private var capture: AudioCaptureCoordinator? = null
+
+    private var permissionPermanentlyDenied = false
 
     private lateinit var status: TextView
     private lateinit var startButton: Button
@@ -53,7 +61,9 @@ class MainActivity : Activity() {
         }
         startButton = Button(this).apply {
             text = "Mulai Tilawah"
-            setOnClickListener { requestMicrophoneAndStart() }
+            setOnClickListener {
+                if (permissionPermanentlyDenied) openAppSettings() else requestMicrophoneAndStart()
+            }
         }
         stopButton = Button(this).apply {
             text = "Berhenti"
@@ -69,6 +79,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         isForeground = true
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            permissionPermanentlyDenied = false
+        }
     }
 
     override fun onPause() {
@@ -85,7 +98,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         isForeground = false
-        capture?.requestStop()
+        isDestroyed = true
+        stopCapture("Sesi ditutup karena Activity dihancurkan.")
         setupExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -107,11 +121,29 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_RECORD_AUDIO) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            permissionPermanentlyDenied = false
             beginCapture()
         } else {
-            showStatus("Izin mikrofon tidak diberikan. Tidak ada audio yang direkam.")
+            permissionPermanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+            showStatus(
+                if (permissionPermanentlyDenied) {
+                    "Izin mikrofon ditolak permanen. Tekan Mulai Tilawah untuk membuka pengaturan aplikasi."
+                } else {
+                    "Izin mikrofon ditolak. Tidak ada audio yang direkam; Anda dapat mencoba lagi."
+                },
+            )
             startButton.isEnabled = true
+            stopButton.isEnabled = false
         }
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            ),
+        )
     }
 
     private fun beginCapture() {
@@ -129,23 +161,34 @@ class MainActivity : Activity() {
                 createdAdapter = runtime
                 val recitation = runBlocking { runtime.startFreeRecitation() }
                 createdSession = recitation
-                val microphone = LocalMicrophoneSource.create()
+                val microphone = LocalMicrophoneSource.create(applicationContext) { reason ->
+                    mainHandler.post {
+                        stopCapture("Sesi dihentikan karena $reason. Silakan mulai ulang.")
+                    }
+                }
                 createdSource = microphone
 
                 val coordinator = AudioCaptureCoordinator(
                     source = microphone,
                     sink = { chunk -> runBlocking { recitation.pushAudio(chunk) } },
-                    onStopped = {
-                        showStatus("Mikrofon berhenti.")
+                    onStopped = { incompleteSamples ->
+                        showStatus(
+                            if (incompleteSamples > 0) {
+                                "Mikrofon berhenti. $incompleteSamples sampel terakhir tidak dikirim karena belum membentuk chunk 100 ms."
+                            } else {
+                                "Mikrofon berhenti."
+                            },
+                        )
                     },
                     onFailure = { error ->
-                        showStatus("Sesi dihentikan karena kesalahan audio: ${error.message ?: "unknown"}")
-                        stopCapture("Sesi audio ditutup.")
+                        mainHandler.post {
+                            stopCapture("Sesi dihentikan karena kesalahan audio: ${error.message ?: "unknown"}")
+                        }
                     },
                 )
 
                 synchronized(captureLock) {
-                    if (!isForeground) {
+                    if (!isForeground || isDestroyed) {
                         microphone.stop()
                         microphone.release()
                         recitation.dispose()
@@ -158,7 +201,7 @@ class MainActivity : Activity() {
                     coordinator.start()
                 }
                 showStatus("Mikrofon aktif. Audio diproses secara lokal.")
-                mainHandler.post { stopButton.isEnabled = true }
+                mainHandler.post { if (!isDestroyed) stopButton.isEnabled = true }
             } catch (error: Throwable) {
                 runCatching { createdSource?.stop(); createdSource?.release() }
                 runCatching { createdSession?.dispose() }
@@ -167,6 +210,12 @@ class MainActivity : Activity() {
                 session = null
                 capture = null
                 showStatus("Tidak dapat memulai mikrofon: ${error.message ?: "kesalahan perangkat"}")
+                mainHandler.post {
+                    if (!isDestroyed) {
+                        startButton.isEnabled = isForeground
+                        stopButton.isEnabled = false
+                    }
+                }
             }
         }
     }
@@ -184,8 +233,10 @@ class MainActivity : Activity() {
         if (activeCapture == null && activeSession == null && activeAdapter == null) {
             showStatus(message)
             mainHandler.post {
-                startButton.isEnabled = true
-                stopButton.isEnabled = false
+                if (!isDestroyed) {
+                    startButton.isEnabled = isForeground
+                    stopButton.isEnabled = false
+                }
             }
             return
         }
@@ -197,14 +248,19 @@ class MainActivity : Activity() {
             runCatching { activeAdapter?.let { runBlocking { it.dispose() } } }
             showStatus(message)
             mainHandler.post {
-                startButton.isEnabled = isForeground
-                stopButton.isEnabled = false
+                if (!isDestroyed) {
+                    startButton.isEnabled = isForeground
+                    stopButton.isEnabled = false
+                }
             }
         }, "quran-first-audio-stop").start()
     }
 
     private fun showStatus(message: String) {
-        mainHandler.post { status.text = "Quran First\n$message" }
+        if (isDestroyed) return
+        mainHandler.post {
+            if (!isDestroyed && ::status.isInitialized) status.text = "Quran First\n$message"
+        }
     }
 
     companion object {

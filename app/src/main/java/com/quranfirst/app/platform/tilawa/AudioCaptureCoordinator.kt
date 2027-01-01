@@ -1,52 +1,86 @@
 package com.quranfirst.app.platform.tilawa
 
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
 /**
- * Runs a blocking microphone source and forwards complete PCM chunks synchronously.
- * A single producer thread and no intermediate queue provide strict bounded backpressure:
- * the source is not read again until the current chunk has been accepted by the sink.
+ * Runs one blocking source reader and forwards complete PCM chunks synchronously.
+ * There is no intermediate queue: the next source read cannot occur until the sink
+ * accepts the current chunk, so backpressure is strictly bounded.
  */
 internal class AudioCaptureCoordinator(
     private val source: Pcm16AudioSource,
     private val sink: (FloatArray) -> Unit,
-    private val onStopped: () -> Unit = {},
+    private val onStopped: (incompleteTailSamples: Int) -> Unit = {},
     private val onFailure: (Throwable) -> Unit = {},
 ) {
     @Volatile
     private var running = false
+
     private var worker: Thread? = null
     private val lifecycleLock = Any()
+    private val sourceStopSent = AtomicBoolean(false)
+    private val sourceReleaseSent = AtomicBoolean(false)
+    private val requestedFailure = AtomicReference<Throwable?>(null)
 
     val isRunning: Boolean
         get() = running
 
     fun start() = synchronized(lifecycleLock) {
         check(worker == null) { "Capture coordinator can only be started once" }
-        source.start()
-        running = true
-        worker = Thread(::captureLoop, "quran-first-audio-capture").apply {
-            isDaemon = true
-            start()
-        }
-    }
-
-    fun requestStop() {
-        synchronized(lifecycleLock) {
+        try {
+            source.start()
+            running = true
+            val captureThread = Thread(::captureLoop, "quran-first-audio-capture").apply {
+                isDaemon = true
+            }
+            // Publish the worker before starting it; a very short read/error must not
+            // race the assignment and leave a stale, already-terminated worker reference.
+            worker = captureThread
+            captureThread.start()
+        } catch (error: Throwable) {
             running = false
-            source.stop()
+            stopSourceOnce()
+            releaseSourceOnce()
+            throw error
         }
     }
 
+    /** Non-blocking; the caller must follow with stop() on a background thread. */
+    fun requestStop(reason: Throwable? = null) {
+        if (reason != null) requestedFailure.compareAndSet(null, reason)
+        running = false
+    }
+
+    /**
+     * Coordinates the blocking AudioRecord stop away from the UI thread, joins the
+     * producer, and uses one atomic release gate shared with the worker's finally block.
+     */
     fun stop() {
         requestStop()
         val activeWorker = synchronized(lifecycleLock) { worker }
+        stopSourceOnce()
+
         if (activeWorker != null && activeWorker !== Thread.currentThread()) {
             activeWorker.join(STOP_JOIN_TIMEOUT_MS)
             if (activeWorker.isAlive) {
-                source.release()
+                // Last-resort unblock after the bounded join; release remains exactly-once.
+                releaseSourceOnce()
                 activeWorker.join(STOP_JOIN_TIMEOUT_MS)
             }
-        } else if (activeWorker == null) {
-            source.release()
+        }
+        releaseSourceOnce()
+    }
+
+    private fun stopSourceOnce() {
+        if (sourceStopSent.compareAndSet(false, true)) {
+            runCatching { source.stop() }
+        }
+    }
+
+    private fun releaseSourceOnce() {
+        if (sourceReleaseSent.compareAndSet(false, true)) {
+            runCatching { source.release() }
         }
     }
 
@@ -88,11 +122,26 @@ internal class AudioCaptureCoordinator(
             failure = error
         } finally {
             running = false
-            chunker.finishAndReset()
-            runCatching { source.stop() }
-            source.release()
+            val incompleteTailSamples = chunker.finishAndReset()
+            stopSourceOnce()
+            releaseSourceOnce()
             synchronized(lifecycleLock) { worker = null }
-            if (failure != null) onFailure(failure) else onStopped()
+
+            val terminalFailure = failure ?: requestedFailure.get()
+            if (terminalFailure != null) {
+                val surfacedFailure = if (incompleteTailSamples > 0) {
+                    IllegalStateException(
+                        "${terminalFailure.message ?: "Audio capture interrupted"}; " +
+                            "$incompleteTailSamples trailing samples were not submitted as an incomplete chunk",
+                        terminalFailure,
+                    )
+                } else {
+                    terminalFailure
+                }
+                onFailure(surfacedFailure)
+            } else {
+                onStopped(incompleteTailSamples)
+            }
         }
     }
 
