@@ -417,7 +417,7 @@ The architecture rules above do **not** approve every framework or implementatio
 - Local persistence choice and schema/migration approach (Room and DataStore are candidates, not yet approved).
 - Database encryption, Android Keystore integration, backup/restore and deletion mechanics.
 - Timer deadline persistence and recovery across reboot/clock changes.
-- Microphone capture format, preprocessing and audio-buffer lifecycle details.
+- Detailed audio preprocessing, buffering/backpressure, lifecycle recovery and device-specific microphone behavior remain implementation/test work. The initial product path is selected: app-owned 16 kHz mono capture pushed through the Tilawa adapter.
 - Tilawa SDK adapter implementation details, runtime provider selection (CPU/XNNPACK/NNAPI), asset update mechanism, and any native-library configuration. The canonical engine itself is selected by ADR-0013.
 - Minimum Android API, target API at release, and permitted foreground execution model.
 
