@@ -478,3 +478,20 @@ Reference for monitoring only: https://www.pwc.com/id/en/pwc-publications/servic
 - [Android permission best practices](https://developer.android.com/training/permissions/usage-notes)
 - [Android guidance for access to sensitive information](https://developer.android.com/training/permissions/explaining-access)
 - [Android Auto Backup for Apps](https://developer.android.com/identity/data/autobackup)
+
+
+## 10. Tilawa SDK-specific privacy controls
+
+Tilawa is the selected on-device engine, but the no-egress product boundary remains unchanged.
+
+- Set SDK telemetry explicitly to false on every runtime creation path.
+- Never call SDK report upload APIs. Do not enable SDK evidence recording for normal product sessions.
+- Initially use app-owned microphone capture; show recording state and request RECORD_AUDIO only after user action.
+- Keep audio buffers, word/phoneme evidence, positions, confidence values, checker events and assessments in memory unless an approved local retention purpose requires otherwise.
+- Clear temporary audio buffers after processing, cancellation, failure and teardown.
+- Use local packaged/checksum-verified model, verifier and Quran reference assets. Any later asset update must be inbound-only, separately reviewed and usable offline once installed.
+- The SDK AAR may declare network permission transitively. Verify the merged manifest and actual runtime traffic. Removing INTERNET permission does not replace network-behavior testing.
+- Do not send user data through SDK telemetry, reports, crash tools, analytics, remote support, model inference or diagnostic endpoints.
+- Review SDK, native runtime, model, verifier, reference, license and dependency changes as privacy-impacting changes.
+
+Any future reporting feature requires a separate product decision, informed consent, lawful basis, data-minimization/retention design and privacy/security approval.

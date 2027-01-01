@@ -280,7 +280,7 @@ The following are credible Quran-recitation candidates and alternatives identifi
 | **zipformer_p-arabic-v3** | Exact model archive, weight, and supporting reference-data license need confirmation; do not inherit the license of another Zipformer model. | Quran recognition/retrieval baseline appearing in Quran-Lab comparisons. | Reported 66M parameters; exact Android artifact and current support unclear. | **Hold for provenance and license review.** |
 | **qArI and other academic Quran ASR systems** | Publication/paper license is not automatically a model-weight or dataset license. | Useful alternative Quran ASR and recitation-assessment research. | No specific cleared Android model package established in this review. | **Literature leads; no production claim.** |
 
-**Interpretation:** the strongest compact commercial starting point is Abdou Quran-ASR tiny/small plus sherpa-onnx for content recognition. This is not equivalent to judging the phonetic accuracy of every recited sound. Quran-Lab V4 is technically more focused on pronunciation but fails the current paid-product licensing/privacy constraints.
+**Historical interpretation (superseded):** this paragraph records the conclusion at the time the candidate research was written. It is not the selected engine recommendation. Tilawa SDK 3.1.0 is now the canonical engine under ADR-0013; all code/model/runtime rights and privacy gates still require review.
 
 ### 9.3 General Arabic ASR and acoustic-model candidates
 
@@ -371,7 +371,9 @@ A model/runtime combination can be selected for production only if all the follo
 
 Do not interpret “on-device inference” as proof of zero data egress. Inspect SDK behavior, dependencies, Android manifests, network permissions, and actual traffic for the exact release build. Do not bypass a model's license or SDK privacy controls to obtain a desired integration.
 
-### 9.8 Ranked recommendation for Quran First
+### 9.8 Historical ranked recommendation (superseded by ADR-0013)
+
+> The following ranked list is retained for research history only. It is not a current product recommendation and does not override the selected Tilawa engine. Do not promote any alternative without an explicit product-owner decision reopening ADR-0013.
 
 The research suggests a staged approach rather than choosing one model to do every job:
 
@@ -563,13 +565,13 @@ Before a production release, the verification implementation must demonstrate:
 These decisions must be resolved through prototype evidence, licensing review, privacy review, and qualified Quran review. Do not infer a decision from a model's default behavior.
 
 
-## 14A. Mandatory prototype protocol
+## 14A. Mandatory Tilawa validation protocol
 
-Use the separate [AI Verification Prototype Plan](PROTOTYPE-AI-VERIFICATION.md). The plan is the controlling protocol for model comparison and must be versioned with each evaluation run.
+Use the separate [AI Verification Prototype Plan](PROTOTYPE-AI-VERIFICATION.md) as the evidence workstream for the selected Tilawa engine, not for selecting a competing primary ASR. Pin exact Tilawa SDK, stream model, mandatory verifier, reference, runtime/native binaries, preprocessing, policy and checksums before scoring.
 
 Additional requirements:
-- Pin exact checkpoint, tokenizer/vocabulary, decoder, runtime, native binaries, preprocessing, reference edition and checksums before scoring.
-- Compare compact Quran-ASR tiny and small using identical speaker/session-disjoint partitions. A general Arabic/Whisper model is an independent baseline only after exact assets and data rights are cleared.
+- Validate the pinned Tilawa model/verifier/reference and app-owned adapter on identical speaker/session-disjoint partitions. Generic Quran-ASR or Arabic/Whisper models are historical research comparators only and require an explicit decision to reopen engine selection.
+- Keep train/development/calibration/held-out/challenge partitions speaker-disjoint; report session and passage overlap.
 - ASR output is evidence of estimated content, not a pronunciation or tajwid verdict. Bare-letter output without diacritics cannot establish detailed vowel, madd, or tajwid correctness by itself.
 - Forced alignment is not proof that the supplied reference was actually spoken. Preserve acoustic evidence and test omission/substitution challenge samples.
 - Separate train, development, calibration, final held-out test and critical false-qualified challenge sets. No speaker may occur in both training and final test; report session/passage overlap.
@@ -612,3 +614,28 @@ These values must never be serialized into production activity outcome fields as
 - [Android AudioRecord API](https://developer.android.com/reference/android/media/AudioRecord)
 - [Android microphone permission guidance](https://developer.android.com/training/permissions/requesting)
 
+
+## 13. Binding engine selection — Tilawa SDK 3.1.0
+
+The product owner has selected **Tilawa Android SDK 3.1.0** as Quran First's canonical local recitation-tracking and assessment engine. This supersedes the earlier proposal to choose the primary production engine by comparing generic Quran-ASR tiny/small candidates. Those research methods remain applicable to validating Tilawa; they are no longer an alternative primary engine selection.
+
+### 13.1 Engine capabilities
+The Android SDK exposes free-recitation and declared-passage sessions; live position events; checker events for memorization errors; optional pronunciation/tajwid classes; model and capability metadata; session policy; audio push and lifecycle; mistake summaries; and typed failures. See [TILAWA-SDK-CAPABILITY-MATRIX.md](TILAWA-SDK-CAPABILITY-MATRIX.md).
+
+### 13.2 Assessment semantics
+- Position alignment is not proof of complete recitation.
+- suspected is provisional; confirmed, resolved and uncertain are distinct outcomes.
+- Supported memorization classes include wrong_word, omitted_word, added_word and skipped_passage.
+- Pronunciation Mode has separate classes and is not enabled by default.
+- Preserve unsupported/unknown classes and raw event JSON.
+- An SDK match or high confidence event is not automatically product QUALIFIED.
+
+### 13.3 Product qualification gate
+Retain speaker/session-disjoint held-out evaluation, critical false-qualified challenge set, calibration, confidence intervals, subgroup analysis, real-world noise/device evaluation and qualified Quran-reviewer adjudication. Re-scope those methods to the pinned Tilawa SDK/model/reference and app qualification policy. Do not continue tiny-vs-small comparison as the primary engine decision unless product owner reopens it.
+
+Automatic qualification, Focus access release and verified progress remain blocked until DEC-011/012 close. Pronunciation/tajwid enablement remains blocked per class until DEC-013 is approved with class-specific ground truth and false-flag/miss-rate evidence.
+
+### 13.4 Privacy and runtime
+Use local assets and offline inference; telemetry false; no SDK report upload; no audio, transcript, phoneme, embedding, position, confidence or assessment egress. Verify merged manifest and runtime traffic at exact pinned revisions.
+
+This section is authoritative over earlier generic candidate-model selection language. Research references and evaluation discipline remain valid; engine choice is now Tilawa.

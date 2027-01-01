@@ -11,7 +11,7 @@ Repository: https://github.com/fsoeltonicode/quran_first
 | `main` | Baseline produk, arsitektur, dan tata kelola bersama | Jangan commit langsung; gunakan PR |
 | `feat/android-focus-prototype` | Prototipe Focus yang telah selesai | FROZEN; jangan lanjutkan pekerjaan di sini |
 | `baseline/focus-v1.0.0` | Referensi teknis Focus yang dibekukan | Read-only; jangan diubah |
-| `feat/ai-local-evaluation` | Evaluasi AI lokal yang terpisah | Jaga data, metrik, dan laporan tetap terisolasi |
+| `feat/ai-local-evaluation` | Validasi kualitas, privasi, lisensi dan performa Tilawa | Bukti terpisah; bukan jalur pemilihan mesin utama alternatif |
 | `feat/tilawa-quran-integration` | Integrasi Quran Reader, Tilawa, dan Focus yang sedang aktif | Jangan ganggu pekerjaan berjalan; ubah hanya jika pengguna secara eksplisit memberi tugas pada workstream ini |
 | `chore/repository-readiness-*` | Pemeliharaan dokumentasi dan tooling repo | Berbasis `main`; tidak boleh membawa perubahan fitur atau mengubah branch aktif |
 
@@ -33,7 +33,7 @@ GitHub adalah source of truth untuk pekerjaan rutin. Jangan meminta pengguna men
 - Jika tugasnya pemeliharaan repo/dokumentasi, mulai dari branch maintenance berbasis `main`. Jangan menyunting `feat/tilawa-quran-integration`.
 - Jika tugas secara eksplisit menyangkut integrasi Tilawa, kerjakan hanya ruang lingkup yang diminta pada branch integrasi dan periksa HEAD terbaru terlebih dahulu. Jangan mencampur pekerjaan repo hygiene ke dalam perubahan fitur.
 - Jangan mengubah Focus baseline. Implementasi integrasi harus mempertahankan perilaku dan batasan baseline; setiap deviasi harus dijelaskan dan diuji.
-- Jangan menyatukan branch AI evaluation dan Tilawa integration hanya karena keduanya berkaitan dengan Quran.
+- Jangan menyatukan branch AI evaluation dan Tilawa integration hanya karena keduanya berkaitan dengan Quran. Branch AI evaluation memvalidasi Tilawa dan kebijakan kualifikasi; keputusan mesin utama sudah ditetapkan oleh ADR-0013.
 - Jangan mengubah `main` langsung dan jangan merge PR tanpa instruksi eksplisit pemilik proyek.
 
 ## 3. Kontrak arsitektur dan kualitas
@@ -45,7 +45,7 @@ GitHub adalah source of truth untuk pekerjaan rutin. Jangan meminta pengguna men
 - Data mengimplementasikan repository dan sumber data.
 - Platform Android membungkus API sistem, audio, overlay, service, dan lifecycle.
 - Focus Session Controller adalah pemilik tunggal transisi Focus, timer, dan grant.
-- Tilawa verifier hanya menghasilkan assessment terstruktur. Verifier tidak boleh mengendalikan Focus, overlay, timer, atau progres produksi.
+- Tilawa SDK 3.1.0 adalah mesin recitation kanonis menurut ADR-0013. Gunakan adapter app-owned; hanya adapter yang boleh mengimpor tipe vendor SDK.\n- Capability matrix: `docs/TILAWA-SDK-CAPABILITY-MATRIX.md`.\n- Tilawa verifier hanya menghasilkan assessment terstruktur. Verifier tidak boleh mengendalikan Focus, overlay, timer, atau progres produksi.
 - Live/provisional feedback tidak sama dengan terminal assessment dan tidak boleh mengkualifikasi aktivitas.
 - Hasil yang gagal, tidak diketahui, atau tidak cukup bukti harus tetap FAILED/UNKNOWN/UNCERTAIN, bukan diubah menjadi sukses.
 - Data pengguna dan audio tetap lokal; jangan menaruh rekaman, transkrip, data privat, identitas perangkat, atau kredensial pada GitHub/CI.

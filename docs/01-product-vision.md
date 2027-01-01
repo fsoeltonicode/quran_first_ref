@@ -199,3 +199,13 @@ The initial product is successful when a user can:
 - review an accurate history and simple daily/weekly summary of Quran activities.
 
 The experience must clearly show whether the Quran task qualified, whether access was actually granted, how much temporary access remains, whether re-locking succeeded, and what Quran activities have been recorded.
+
+## 12. Binding recitation-engine direction — Tilawa
+
+The product-owner direction dated 1 January 2027 selects **Tilawa Android SDK 3.1.0** as Quran First's canonical on-device recitation engine. This supersedes earlier open-ended language that treated the primary AI model/runtime as undecided or proposed choosing generic Quran-ASR tiny/small candidates for the primary product path.
+
+The product must expose the full supported Tilawa capability surface through app-owned interfaces: free recitation and declared-passage tracking; live word position, candidate alignment, ambiguity/lost-position states; checker decisions for wrong, omitted, added and skipped words/passages; optional pronunciation/tajwid classes only after separately approved evidence; configurable session policy; model/capability metadata and loading progress; local audio input; session completion; mistake summaries; and typed failures.
+
+This adoption does not waive the experimental status of the SDK, asset/model licensing, privacy/network review, Quran-reference mapping, held-out quality evaluation, qualified Quran-reviewer approval or Android device testing. Automatic qualification, Focus release and verified progress remain blocked until their existing gates pass. See [Tilawa SDK Capability Matrix](TILAWA-SDK-CAPABILITY-MATRIX.md), [ADR-0013](adr/0013-tilawa-sdk-platform-adoption.md), and DEC-010–DEC-013.
+
+The product distinguishes **capability support** from **feature enablement**: architecture must represent a supported SDK capability, while a capability may remain hidden, disabled, experimental or non-qualifying until its evidence and approval exist.

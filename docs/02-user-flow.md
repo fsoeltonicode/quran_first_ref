@@ -239,3 +239,30 @@ The following details remain open and must not be assumed:
 - whether reports can be exported or shared.
 
 These decisions belong in the product requirements and business rules documents. Platform-specific behavior belongs in the technical architecture.
+
+## 10. Tilawa-first recitation journeys (binding direction)
+
+All recitation journeys use Tilawa through the Quran First adapter. UI code must not call the vendor SDK directly.
+
+### Tilawah / free recitation
+- Offer free-recitation where the user starts without first selecting a passage.
+- Track candidate Quran positions and report acquiring, locked, ambiguous or lost states.
+- Show a position only when evidence supports it; never invent a cursor.
+- Allow stop, review and an honest coverage/result summary. A bounded passage remains available.
+
+### Setoran / memorization
+- Let the user choose a surah and ayah range, then start a declared-passage session.
+- Support live position and checker feedback for wrong, omitted, added and skipped content.
+- A single SDK passage is bounded to one surah. A multi-surah journey must use explicit sequential SDK sessions and an app-owned cursor; do not pretend one SDK session supports cross-surah passage.
+- Preserve resolved/self-corrected, uncertain and confirmed outcomes distinctly.
+
+### Pronunciation and tajwid learning
+- Design a future opt-in learning journey for supported pronunciation classes.
+- Do not enable or present these as authoritative tajwid grading until each class has qualified-reviewer approval and held-out evidence.
+
+### Shared lifecycle and recovery
+- Explain microphone permission at point of use. Recording starts only after explicit user action and visible recording state.
+- Display model/reference preparation progress and distinguish first preparation from cached startup.
+- Handle unsupported capability, permission denial, unavailable microphone, asset/model integrity failure, inference failure, cancellation and uncertain assessment separately.
+- Keep audio and voice-derived information local. SDK reporting and telemetry are disabled.
+- A completed SDK session is input to app qualification policy; it does not directly release Focus or update verified progress.

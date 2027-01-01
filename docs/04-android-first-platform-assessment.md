@@ -294,3 +294,18 @@ No numeric acceptance threshold is to be invented after testing. Product and eng
 - [Android exact-alarm permission changes](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms)
 - [Android schedule alarms guidance](https://developer.android.com/develop/background-work/services/alarms)
 - [Apple Family Controls](https://developer.apple.com/documentation/xcode/configuring-family-controls)
+
+## 10. Tilawa Android SDK compatibility baseline
+
+The Android recitation engine is selected as **Tilawa Android SDK 3.1.0** (experimental), with SDK-documented minSdk 24. Quran First's current prototype minSdk 26 is above that floor; final product minSdk remains subject to supported-device and performance decisions.
+
+- Pin the SDK exactly; no dynamic versions.
+- Keep it behind a Kotlin adapter and app-owned contracts.
+- Initially use app-owned 16 kHz mono audio capture and push copied samples off the audio callback.
+- Package/checksum-verify stream model, mandatory verifier and reference assets; use a local file URI and disable telemetry.
+- Evaluate CPU, XNNPACK and NNAPI only through reproducible physical-device benchmarks.
+- Measure model initialization, native library/package size, RAM, thermal load, battery and inference latency.
+- Treat SDK as experimental and block public distribution until code/asset/model licensing and redistribution rights are confirmed.
+- SDK support does not change Android Focus limitations, special-access policy or Google Play review requirements.
+
+See [Tilawa SDK Capability Matrix](TILAWA-SDK-CAPABILITY-MATRIX.md) and [ADR-0013](adr/0013-tilawa-sdk-platform-adoption.md).
