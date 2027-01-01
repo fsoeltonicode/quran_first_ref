@@ -96,7 +96,7 @@ Tilawa SDK session
 ### Emulator-tested
 - CI #743 lulus pada commit sebelumnya `4c184a9`, termasuk build, JVM tests, debug APK permission assertion dan instrumentation SDK dengan synthetic audio.
 - Synthetic audio tidak menguji microphone permission prompt atau AudioRecord.
-- CI #745 adalah run untuk commit lifecycle hardening `d7e44ff`; hasilnya harus diperiksa sebelum klaim lulus.
+- CI #750 (push) dan #751 (PR) memvalidasi commit kode `7d9a8bd`; keduanya masih berjalan pada saat dokumentasi terakhir diperbarui.
 
 ### Physical-device-tested
 - **Belum dilakukan.** Emulator bukan bukti kompatibilitas mikrofon perangkat fisik.

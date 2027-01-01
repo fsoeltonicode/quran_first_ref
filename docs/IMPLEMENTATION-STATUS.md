@@ -2,7 +2,7 @@
 
 **Implementation branch:** `feat/tilawa-mainline-adapter`  
 **Base:** `main` at `4946b9fdb4ede25edb5be441e5d150c6027a624a`  
-**Code commit:** `d7e44ff54445e2a4757eb5a440003b172d2bdeaa`  
+**Code commit:** `7d9a8bd52e9bf8ebf5bad6fc42229edcdf9372ba`  
 **PR:** #7 — Open / Draft; not merged.  
 **Architecture authority:** ADR-0013 and `TILAWA-SDK-CAPABILITY-MATRIX.md`.
 
@@ -41,12 +41,12 @@ The latest lifecycle hardening adds:
 - Coordinator forwards complete chunks, stops/releases on sink failure, and repeated stop/release requests are idempotent.
 - Timeline, PCM contract and Position timing tests from Stage 2 remain in the suite.
 
-The expanded unit tests above are included in commit `d7e44ff`; their result must be read from Android CI run #745 (not inferred from the earlier run).
+The expanded unit tests above are included in commit `d7e44ff`; their result must be read from Android CI run #750 / #751 (not inferred from the earlier run).
 
 ### Emulator-tested
 - CI run #743 passed on predecessor commit `4c184a9`: debug build, JVM unit tests, packaged debug APK permission assertion and the existing Tilawa synthetic-audio/runtime instrumentation suite.
 - That instrumentation suite tests SDK audio ingress using synthetic silence/tone/silence. It does **not** start the microphone or prove runtime permission UI, AudioRecord interruption behavior or real input hardware.
-- CI run #745 is the validation run for the current lifecycle-hardening commit; its final result must be checked before treating the commit as CI-validated.
+- CI run #750 (push) and #751 (PR) validate current code commit `7d9a8bd`; both were in progress when this document was last updated.
 
 ### Physical-device-tested
 - **NOT TESTED.** No physical Android device test evidence is available in this repository session.
@@ -63,7 +63,7 @@ The expanded unit tests above are included in commit `d7e44ff`; their result mus
 ## CI and permission evidence
 
 - CI #743 passed on `4c184a9cd956a411e773cb3c5f7477c05b76a5e4` before the latest lifecycle-hardening changes.
-- CI #745 was queued for `d7e44ff54445e2a4757eb5a440003b172d2bdeaa` when this status was prepared. Do not mark it passed until the completed run is inspected.
+- CI #750 (push) and #751 (PR) were in progress for `7d9a8bd52e9bf8ebf5bad6fc42229edcdf9372ba`. CI #749 failed on the earlier `565138d` commit due to an unresolved `AudioFocusRequest` import; that import was corrected in `7d9a8bd`. Do not mark current CI passed until the completed runs are inspected.
 - The workflow builds the debug APK, runs JVM tests, asserts the packaged debug APK has no `INTERNET` permission and does have `RECORD_AUDIO`, then runs Android emulator instrumentation.
 - The source manifest declares `RECORD_AUDIO` and removes the SDK's `INTERNET` permission. Runtime permission is requested only after explicit user action; manifest declaration is not runtime grant.
 - No release APK or signed production artifact is claimed.
