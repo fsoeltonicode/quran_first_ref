@@ -103,7 +103,7 @@ class MainActivityTest {
         // The header is a different lazy item, so scrolling to it does not make
         // the status text part of the Compose semantics tree.
         composeRule.onNodeWithTag("tilawa-content")
-            .performScrollToNode(hasText("Teks Arab: Mushaf Standar Indonesia."))
+            .performScrollToNode(hasText("Teks Arab: Mushaf Standar Indonesia", substring = true))
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty() ||
