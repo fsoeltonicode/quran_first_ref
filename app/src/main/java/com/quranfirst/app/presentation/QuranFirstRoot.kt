@@ -556,6 +556,63 @@ private fun TilawaVerseCard(
     referenceWords: List<String> = emptyList(),
     wordFindings: List<AssessmentFinding> = emptyList(),
 ) {
+    val colors = MaterialTheme.colorScheme
+    val alignment = remember(verse.arabicText, referenceWords) {
+        if (referenceWords.isEmpty()) null else {
+            QuranWordAligner.align(
+                msiDisplayText = verse.arabicText,
+                tilawaReferenceWords = referenceWords,
+            )
+        }
+    }
+    val findingsByWord = wordFindings
+        .filter { it.wordIndex != null }
+        .associateBy { it.wordIndex }
+    val annotatedArabic = remember(
+        verse.arabicText,
+        alignment,
+        liveWordIndex,
+        wordFindings,
+        colors,
+    ) {
+        buildAnnotatedString {
+            var cursor = 0
+            alignment?.wordRanges?.forEachIndexed { index, range ->
+                if (range == null || range.start < cursor || range.endExclusive > verse.arabicText.length) {
+                    return@forEachIndexed
+                }
+                append(verse.arabicText.substring(cursor, range.start))
+                val finding = findingsByWord[index + 1]
+                val highlightStyle = when {
+                    finding?.certainty == FindingCertainty.CONFIRMED -> SpanStyle(
+                        color = colors.onErrorContainer,
+                        background = colors.errorContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    finding != null -> SpanStyle(
+                        color = colors.onTertiaryContainer,
+                        background = colors.tertiaryContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    liveWordIndex == index + 1 -> SpanStyle(
+                        color = colors.onPrimaryContainer,
+                        background = colors.primaryContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    else -> null
+                }
+                val wordText = verse.arabicText.substring(range.start, range.endExclusive)
+                if (highlightStyle == null) {
+                    append(wordText)
+                } else {
+                    withStyle(highlightStyle) { append(wordText) }
+                }
+                cursor = range.endExclusive
+            }
+            append(verse.arabicText.substring(cursor))
+        }
+    }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -567,47 +624,32 @@ private fun TilawaVerseCard(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
-            // Keep the Kemenag Mushaf text verbatim. Its whitespace tokenization
-            // differs from Tilawa's Uthmani reference in many ayahs, so never
-            // apply the model's word index directly to this display string.
+            // Render only the verbatim MSI source string. Tilawa's 1-based
+            // word index is mapped to this text; the SDK reference text is
+            // never rendered as a second Arabic line.
             Text(
-                text = verse.arabicText,
+                text = annotatedArabic,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.End,
             )
-            if (liveWordIndex != null) {
+            liveWordIndex?.let { wordIndex ->
+                val mapped = alignment?.rangeForWord(wordIndex) != null
                 Text(
-                    text = if (referenceWords.isNotEmpty()) {
-                        "Posisi AI • kata ke-$liveWordIndex dari ${referenceWords.size} (referensi Tilawa)"
+                    text = if (mapped) {
+                        "Posisi bacaan sementara • kata ke-$wordIndex"
                     } else {
-                        "Posisi AI • kata ke-$liveWordIndex (referensi kata belum siap)"
+                        "Posisi bacaan terdeteksi; penanda kata belum dapat dipetakan dengan aman ke teks MSI."
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (referenceWords.isNotEmpty() && (liveWordIndex != null || wordFindings.isNotEmpty())) {
-                val findingsByWord = wordFindings.filter { it.wordIndex != null }.associateBy { it.wordIndex }
-                val referenceDisplay = buildAnnotatedString {
-                    referenceWords.forEachIndexed { index, word ->
-                        if (index > 0) append(" ")
-                        val finding = findingsByWord[index + 1]
-                        when {
-                            finding != null && finding.certainty == FindingCertainty.CONFIRMED ->
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onErrorContainer, background = MaterialTheme.colorScheme.errorContainer, fontWeight = FontWeight.Bold)) { append(word) }
-                            finding != null ->
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onTertiaryContainer, background = MaterialTheme.colorScheme.tertiaryContainer, fontWeight = FontWeight.Bold)) { append(word) }
-                            liveWordIndex == index + 1 ->
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onPrimaryContainer, background = MaterialTheme.colorScheme.primaryContainer, fontWeight = FontWeight.Bold)) { append(word) }
-                            else -> append(word)
-                        }
-                    }
-                }
-                Text(text = referenceDisplay, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
-            }
             wordFindings.forEach { finding ->
-                val wordLabel = finding.wordIndex?.let { "Kata ke-$it" } ?: "Lokasi kata belum tersedia"
+                val mapped = finding.wordIndex?.let { alignment?.rangeForWord(it) != null } == true
+                val wordLabel = finding.wordIndex?.let {
+                    if (mapped) "Kata ke-$it" else "Kata ke-$it (tidak ditandai pada teks MSI)"
+                } ?: "Lokasi kata belum tersedia"
                 val categoryLabel = when (finding.category) {
                     com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_SUBSTITUTION -> "kemungkinan kata tertukar"
                     com.quranfirst.app.domain.verification.StageAFindingCategory.POSSIBLE_OMISSION -> "kemungkinan kata terlewat"
@@ -623,7 +665,11 @@ private fun TilawaVerseCard(
                 Text(
                     text = "$wordLabel • $categoryLabel • $certaintyLabel",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (finding.certainty == FindingCertainty.CONFIRMED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                    color = if (finding.certainty == FindingCertainty.CONFIRMED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    },
                 )
             }
             ayahResult?.let { result ->
