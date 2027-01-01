@@ -1,5 +1,6 @@
 package com.quranfirst.app
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -96,6 +97,20 @@ class MainActivityTest {
             .performScrollToNode(hasText("Alif Lām Mīm.4)"))
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
             .assertIsDisplayed()
+    }
+
+
+    @Test
+    fun readerShowsOnlyTheMsiArabicTextNotASecondTilawaReferenceLine() {
+        composeRule.onNodeWithTag("navigation-tilawa").performClick()
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Surah 1 / 114"))
+        awaitQuranCorpusReady()
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Ayat 1"))
+        composeRule.onNodeWithTag("msi-arabic-text").assertIsDisplayed()
+        composeRule.onNodeWithText("بِسْمِ", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("بِسْمِ ٱللَّهِ", substring = true).assertDoesNotExist()
     }
 
     private fun awaitQuranCorpusReady() {
