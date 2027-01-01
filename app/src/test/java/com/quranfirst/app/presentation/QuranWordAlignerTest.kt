@@ -25,7 +25,6 @@ class QuranWordAlignerTest {
         assertTrue(slices[1].contains("اللّٰهِ"))
         assertTrue(slices[2].contains("الرَّحْمَٰنِ"))
         assertTrue(slices[3].contains("الرَّحِيمِ"))
-        assertEquals(display, display)
     }
 
     @Test
@@ -68,7 +67,7 @@ class QuranWordAlignerTest {
 
     @Test
     fun preservesUtf16OffsetsWhenTextContainsSupplementaryCharacters() {
-        val display = "۞ بِسْمِ اللّٰهِ"
+        val display = "🙂 ۞ بِسْمِ اللّٰهِ"
         val alignment = QuranWordAligner.align(display, listOf("بِسْمِ", "ٱللَّهِ"))
 
         assertTrue(alignment.isUsable)
