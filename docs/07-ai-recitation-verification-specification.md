@@ -612,3 +612,28 @@ These values must never be serialized into production activity outcome fields as
 - [Android AudioRecord API](https://developer.android.com/reference/android/media/AudioRecord)
 - [Android microphone permission guidance](https://developer.android.com/training/permissions/requesting)
 
+
+## 13. Binding engine selection — Tilawa SDK 3.1.0
+
+The product owner has selected **Tilawa Android SDK 3.1.0** as Quran First's canonical local recitation-tracking and assessment engine. This supersedes the earlier proposal to choose the primary production engine by comparing generic Quran-ASR tiny/small candidates. Those research methods remain applicable to validating Tilawa; they are no longer an alternative primary engine selection.
+
+### 13.1 Engine capabilities
+The Android SDK exposes free-recitation and declared-passage sessions; live position events; checker events for memorization errors; optional pronunciation/tajwid classes; model and capability metadata; session policy; audio push and lifecycle; mistake summaries; and typed failures. See [TILAWA-SDK-CAPABILITY-MATRIX.md](TILAWA-SDK-CAPABILITY-MATRIX.md).
+
+### 13.2 Assessment semantics
+- Position alignment is not proof of complete recitation.
+- suspected is provisional; confirmed, resolved and uncertain are distinct outcomes.
+- Supported memorization classes include wrong_word, omitted_word, added_word and skipped_passage.
+- Pronunciation Mode has separate classes and is not enabled by default.
+- Preserve unsupported/unknown classes and raw event JSON.
+- An SDK match or high confidence event is not automatically product QUALIFIED.
+
+### 13.3 Product qualification gate
+Retain speaker/session-disjoint held-out evaluation, critical false-qualified challenge set, calibration, confidence intervals, subgroup analysis, real-world noise/device evaluation and qualified Quran-reviewer adjudication. Re-scope those methods to the pinned Tilawa SDK/model/reference and app qualification policy. Do not continue tiny-vs-small comparison as the primary engine decision unless product owner reopens it.
+
+Automatic qualification, Focus access release and verified progress remain blocked until DEC-011/012 close. Pronunciation/tajwid enablement remains blocked per class until DEC-013 is approved with class-specific ground truth and false-flag/miss-rate evidence.
+
+### 13.4 Privacy and runtime
+Use local assets and offline inference; telemetry false; no SDK report upload; no audio, transcript, phoneme, embedding, position, confidence or assessment egress. Verify merged manifest and runtime traffic at exact pinned revisions.
+
+This section is authoritative over earlier generic candidate-model selection language. Research references and evaluation discipline remain valid; engine choice is now Tilawa.
