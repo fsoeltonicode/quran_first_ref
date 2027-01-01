@@ -30,7 +30,7 @@ Build a complete, testable, forward-compatible Tilawa v6 Lite integration that s
 
 ## CI #601
 
-The debug/release Kotlin compilation and asset hash checks completed. The mandatory build job failed at `:app:testDebugUnitTest`: 160 tests, one failure, `lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative`. The manifest and release AAB checks were skipped. The optional emulator instrumentation job was in progress at audit snapshot. See `TILAWA-INTEGRATION-COMPLIANCE-AUDIT.md` for evidence and full matrix.
+The debug/release Kotlin compilation and asset hash checks completed. The mandatory build job failed at `:app:testDebugUnitTest`: 160 tests, one failure, `lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative`. The manifest and release AAB checks were skipped. The optional emulator instrumentation job also failed at `:app:connectedDebugAndroidTest`; emulator booted and tests ran, but the streamed log does not identify the individual failing test. Its XML report is uploaded as artifact [quran-first-instrumented-test-reports-601](https://github.com/fsoeltonicode/quran_first/actions/runs/53124148753/artifacts/18396330313). Inspect that artifact before assigning a root cause. See `TILAWA-INTEGRATION-COMPLIANCE-AUDIT.md` for evidence and full matrix.
 
 ## Exit criteria per phase
 
