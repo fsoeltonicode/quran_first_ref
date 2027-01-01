@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +46,7 @@ import com.quranfirst.app.domain.verification.AssessmentFinding
 import com.quranfirst.app.domain.verification.AssessmentOutcome
 import com.quranfirst.app.domain.verification.FindingCertainty
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private enum class QuranFirstModule {
@@ -69,6 +71,7 @@ internal fun QuranFirstRoot(
     val activeModule = runCatching { QuranFirstModule.valueOf(selectedModule) }
         .getOrDefault(QuranFirstModule.TILAWA)
     val recordingInProgress = tilawaState is TilawaRecordingState.Starting ||
+        tilawaState is TilawaRecordingState.Listening ||
         tilawaState is TilawaRecordingState.Recording ||
         tilawaState is TilawaRecordingState.Processing
 
@@ -122,6 +125,7 @@ private fun TilawaHomeScreen(
     var selectedSurah by rememberSaveable { mutableIntStateOf(1) }
     var surahMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedAyah by rememberSaveable { mutableIntStateOf(1) }
+    var autoAdvanceEnabled by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var chapter by remember { mutableStateOf<QuranChapter?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -133,11 +137,27 @@ private fun TilawaHomeScreen(
     val referenceWordsReady = referenceWordsCoordinate == (selectedSurah to selectedAyah) &&
         tilawaReferenceWords.isNotEmpty()
     val recordingInProgress = recordingState is TilawaRecordingState.Starting ||
+        recordingState is TilawaRecordingState.Listening ||
         recordingState is TilawaRecordingState.Recording ||
         recordingState is TilawaRecordingState.Processing
 
     LaunchedEffect(selectedSurah) {
         selectedAyah = 1
+    }
+
+    LaunchedEffect(recordingState, autoAdvanceEnabled, selectedSurah, selectedAyah, chapter) {
+        val completed = recordingState as? TilawaRecordingState.Completed
+        if (
+            autoAdvanceEnabled &&
+            completed?.autoDetected == true &&
+            completed.surah == selectedSurah &&
+            completed.ayah == selectedAyah &&
+            selectedAyah < (chapter?.verses?.size ?: 0)
+        ) {
+            // Leave time for the result card to be read before moving on.
+            delay(1_000L)
+            selectedAyah += 1
+        }
     }
 
     LaunchedEffect(selectedSurah, selectedAyah) {
@@ -364,6 +384,25 @@ private fun TilawaHomeScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Lanjut otomatis", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Pindah ke ayat berikutnya setelah akhir ayat terdeteksi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                        Switch(
+                            checked = autoAdvanceEnabled,
+                            onCheckedChange = { autoAdvanceEnabled = it },
+                            enabled = !recordingInProgress,
+                        )
+                    }
                     when (val state = recordingState) {
                         TilawaRecordingState.Idle -> Text(
                             text = "Pilih satu ayat, tekan Mulai, lalu baca sampai selesai. Tekan Selesai ayat & periksa untuk mendapatkan hasil ayat tersebut. Mikrofon hanya aktif setelah izin diberikan.",
@@ -373,9 +412,15 @@ private fun TilawaHomeScreen(
                             text = "Menyiapkan pemeriksaan Surah ${state.surah}, Ayat ${state.ayah}…",
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        is TilawaRecordingState.Listening -> Text(
+                            text = "● MIKROFON AKTIF • Menunggu suara bacaan • Surah ${state.surah} : Ayat ${state.ayah} • ${formatRecordingDuration(state.elapsedMs)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                         is TilawaRecordingState.Recording -> {
                             Text(
-                                text = "● MENDENGARKAN • Surah ${state.surah} : Ayat ${state.ayah} • ${formatRecordingDuration(state.elapsedMs)}",
+                                text = "● SEDANG MEMBACA • Surah ${state.surah} : Ayat ${state.ayah} • ${formatRecordingDuration(state.elapsedMs)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -407,7 +452,11 @@ private fun TilawaHomeScreen(
                             }
                         }
                         is TilawaRecordingState.Processing -> Text(
-                            text = "Bacaan Surah ${state.surah}, Ayat ${state.ayah} selesai. Sedang memeriksa ayat…",
+                            text = if (state.autoDetected) {
+                                "Akhir bacaan Surah ${state.surah}, Ayat ${state.ayah} terdeteksi. Sedang menyelesaikan pemeriksaan…"
+                            } else {
+                                "Perekaman dihentikan. Sedang memeriksa Surah ${state.surah}, Ayat ${state.ayah}…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         is TilawaRecordingState.Cancelled -> Text(
@@ -432,6 +481,13 @@ private fun TilawaHomeScreen(
                                     "Sinyal bacaan selesai diproses, tetapi belum menjadi keputusan kelulusan."
                             }
                             Text(resultText, style = MaterialTheme.typography.bodyMedium)
+                            if (state.autoDetected) {
+                                Text(
+                                    text = "Akhir ayat terdeteksi otomatis berdasarkan posisi kata terakhir dan jeda hening. Ini bukan penilaian benar/salah.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                             Text(
                                 text = "Hasil hanya berlaku untuk Ayat ${state.ayah}. Ayat lain harus diperiksa pada sesi masing-masing.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -461,11 +517,12 @@ private fun TilawaHomeScreen(
                     }
 
                     when (recordingState) {
+                        is TilawaRecordingState.Listening,
                         is TilawaRecordingState.Recording -> Button(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onStopRecording,
                         ) {
-                            Text("Selesai ayat & periksa")
+                            Text("Hentikan & periksa manual")
                         }
                         is TilawaRecordingState.Starting,
                         is TilawaRecordingState.Processing -> Button(
