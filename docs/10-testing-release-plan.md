@@ -139,7 +139,7 @@ Proposed device families include:
 - realme devices; and
 - a reference Android device such as Google Pixel where available.
 
-For the first representative matrix, include lower-memory, mid-range, and higher-performance hardware; different screen sizes; and more than one manufacturer. The exact models and minimum hardware profile remain open until the model and rendering pipeline are selected.
+For the first representative matrix, include lower-memory, mid-range, and higher-performance hardware; different screen sizes; and more than one manufacturer. Exact models and the minimum hardware profile remain open until the pinned Tilawa runtime is benchmarked on physical devices.
 
 Do not claim broad Android compatibility from a single manufacturer's test result.
 
