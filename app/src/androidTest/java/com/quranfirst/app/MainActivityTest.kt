@@ -21,8 +21,15 @@ class MainActivityTest {
 
     @Test
     fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
+        // The reader auto-scrolls to the selected ayah after loading. Bring the
+        // lazy list back to the header before asserting that the landing content
+        // is displayed; off-screen text is not reported as displayed by Compose.
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Quran First"))
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
+        composeRule.onNodeWithTag("tilawa-content")
+            .performScrollToNode(hasText("Surah 1 / 114"))
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
         awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
