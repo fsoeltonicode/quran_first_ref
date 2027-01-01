@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private var isForeground = false
 
     @Volatile
-    private var isDestroyed = false
+    private var activityDestroyed = false
 
     @Volatile
     private var adapter: TilawaSdkAdapter? = null
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         isForeground = false
-        isDestroyed = true
+        activityDestroyed = true
         stopCapture("Sesi ditutup karena Activity dihancurkan.")
         setupExecutor.shutdownNow()
         super.onDestroy()
@@ -188,7 +188,7 @@ class MainActivity : Activity() {
                 )
 
                 synchronized(captureLock) {
-                    if (!isForeground || isDestroyed) {
+                    if (!isForeground || activityDestroyed) {
                         microphone.stop()
                         microphone.release()
                         recitation.dispose()
@@ -200,8 +200,10 @@ class MainActivity : Activity() {
                     capture = coordinator
                     coordinator.start()
                 }
-                showStatus("Mikrofon aktif. Audio diproses secara lokal.")
-                mainHandler.post { if (!isDestroyed) stopButton.isEnabled = true }
+                if (coordinator.isRunning) {
+                    showStatus("Mikrofon aktif. Audio diproses secara lokal.")
+                    mainHandler.post { if (!activityDestroyed) stopButton.isEnabled = true }
+                }
             } catch (error: Throwable) {
                 runCatching { createdSource?.stop(); createdSource?.release() }
                 runCatching { createdSession?.dispose() }
@@ -211,7 +213,7 @@ class MainActivity : Activity() {
                 capture = null
                 showStatus("Tidak dapat memulai mikrofon: ${error.message ?: "kesalahan perangkat"}")
                 mainHandler.post {
-                    if (!isDestroyed) {
+                    if (!activityDestroyed) {
                         startButton.isEnabled = isForeground
                         stopButton.isEnabled = false
                     }
@@ -233,7 +235,7 @@ class MainActivity : Activity() {
         if (activeCapture == null && activeSession == null && activeAdapter == null) {
             showStatus(message)
             mainHandler.post {
-                if (!isDestroyed) {
+                if (!activityDestroyed) {
                     startButton.isEnabled = isForeground
                     stopButton.isEnabled = false
                 }
@@ -248,7 +250,7 @@ class MainActivity : Activity() {
             runCatching { activeAdapter?.let { runBlocking { it.dispose() } } }
             showStatus(message)
             mainHandler.post {
-                if (!isDestroyed) {
+                if (!activityDestroyed) {
                     startButton.isEnabled = isForeground
                     stopButton.isEnabled = false
                 }
@@ -257,9 +259,9 @@ class MainActivity : Activity() {
     }
 
     private fun showStatus(message: String) {
-        if (isDestroyed) return
+        if (activityDestroyed) return
         mainHandler.post {
-            if (!isDestroyed && ::status.isInitialized) status.text = "Quran First\n$message"
+            if (!activityDestroyed && ::status.isInitialized) status.text = "Quran First\n$message"
         }
     }
 

@@ -2,6 +2,7 @@ package com.quranfirst.app.platform.tilawa
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -49,7 +50,7 @@ internal class LocalMicrophoneSource private constructor(
         }
     }
 
-    private val focusRequest = AudioManager.AudioFocusRequest.Builder(
+    private val focusRequest = AudioFocusRequest.Builder(
         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE,
     )
         .setAudioAttributes(
@@ -78,18 +79,8 @@ internal class LocalMicrophoneSource private constructor(
                 it.clientAudioSessionId == recorder.audioSessionId
             } ?: return
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && config.isClientSilenced) {
-                onInterruption("input mikrofon dibisukan oleh kebijakan audio Android")
-                return
-            }
-
-            val clientFormat = config.clientFormat
-            if (
-                clientFormat.sampleRate != PcmAudioContract.SAMPLE_RATE_HZ ||
-                clientFormat.channelCount != 1 ||
-                clientFormat.encoding != AudioFormat.ENCODING_PCM_16BIT
-            ) {
-                onInterruption("format input mikrofon berubah dari mono PCM16 16 kHz")
+            configurationProblem(config)?.let {
+                onInterruption(it)
                 return
             }
 
@@ -102,6 +93,26 @@ internal class LocalMicrophoneSource private constructor(
                 routeBaselineSet = true
             }
         }
+    }
+
+    private fun configurationProblem(config: AudioRecordingConfiguration): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && config.isClientSilenced) {
+            return "input mikrofon dibisukan oleh kebijakan audio Android"
+        }
+        val clientFormat = config.clientFormat
+        val deviceFormat = config.format
+        val clientMatches =
+            clientFormat.sampleRate == PcmAudioContract.SAMPLE_RATE_HZ &&
+                clientFormat.channelCount == 1 &&
+                clientFormat.encoding == AudioFormat.ENCODING_PCM_16BIT
+        val deviceMatches =
+            deviceFormat.sampleRate == PcmAudioContract.SAMPLE_RATE_HZ &&
+                deviceFormat.channelCount == 1 &&
+                deviceFormat.encoding == AudioFormat.ENCODING_PCM_16BIT
+        if (!clientMatches || !deviceMatches) {
+            return "format input perangkat tidak mendukung mono PCM16 16 kHz tanpa konversi"
+        }
+        return null
     }
 
     override fun start() {
@@ -123,7 +134,11 @@ internal class LocalMicrophoneSource private constructor(
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                 "AudioRecord did not enter recording state"
             }
-            activeDeviceId = recorder.routedDevice?.id
+            val activeConfig = audioManager.activeRecordingConfigurations.firstOrNull {
+                it.clientAudioSessionId == recorder.audioSessionId
+            } ?: error("Android did not expose the active microphone configuration")
+            configurationProblem(activeConfig)?.let { error(it) }
+            activeDeviceId = activeConfig.audioDevice?.id ?: recorder.routedDevice?.id
             routeBaselineSet = true
         } catch (error: Throwable) {
             stop()
