@@ -6,6 +6,10 @@ android {
     namespace = "com.quranfirst.app"
     compileSdk = 36
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.quranfirst.app"
         minSdk = 26
