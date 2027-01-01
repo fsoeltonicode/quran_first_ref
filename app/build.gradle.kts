@@ -37,8 +37,8 @@ val prepareTilawaAssets = tasks.register("prepareTilawaAssets") {
             val target = outputRoot.resolve("tilawa/v6/$key")
             target.parentFile.mkdirs()
 
-            fun sha256(file: java.io.File): String {
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
+            fun sha256(file: File): String {
+                val digest = MessageDigest.getInstance("SHA-256")
                 file.inputStream().buffered().use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -55,14 +55,14 @@ val prepareTilawaAssets = tasks.register("prepareTilawaAssets") {
                 return@forEach
             }
 
-            val part = java.io.File(target.parentFile, target.name + ".part")
+            val part = File(target.parentFile, target.name + ".part")
             part.delete()
-            val connection = java.net.URL(url).openConnection().apply {
+            val connection = URL(url).openConnection().apply {
                 connectTimeout = 30_000
                 readTimeout = 60_000
             }
             var received = 0L
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val digest = MessageDigest.getInstance("SHA-256")
             try {
                 connection.getInputStream().buffered().use { input ->
                     part.outputStream().buffered().use { output ->
@@ -85,11 +85,11 @@ val prepareTilawaAssets = tasks.register("prepareTilawaAssets") {
                         "Tilawa asset verification failed for $key: bytes=$received sha256=$actualSha256",
                     )
                 }
-                java.nio.file.Files.move(
+                Files.move(
                     part.toPath(),
                     target.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
                 )
                 logger.lifecycle("Downloaded and verified Tilawa asset: $key")
             } catch (error: Throwable) {
