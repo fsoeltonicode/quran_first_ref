@@ -418,7 +418,7 @@ The architecture rules above do **not** approve every framework or implementatio
 - Database encryption, Android Keystore integration, backup/restore and deletion mechanics.
 - Timer deadline persistence and recovery across reboot/clock changes.
 - Microphone capture format, preprocessing and audio-buffer lifecycle details.
-- ASR model/runtime, quantization, model asset distribution and any native libraries.
+- Tilawa SDK adapter implementation details, runtime provider selection (CPU/XNNPACK/NNAPI), asset update mechanism, and any native-library configuration. The canonical engine itself is selected by ADR-0013.
 - Minimum Android API, target API at release, and permitted foreground execution model.
 
 An AI agent must not resolve these choices by installing a dependency and coding first. It must produce a short ADR under `docs/adr/`, identify options and trade-offs, and obtain owner approval.
