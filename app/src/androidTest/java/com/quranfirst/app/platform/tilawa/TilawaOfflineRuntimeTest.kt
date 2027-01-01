@@ -62,6 +62,7 @@ class TilawaOfflineRuntimeTest {
             }
 
             try {
+                yield() // Ensure the event collector is subscribed before the first audio push.
                 // Deterministic local silence exercises the PCM push boundary without
                 // microphone capture, permissions, network access, or user audio.
                 session.pushAudio(FloatArray(4_800), sampleRate = 16_000)
