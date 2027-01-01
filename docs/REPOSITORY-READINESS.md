@@ -86,7 +86,7 @@ The Android CI workflow and emulator instrumentation job are present on the acti
 | Gate | Required evidence | Snapshot status |
 |---|---|---|
 | Branch ownership | Focus frozen; AI evaluation separate; integration branch preserved | DOCUMENTED |
-| Integration CI | Latest run for the exact integration HEAD is green, with unit tests and build steps completed | IN PROGRESS at run #567 |
+| Integration CI | Latest run for the exact integration HEAD is green, with unit tests and build steps completed | FAIL at run #567: build/unit PASS; instrumentation FAIL |
 | Instrumentation | Relevant Compose, Quran corpus, verifier, and lifecycle tests pass on hosted emulator | NOT YET CONFIRMED for current HEAD |
 | Focus persistence | Room repository wired; checkpoint save/restore and recovery tested | OPEN |
 | Focus lifecycle | Same-boot, reboot, deadline expiry, permission loss, explicit stop, and process-death behavior tested | OPEN |
