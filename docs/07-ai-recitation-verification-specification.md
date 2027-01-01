@@ -371,7 +371,7 @@ A model/runtime combination can be selected for production only if all the follo
 
 Do not interpret “on-device inference” as proof of zero data egress. Inspect SDK behavior, dependencies, Android manifests, network permissions, and actual traffic for the exact release build. Do not bypass a model's license or SDK privacy controls to obtain a desired integration.
 
-### 9.8 Ranked recommendation for Quran First
+### 9.8 Historical ranked recommendation (superseded by ADR-0013)
 
 The research suggests a staged approach rather than choosing one model to do every job:
 
@@ -563,13 +563,13 @@ Before a production release, the verification implementation must demonstrate:
 These decisions must be resolved through prototype evidence, licensing review, privacy review, and qualified Quran review. Do not infer a decision from a model's default behavior.
 
 
-## 14A. Mandatory prototype protocol
+## 14A. Mandatory Tilawa validation protocol
 
-Use the separate [AI Verification Prototype Plan](PROTOTYPE-AI-VERIFICATION.md). The plan is the controlling protocol for model comparison and must be versioned with each evaluation run.
+Use the separate [AI Verification Prototype Plan](PROTOTYPE-AI-VERIFICATION.md) as the evidence workstream for the selected Tilawa engine, not for selecting a competing primary ASR. Pin exact Tilawa SDK, stream model, mandatory verifier, reference, runtime/native binaries, preprocessing, policy and checksums before scoring.
 
 Additional requirements:
-- Pin exact checkpoint, tokenizer/vocabulary, decoder, runtime, native binaries, preprocessing, reference edition and checksums before scoring.
-- Compare compact Quran-ASR tiny and small using identical speaker/session-disjoint partitions. A general Arabic/Whisper model is an independent baseline only after exact assets and data rights are cleared.
+- Validate the pinned Tilawa model/verifier/reference and app-owned adapter on identical speaker/session-disjoint partitions. Generic Quran-ASR or Arabic/Whisper models are historical research comparators only and require an explicit decision to reopen engine selection.
+- Keep train/development/calibration/held-out/challenge partitions speaker-disjoint; report session and passage overlap.
 - ASR output is evidence of estimated content, not a pronunciation or tajwid verdict. Bare-letter output without diacritics cannot establish detailed vowel, madd, or tajwid correctness by itself.
 - Forced alignment is not proof that the supplied reference was actually spoken. Preserve acoustic evidence and test omission/substitution challenge samples.
 - Separate train, development, calibration, final held-out test and critical false-qualified challenge sets. No speaker may occur in both training and final test; report session/passage overlap.
