@@ -36,7 +36,7 @@ The branch is **not merge-ready**. Its latest mandatory build/unit-test job fail
 - Failing test: `RecitationActivityDetectorTest > lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative`, assertion at `RecitationActivityDetectorTest.kt:72`.
 - Failing Gradle task: `:app:testDebugUnitTest`.
 - Merged-manifest check, release AAB asset check and artifact packaging: SKIPPED because the build job stopped after the unit-test failure.
-- Emulator instrumentation job: status was in progress at audit snapshot; outcome not yet evidenced.
+- Emulator instrumentation job: **FAIL** — `:app:connectedDebugAndroidTest`; emulator booted, tests ran and Gradle reported failing tests. Individual test names are not in the streamed log; inspect uploaded XML artifact before assigning root cause.
 
 ### 2.3 Failure analysis — precise, not speculative
 
@@ -46,7 +46,7 @@ The detector calculates `chunkEndMs = offsetMs + chunkDuration` and compares `ch
 
 This is a **timestamp-contract disagreement** until the semantics of `AudioChunk.offsetMs` and Tilawa position `timeMs` are explicitly fixed as chunk-start, chunk-end, or event-time. Do not blindly change the test or detector. First define the timeline invariant, then add boundary tests at threshold-minus-one-chunk, exact threshold, and threshold-plus-one-chunk. This is the direct cause of CI #601 failure visible in the logs.
 
-The earlier run #338 Kotlin compile failure is historical and is not the cause of #601.
+The earlier run #338 Kotlin compile failure is historical and is not the cause of #601. #601 also has a separate emulator instrumentation failure; the artifact is retained, but the specific failing instrumentation test has not yet been identified from the streamed log.
 
 ### 2.4 Other material findings
 
@@ -198,7 +198,7 @@ A test is PASS only when the test ran against the exact commit and its raw repor
 
 | ID | Main requirement / test | Expected result | Required evidence | Current status |
 |---|---|---|---|---|
-| CI-01 | Clean debug/release build, lint, unit tests, APK and AAB | All tasks pass on one immutable SHA | GitHub Actions run + artifacts + test reports | **FAIL** — #601, one unit test failed |
+| CI-01 | Clean debug/release build, lint, unit tests, APK and AAB | All tasks pass on one immutable SHA | GitHub Actions run + artifacts + test reports | **FAIL** — #601, one unit test failed; downstream manifest/AAB skipped |
 | CI-02 | Architecture and dependency boundaries | No SDK/Android imports in domain/application; static gate passes | Quality-gate output + import scan | **PASS** static gate #601; full review pending |
 | LIFE-01 | Runtime create/dispose/repeated init | No leaks, duplicate sessions or stale runtime; deterministic disposal | Unit/contract tests, lifecycle traces | NOT RUN / incomplete |
 | MODEL-01 | Model identity and capability discovery | SDK/model/version/tier/backend/reference/checksum surfaced without fabricated fields | Contract tests + runtime snapshot | NOT IMPLEMENTED / not evidenced |
