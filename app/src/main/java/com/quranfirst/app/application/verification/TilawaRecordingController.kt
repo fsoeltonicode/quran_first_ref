@@ -173,7 +173,7 @@ internal class TilawaRecordingController(
                                 )
                                 is TilawaRecordingState.Listening -> {
                                     if (event.currentWordIndex != null) {
-                                        activityDetector.markSpeechStarted()
+                                        activityDetector.markSpeechStarted(event.elapsedMs)
                                         publish(
                                             TilawaRecordingState.Recording(
                                                 surah = surah,
