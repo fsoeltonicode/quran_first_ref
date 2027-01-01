@@ -48,7 +48,7 @@ The binding baseline is:
 
 ## 4. Do not make open technology choices silently
 
-Document 05 and the Decision Register explicitly leave some implementation choices open, including UI toolkit, navigation, dependency-injection framework, database/encryption strategy, timer recovery details, audio pipeline, and AI runtime/model.
+Document 05 and the Decision Register explicitly leave some implementation choices open, including UI toolkit, navigation, dependency-injection framework, database/encryption strategy, timer recovery details, and remaining audio-pipeline details. **Tilawa Android SDK 3.1.0 is selected** as the canonical recitation engine under ADR-0013; do not reopen or replace it without a new explicit product-owner decision. Its adapter, configuration, asset rights, device support and release evidence remain implementation/release work.
 
 For an open choice:
 
@@ -79,7 +79,7 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 - Do not claim a local working tree is clean or checked when no local working copy was inspected. Verify the live remote branch, commit, pull-request, and Actions state instead.
 - At the start of every task, check the live branch heads, compare the relevant feature branch with its intended base, inspect open PRs, and inspect the latest relevant GitHub Actions runs. This handoff and other documents may be stale.
 - `feat/android-focus-prototype` is completed and frozen. Do not add commits or reopen its feasibility/design work. Use `baseline/focus-v1.0.0` as the read-only Focus reference (currently pinned to `70d03ebb3ef55b4309e943637613d9b0ccaac468`).
-- `feat/ai-local-evaluation` is a separate evidence workstream. Keep its model/runtime evaluation, datasets, metrics, and reports isolated.
+- `feat/ai-local-evaluation` is a separate evidence workstream for validating the selected Tilawa engine, datasets, metrics, qualification risk and device behavior. It is not an alternative primary engine-selection workstream. Keep its evidence and reports isolated.
 - `feat/tilawa-quran-integration` is the active implementation workstream. Do not rebase, reset, force-push, cherry-pick into, or otherwise modify it as part of repository-maintenance work. Touch it only when the user explicitly scopes a task to that workstream.
 - `main` is the shared product/architecture and governance baseline. Never implement directly on it; use a focused branch and PR.
 - Repository-readiness/documentation maintenance branches must be based on `main` and limited to shared governance, documentation, and repository tooling. Do not copy feature-branch source trees into them.
@@ -90,7 +90,7 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 
 - GitHub is the source of truth for repository code, documentation, decisions, branches, pull requests, and configured automation. Make routine repository changes on the assigned remote branch.
 - Before relying on CI, inspect the exact branch/ref for workflow files, triggers, jobs, permissions, and recent runs. A workflow that exists on one feature branch is not proof that it exists or runs on another branch.
-- Use the validation mechanism appropriate to the workstream. Android Focus validation includes Android build, unit/UI tests, emulator evidence, and separate physical-device/OEM observations. AI evaluation includes pinned model/runtime inputs, controlled offline evaluation, dataset and label governance, quality metrics, device-resource measurements, and network/privacy evidence.
+- Use the validation mechanism appropriate to the workstream. Android Focus validation includes Android build, unit/UI tests, emulator evidence, and separate physical-device/OEM observations. Tilawa evaluation includes pinned SDK/model/verifier/reference/runtime inputs, controlled offline evaluation, dataset and label governance, quality metrics, device-resource measurements, and network/privacy evidence.
 - Do not assume either workstream has a complete CI pipeline. When a required workflow, runner, model, device, dataset, reviewer, or test is unavailable, mark the corresponding evidence NOT RUN or BLOCKED and explain the gap. Do not replace missing evidence with an unsupported PASS.
 - Developer-workstation Gradle/ADB runs must not be represented as a substitute for an available GitHub Actions gate. Conversely, do not force private recordings or restricted datasets into GitHub Actions merely to make an evaluation appear automated. Use the approved controlled evaluation environment and preserve only non-sensitive, reproducible metadata in the repository.
 - Separate source-level tests, hosted-emulator results, physical-device results, offline model-evaluation results, qualified-review outcomes, license reviews, and policy approvals. State exactly which type of evidence supports each claim.
@@ -100,7 +100,7 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 ### Branch and workstream boundaries
 
 - `feat/android-focus-prototype` exists to determine whether Android Focus mechanisms are technically and operationally feasible. Its test logs, Android CI details, APK instructions, and session handoff are branch-specific.
-- `feat/ai-local-evaluation` exists to determine whether local Quran recitation evaluation is feasible. Its model/runtime evaluation instructions, dataset governance, metrics, and reports are branch-specific.
+- `feat/ai-local-evaluation` exists to produce independent evidence for the selected Tilawa engine and Quran First qualification policy. Its pinned SDK/model/runtime evaluation instructions, dataset governance, metrics, and reports are branch-specific; it must not select a competing primary engine without reopening ADR-0013.
 - `main` is the shared product and architecture baseline while both feasibility questions are evaluated. Begin integrated production implementation on `main` only after the relevant Focus and AI evidence has been reviewed and explicitly approved by the product owner.
 - Do not merge prototype source trees wholesale into `main`. Promote only approved findings, interfaces, requirements, architecture decisions, and deliberately selected implementation work through focused PRs.
 - Keep shared governance/product documents consistent across branches, but do not copy branch-specific handoffs, start prompts, CI procedures, or test logs into unrelated branches.
