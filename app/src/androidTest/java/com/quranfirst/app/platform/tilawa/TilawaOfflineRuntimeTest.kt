@@ -133,4 +133,69 @@ class TilawaOfflineRuntimeTest {
             adapter.dispose()
         }
     }
-}
+
+    @Test
+    fun audioIngressHandlesSilenceToneAndSilenceWithStrictPcmValidation() = runBlocking {
+        val adapter = TilawaSdkAdapter.create(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+        )
+        try {
+            val session = adapter.startFreeRecitation()
+            try {
+                val timeline = AudioChunkTimeline()
+                val allEvents = mutableListOf<RecitationEvent>()
+                val silence = FloatArray(1_600)
+                val lowAmplitudeTone = FloatArray(1_600) { index ->
+                    (sin(2.0 * PI * 440.0 * index / 16_000.0) * 0.1).toFloat()
+                }
+                val chunks = listOf(silence, lowAmplitudeTone, silence)
+                var offsetSamples = 0L
+                for (chunk in chunks) {
+                    val endMs = timeline.accept(offsetSamples, chunk.size)
+                    assertTrue("Test chunks must form a contiguous 16 kHz timeline", endMs != null)
+                    allEvents += session.pushAudio(chunk, sampleRate = 16_000)
+                    offsetSamples += chunk.size.toLong()
+                }
+
+                var wrongRateRejected = false
+                try {
+                    session.pushAudio(silence, sampleRate = 44_100)
+                } catch (_: IllegalArgumentException) {
+                    wrongRateRejected = true
+                }
+                assertTrue("Non-16 kHz audio must be rejected before SDK ingress", wrongRateRejected)
+
+                var nonFiniteRejected = false
+                try {
+                    session.pushAudio(floatArrayOf(Float.NaN), sampleRate = 16_000)
+                } catch (_: IllegalArgumentException) {
+                    nonFiniteRejected = true
+                }
+                assertTrue("Non-finite PCM samples must be rejected", nonFiniteRejected)
+
+                var outOfRangeRejected = false
+                try {
+                    session.pushAudio(floatArrayOf(1.5f), sampleRate = 16_000)
+                } catch (_: IllegalArgumentException) {
+                    outOfRangeRejected = true
+                }
+                assertTrue("Out-of-range PCM samples must be rejected", outOfRangeRejected)
+
+                allEvents += session.finish()
+                val timingSequence = PositionTimingSequence()
+                allEvents.filterIsInstance<RecitationEvent.Position>().forEach { event ->
+                    assertTrue(
+                        "Position event clocks must be monotonic and internally consistent: $event",
+                        timingSequence.accept(
+                            PositionTiming(event.timeMs, event.audioMs, event.speechMs),
+                        ),
+                    )
+                }
+            } finally {
+                session.dispose()
+            }
+        } finally {
+            adapter.dispose()
+        }
+    }
+\n}\n
