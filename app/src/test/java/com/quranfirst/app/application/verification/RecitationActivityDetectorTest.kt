@@ -61,6 +61,25 @@ class RecitationActivityDetectorTest {
     }
 
     @Test
+    fun lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative() {
+        val detector = RecitationActivityDetector(endSilenceMs = 300L)
+        val silence = FloatArray(1_600)
+        detector.markSpeechStarted(100L)
+        assertEquals(
+            RecitationActivityDetector.Signal.NONE,
+            detector.accept(silence, 200L, 4, 4),
+        )
+        assertEquals(
+            RecitationActivityDetector.Signal.NONE,
+            detector.accept(silence, 300L, 4, 4),
+        )
+        assertEquals(
+            RecitationActivityDetector.Signal.AYAH_END_DETECTED,
+            detector.accept(silence, 400L, 4, 4),
+        )
+    }
+
+    @Test
     fun quietBackgroundNoiseDoesNotStartSpeech() {
         val detector = RecitationActivityDetector()
         val noise = FloatArray(1_600) { 0.004f }
