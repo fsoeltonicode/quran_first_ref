@@ -54,7 +54,11 @@ class AudioCaptureCoordinatorTest {
 
     @Test
     fun clearsFloatChunkAfterSynchronousSinkReturnsAndReportsIncompleteTail() {
-        val source = FakePcmSource(listOf(ShortArray(1_600), shortArrayOf(7, 8, 9)))
+        val tailRead = CountDownLatch(1)
+        val source = FakePcmSource(
+            reads = listOf(ShortArray(1_600), shortArrayOf(7, 8, 9)),
+            onRead = { readIndex -> if (readIndex == 1) tailRead.countDown() },
+        )
         val received = java.util.concurrent.atomic.AtomicReference<FloatArray?>()
         val chunkReceived = CountDownLatch(1)
         val stopped = CountDownLatch(1)
@@ -73,6 +77,9 @@ class AudioCaptureCoordinatorTest {
 
         coordinator.start()
         assertTrue(chunkReceived.await(2, TimeUnit.SECONDS))
+        // Ensure the worker has consumed the trailing samples before requesting stop;
+        // otherwise the test races the next read and cannot assert the discarded tail.
+        assertTrue(tailRead.await(2, TimeUnit.SECONDS))
         coordinator.stop()
         assertTrue(stopped.await(2, TimeUnit.SECONDS))
 
@@ -97,8 +104,12 @@ class AudioCaptureCoordinatorTest {
         assertFalse(coordinator.isRunning)
     }
 
-    private class FakePcmSource(reads: List<ShortArray>) : Pcm16AudioSource {
+    private class FakePcmSource(
+        reads: List<ShortArray>,
+        private val onRead: (readIndex: Int) -> Unit = {},
+    ) : Pcm16AudioSource {
         private val queue = ArrayDeque(reads)
+        private var readCount = 0
         private val stopSignal = CountDownLatch(1)
         val releaseCount = AtomicInteger(0)
         val stopCount = AtomicInteger(0)
@@ -107,13 +118,15 @@ class AudioCaptureCoordinatorTest {
         override fun start() = Unit
 
         override fun read(target: ShortArray): Int {
-            val next = synchronized(queue) {
-                if (queue.isEmpty()) null else queue.removeFirst()
+            val nextWithIndex = synchronized(queue) {
+                if (queue.isEmpty()) null else queue.removeFirst() to readCount++
             }
-            if (next == null) {
+            if (nextWithIndex == null) {
                 stopSignal.await(2, TimeUnit.SECONDS)
                 return -1
             }
+            val (next, readIndex) = nextWithIndex
+            onRead(readIndex)
             next.copyInto(target)
             return next.size
         }
