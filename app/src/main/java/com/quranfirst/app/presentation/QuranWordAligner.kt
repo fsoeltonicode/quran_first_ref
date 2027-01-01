@@ -196,16 +196,15 @@ internal object QuranWordAligner {
     private fun normalizedArabicLetter(codePoint: Int): Char? {
         // Tatweel, harakat, Quranic annotation marks and small letters are
         // orthographic display marks, not alignment characters.
+        val characterType = Character.getType(codePoint)
         if (
             codePoint == 0x0640 ||
             codePoint == 0x0670 ||
             codePoint in 0x064B..0x065F ||
             codePoint in 0x06D6..0x06ED ||
-            Character.getType(codePoint) in setOf(
-                Character.NON_SPACING_MARK.toInt(),
-                Character.COMBINING_SPACING_MARK.toInt(),
-                Character.ENCLOSING_MARK.toInt(),
-            )
+            characterType == Character.NON_SPACING_MARK.toInt() ||
+            characterType == Character.COMBINING_SPACING_MARK.toInt() ||
+            characterType == Character.ENCLOSING_MARK.toInt()
         ) {
             return null
         }
