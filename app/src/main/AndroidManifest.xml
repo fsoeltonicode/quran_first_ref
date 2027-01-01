@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Required only after the user explicitly starts a recitation session. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- The SDK normally declares INTERNET for model downloads and telemetry.
          Quran First preinstalls pinned assets and disables telemetry. -->
     <uses-permission
