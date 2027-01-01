@@ -24,7 +24,7 @@ class MainActivityTest {
         composeRule.onNodeWithText("Quran First").assertIsDisplayed()
         composeRule.onNodeWithText("Baca Al-Qur'an • Mushaf Standar Indonesia").assertIsDisplayed()
         composeRule.onNodeWithText("Surah 1 / 114").assertIsDisplayed()
-        awaitQuranCorpusReady("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
+        awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang."))
         composeRule.onNodeWithText("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
@@ -77,26 +77,26 @@ class MainActivityTest {
         // The surah selector is available before the offline corpus finishes loading.
         // Wait for the first chapter to become usable before switching chapters so
         // this test does not cancel an in-flight initial load as an incidental race.
-        awaitQuranCorpusReady("Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.")
+        awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Surah 1 / 114"))
         composeRule.onNodeWithText("Berikutnya").performClick()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Surah 2 / 114"))
         composeRule.onNodeWithText("Surah 2 / 114").assertIsDisplayed()
-        awaitQuranCorpusReady("Alif Lām Mīm.4)")
+        awaitQuranCorpusReady()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Alif Lām Mīm.4)"))
         composeRule.onNodeWithText("Alif Lām Mīm.4)")
             .assertIsDisplayed()
     }
 
-    private fun awaitQuranCorpusReady(expectedVerseText: String) {
-        // Once the chapter is loaded, the reader automatically scrolls to the
-        // selected ayah. Wait for that visible ayah rather than a status card
-        // that may be outside the LazyColumn viewport.
+    private fun awaitQuranCorpusReady() {
+        // The verse cards are inside a LazyColumn and are only composed when
+        // brought into the viewport. Wait for the repository-backed ready state
+        // here; each caller then scrolls to and asserts the verse it needs.
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText(expectedVerseText)
+            composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Data Al-Qur'an gagal dimuat")
                     .fetchSemanticsNodes().isNotEmpty()
@@ -107,6 +107,6 @@ class MainActivityTest {
             composeRule.onNodeWithText("Data Al-Qur'an gagal dimuat").assertIsDisplayed()
             throw AssertionError("Quran corpus loading completed with an error.")
         }
-        composeRule.onNodeWithText(expectedVerseText).assertIsDisplayed()
+        composeRule.onNodeWithText("Data Al-Qur'an offline siap").assertIsDisplayed()
     }
 }
