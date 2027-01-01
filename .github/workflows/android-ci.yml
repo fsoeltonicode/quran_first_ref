@@ -34,8 +34,7 @@ jobs:
           java-version: "17"
 
       - name: Initialize Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-        continue-on-error: true
+        uses: android-actions/setup-android@v4
 
       - name: Install Android platform and build tools
         run: |
@@ -51,6 +50,39 @@ jobs:
 
       - name: Verify Gradle
         run: gradle --version
+
+      - name: Preinstall emulator SDK packages with retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+
+          # android-emulator-runner installs these packages internally without retrying.
+          # Preinstall them here so transient/corrupt Google SDK downloads can be retried
+          # before the runner attempts to launch the emulator.
+          PACKAGES=(
+            "build-tools;37.0.0"
+            "platform-tools"
+            "platforms;android-35"
+            "emulator"
+            "system-images;android-35;default;x86_64"
+          )
+
+          for attempt in 1 2 3; do
+            echo "Installing emulator SDK packages (attempt $attempt/3)"
+            if "$SDKMANAGER" --install "${PACKAGES[@]}" --channel=0; then
+              echo "Emulator SDK packages are installed."
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "SDK download/install failed; retrying in 10 seconds." >&2
+              sleep 10
+            fi
+          done
+
+          echo "Unable to install emulator SDK packages after 3 attempts." >&2
+          exit 1
 
       - name: Build debug APK and run unit tests
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
