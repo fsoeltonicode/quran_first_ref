@@ -63,8 +63,7 @@ class TilawaOfflineRuntimeTest {
             try {
                 // Deterministic local silence exercises the PCM push boundary without
                 // microphone capture, permissions, network access, or user audio.
-                val pushedEvents = session.pushAudio(FloatArray(4_800), sampleRate = 16_000)
-                assertTrue("Audio push must complete and return a result list", pushedEvents.size >= 0)
+                session.pushAudio(FloatArray(4_800), sampleRate = 16_000)
 
                 yield()
                 val firstFinish = session.finish()
