@@ -25,6 +25,10 @@ The frozen legacy branch remains untouched. Its CI #601 evidence was inspected o
 - The SDK adapter maps `TilawaEvent.Position.timeMs` into `VerificationEvent.LiveFeedback.elapsedMs`. Before porting the detector, verify the SDK timestamp's precise boundary semantics, then add explicit tests for chunk start, chunk end, exact silence threshold, and one sample/chunk before and after the threshold.
 - Emulator instrumentation: 13 tests executed, 1 failed. The only failure was `MainActivityTest.startsOnTilawaAndKeepsFocusAsSecondaryModule`, timing out after 10 seconds while waiting for the Quran corpus-ready status. The two other `MainActivityTest` cases passed. The isolated bundled-corpus runtime test also passed and logged 647 ms cold load / 4 ms warm cache. Current evidence points to a UI startup/test synchronization issue rather than a demonstrated corpus asset or parser failure; the exact cause is still open.
 
+## Timestamp contract record
+
+`docs/TILAWA-AUDIO-TIMESTAMP-CONTRACT.md` records the established chunk-start offset semantics, the exact CI #601 boundary mismatch, the unresolved Tilawa SDK `timeMs` convention, and the required boundary test matrix. No change was made to the frozen legacy branch.
+
 ## Required next gates
 
 1. Replace the initial scaffold test with the generated-identity contract test (done in this increment).
