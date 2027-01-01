@@ -30,6 +30,11 @@ internal class RecitationActivityDetector(
         require(endSilenceMs > 0L)
     }
 
+    /** A locked SDK word position is positive evidence that speech has begun. */
+    fun markSpeechStarted() {
+        speechStarted = true
+    }
+
     fun accept(
         samples: FloatArray,
         offsetMs: Long,
