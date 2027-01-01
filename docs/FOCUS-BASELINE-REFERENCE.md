@@ -25,7 +25,7 @@ Use the exact commit SHA when reproducing or comparing the baseline:
 
 The branch-tip commit is a documentation-only commit ("docs(focus): link Phase 0A audit review") on top of the prior history. The implementation and closeout commits above are recorded in the existing prototype handoff documents.
 
-**Git tag:** `focus-baseline-v1.0.0` is the intended immutable release label. It must point to branch-tip commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`. The tag has not been created by this documentation change; create and verify it using the Git commands in section 8.
+**GitHub reference branch:** `baseline/focus-v1.0.0` has been created directly in GitHub and points to branch-tip commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`. This is the available GitHub-side baseline pointer. A Git tag named `focus-baseline-v1.0.0` has not been created because the connected GitHub operations do not expose tag creation. Do not mistake the reference branch for an immutable tag; protect it from updates and deletion using repository rules.
 
 ## 3. What this baseline contains
 
@@ -92,6 +92,7 @@ A difference from the baseline is not automatically a defect: classify it as (a)
 ## 7. Branch governance
 
 - `feat/android-focus-prototype` is **FROZEN / COMPLETE** for normal feature development.
+- `baseline/focus-v1.0.0` is the pinned GitHub reference branch created at the accepted closeout SHA. It must not receive feature commits.
 - Do not delete the branch.
 - Do not merge the prototype branch wholesale into `main`.
 - Do not add new features or refactor the prototype merely to match the integration branch.
@@ -101,20 +102,19 @@ A difference from the baseline is not automatically a defect: classify it as (a)
 
 Repository branch protection is a GitHub settings control and is not changed by this document. An administrator must apply a ruleset/branch protection rule to prevent direct pushes and require reviewed changes. Until that is enabled, FROZEN is a governance declaration, not an enforced GitHub permission boundary.
 
-## 8. Create and verify the immutable tag
+## 8. GitHub baseline pointer and protection
 
-Run from a local clone with push permission:
+The reference branch `baseline/focus-v1.0.0` was created directly in GitHub from the exact closeout SHA. Verify its current target at:
 
-```bash
-git fetch origin
-git tag -a focus-baseline-v1.0.0 70d03ebb3ef55b4309e943637613d9b0ccaac468 \
-  -m "Quran First Focus Technical Baseline v1.0.0"
-git push origin refs/tags/focus-baseline-v1.0.0
-git ls-remote origin refs/tags/focus-baseline-v1.0.0
-git show --no-patch --decorate focus-baseline-v1.0.0
-```
+`https://github.com/fsoeltonicode/quran_first/tree/baseline/focus-v1.0.0`
 
-Verify that the tag resolves to the pinned branch-tip commit. Do not move or force-update this tag after publication. If the reference must change, create a new versioned tag and retain the old one.
+The connected GitHub integration can create branches and update repository files, but it does not expose Git tag creation or branch-protection/ruleset mutation. Therefore:
+
+- Do not claim that the Git tag `focus-baseline-v1.0.0` exists.
+- Do not claim that GitHub branch protection is active.
+- The baseline reference branch is a stable pointer by convention, not an enforced immutable object.
+- A repository administrator must enable a ruleset in GitHub for `baseline/focus-v1.0.0` (restrict updates, restrict deletions, block force pushes; no bypass actors) and separately protect `feat/android-focus-prototype` if desired.
+- If the GitHub connector later exposes tag creation, create the annotated tag at the exact pinned SHA; do not retarget it after publication.
 
 ## 9. Change-control checklist
 
