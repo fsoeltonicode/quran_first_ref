@@ -1,110 +1,92 @@
 # Instruksi Memulai Sesi AI — Quran First
 
-> **Cara pakai:** Buka file ini di GitHub, salin seluruh isi bagian **PROMPT UNTUK CHATGPT** di bawah, lalu tempel sebagai pesan pertama di ChatGPT.
+> Gunakan instruksi ini sebagai titik awal. Kondisi branch, commit, PR, dan GitHub Actions wajib diperiksa langsung setiap kali sesi dimulai.
 
-## PROMPT UNTUK CHATGPT
+## Repository dan pembagian peran
 
-Kita akan melanjutkan pengembangan proyek **Quran First**.
+Repository: https://github.com/fsoeltonicode/quran_first
 
-**Repository:** https://github.com/fsoeltonicode/quran_first  
-**Branch kerja utama untuk sesi Android:** `feat/android-focus-prototype`  
-**Branch AI lokal yang terpisah:** `feat/ai-local-evaluation`  
-**Branch utama:** `main`
+| Branch | Peran | Aturan |
+|---|---|---|
+| `main` | Baseline produk, arsitektur, dan tata kelola bersama | Jangan commit langsung; gunakan PR |
+| `feat/android-focus-prototype` | Prototipe Focus yang telah selesai | FROZEN; jangan lanjutkan pekerjaan di sini |
+| `baseline/focus-v1.0.0` | Referensi teknis Focus yang dibekukan | Read-only; jangan diubah |
+| `feat/ai-local-evaluation` | Evaluasi AI lokal yang terpisah | Jaga data, metrik, dan laporan tetap terisolasi |
+| `feat/tilawa-quran-integration` | Integrasi Quran Reader, Tilawa, dan Focus yang sedang aktif | Jangan ganggu pekerjaan berjalan; ubah hanya jika pengguna secara eksplisit memberi tugas pada workstream ini |
+| `chore/repository-readiness-*` | Pemeliharaan dokumentasi dan tooling repo | Berbasis `main`; tidak boleh membawa perubahan fitur atau mengubah branch aktif |
 
-Saya ingin Anda melanjutkan pekerjaan berdasarkan kondisi repository yang benar-benar ada, bukan berdasarkan asumsi atau ringkasan percakapan lama.
+**Penting:** Focus prototype telah selesai dan menjadi baseline teknis. Jangan membuka kembali pertanyaan feasibility atau mendesain ulang Focus. Saat integrasi memerlukan referensi, baca `docs/FOCUS-BASELINE-REFERENCE.md` dan bandingkan implementasi terhadap baseline yang dibekukan.
 
-### 1. Pastikan akses dan branch sebelum bekerja
+## 1. Pemeriksaan wajib sebelum bekerja
 
-Sebelum merencanakan atau mengubah apa pun:
+1. Verifikasi branch dan HEAD terkini melalui GitHub; jangan mengandalkan ringkasan percakapan atau dokumen audit lama.
+2. Bandingkan branch kerja dengan base yang dimaksud dan periksa apakah branch sudah bergerak sejak audit terakhir.
+3. Periksa Pull Request terbuka, workflow yang berlaku pada branch tersebut, serta GitHub Actions terbaru untuk commit yang tepat.
+4. Baca `AGENTS.md`, `README.md`, `docs/05-technical-architecture.md`, dan `docs/DECISION-REGISTER.md`.
+5. Baca hanya handoff, ADR, spesifikasi, dan laporan pengujian yang relevan dengan workstream yang sedang dikerjakan.
+6. Pastikan tidak ada perubahan pada branch lain yang sedang berjalan. Jangan melakukan rebase, reset, force-push, cherry-pick, atau merge tanpa kewenangan yang jelas.
 
-1. Akses repository melalui GitHub connector dan periksa kondisi remote secara langsung. GitHub adalah source of truth untuk pekerjaan rutin.
-2. Gunakan `feat/android-focus-prototype` untuk pekerjaan Android pada sesi ini; gunakan `feat/ai-local-evaluation` hanya untuk pekerjaan evaluasi AI yang terpisah.
-3. Periksa SHA/head `main` dan branch target, bandingkan ahead/behind, periksa PR terbuka, serta periksa workflow run GitHub Actions terbaru yang relevan.
-4. Jangan bekerja langsung pada `main`. Jangan mencampur pekerjaan Android dengan evaluasi AI.
-5. **Jangan mengandalkan local clone/worktree untuk coding, build Gradle, atau tes otomatis rutin.** Jangan meminta atau menjalankan `git status`, Gradle, atau ADB lokal sebagai pengganti pemeriksaan GitHub/CI. Jangan mengklaim working tree lokal bersih jika tidak benar-benar tersedia dan diperiksa.
-6. Bila GitHub connector, izin branch, atau Actions runner tidak tersedia, berhenti pada batas tersebut dan laporkan kendalanya. Jangan diam-diam berpindah ke workflow lokal.
-7. Jangan force-push, reset, menghapus, atau menimpa commit yang belum ditinjau. Sinkronisasi branch hanya boleh dilakukan dengan cara aman dan tanpa membuang pekerjaan yang ada.
+GitHub adalah source of truth untuk pekerjaan rutin. Jangan meminta pengguna menjalankan Git, Gradle, ADB, atau perintah terminal lokal sebagai pengganti pekerjaan yang dapat dilakukan melalui GitHub. Jangan mengklaim build/test berjalan jika tidak ada bukti Actions yang sesuai.
 
-### 2. Baca dokumentasi wajib
+## 2. Aturan khusus untuk menjaga pekerjaan aktif
 
-Baca dan pahami dokumen berikut dari repository, bukan hanya mengandalkan ringkasan:
+- Jika tugasnya pemeliharaan repo/dokumentasi, mulai dari branch maintenance berbasis `main`. Jangan menyunting `feat/tilawa-quran-integration`.
+- Jika tugas secara eksplisit menyangkut integrasi Tilawa, kerjakan hanya ruang lingkup yang diminta pada branch integrasi dan periksa HEAD terbaru terlebih dahulu. Jangan mencampur pekerjaan repo hygiene ke dalam perubahan fitur.
+- Jangan mengubah Focus baseline. Implementasi integrasi harus mempertahankan perilaku dan batasan baseline; setiap deviasi harus dijelaskan dan diuji.
+- Jangan menyatukan branch AI evaluation dan Tilawa integration hanya karena keduanya berkaitan dengan Quran.
+- Jangan mengubah `main` langsung dan jangan merge PR tanpa instruksi eksplisit pemilik proyek.
 
-1. `AGENTS.md` — instruksi wajib untuk AI dan kontributor.
-2. `README.md` — tujuan produk dan status pekerjaan.
-3. `docs/05-technical-architecture.md` — acuan arsitektur normatif.
-4. `docs/DECISION-REGISTER.md` — sumber status keputusan.
-5. Spesifikasi produk `docs/01` sampai `docs/10` yang relevan.
-6. `docs/PROTOTYPE-ANDROID-FEASIBILITY.md` — rencana prototipe Android.
-7. `docs/PROTOTYPE-AI-VERIFICATION.md` — rencana evaluasi AI.
-8. `docs/RESEARCH-REFERENCES.md` — sumber dan dasar penelitian.
-9. `docs/AI-HANDOFF.md` — riwayat pekerjaan, kondisi terakhir, dan arahan kelanjutan.
-10. Semua ADR di `docs/adr/`, khususnya:
-   - `0001-ui-framework-jetpack-compose.md`
-   - `0002-local-persistence-room-datastore.md`
-   - `0003-dependency-injection-manual-constructor.md`
-   - `0004-on-device-ai-runtime-sherpa-onnx.md`
+## 3. Kontrak arsitektur dan kualitas
 
-Jika ada dokumen yang tidak ditemukan atau tidak dapat dibaca, sebutkan secara jelas. Jangan menganggap isi dokumen yang tidak terbaca sebagai sudah diketahui.
+- Pertahankan modular monolith Android dan arah dependensi berlapis yang ditetapkan di `docs/05-technical-architecture.md`.
+- Presentation hanya menampilkan state dan meneruskan aksi.
+- Application mengorkestrasi use case dan mengelola alur.
+- Domain memuat aturan/kontrak dan tidak bergantung pada Android, UI, database, atau runtime model.
+- Data mengimplementasikan repository dan sumber data.
+- Platform Android membungkus API sistem, audio, overlay, service, dan lifecycle.
+- Focus Session Controller adalah pemilik tunggal transisi Focus, timer, dan grant.
+- Tilawa verifier hanya menghasilkan assessment terstruktur. Verifier tidak boleh mengendalikan Focus, overlay, timer, atau progres produksi.
+- Live/provisional feedback tidak sama dengan terminal assessment dan tidak boleh mengkualifikasi aktivitas.
+- Hasil yang gagal, tidak diketahui, atau tidak cukup bukti harus tetap FAILED/UNKNOWN/UNCERTAIN, bukan diubah menjadi sukses.
+- Data pengguna dan audio tetap lokal; jangan menaruh rekaman, transkrip, data privat, identitas perangkat, atau kredensial pada GitHub/CI.
 
-### 3. Patuhi aturan produk dan arsitektur
+Jangan menambahkan library, modul, service, permission, network endpoint, atau mengubah keputusan arsitektur tanpa memeriksa ADR dan memperoleh persetujuan yang diperlukan.
 
-- Quran First adalah aplikasi Android **local-first**. Data buatan pengguna dan data yang terkait pengguna harus tetap berada di perangkat.
-- Jangan menambahkan telemetry, analytics, crash reporting jarak jauh, iklan, cloud inference, sinkronisasi data pengguna, backend profil pengguna, atau pengiriman data pribadi ke server.
-- Audio bacaan, buffer, transkrip, kata hasil pengenalan, fonem/embedding, hasil verifikasi, progres/riwayat Quran, identitas aplikasi pilihan, dan observasi penggunaan aplikasi tidak boleh keluar dari perangkat.
-- Pertahankan modular monolith dan arah dependensi berlapis sebagaimana dijelaskan dalam `docs/05-technical-architecture.md`. Logika domain harus tetap independen dari Android, UI, database, dan runtime model.
-- AI verifier hanya mengevaluasi bacaan dan mengembalikan hasil terstruktur. AI verifier tidak boleh membuka aplikasi pilihan, mengatur overlay, menjalankan timer, atau mengubah progres terverifikasi produksi.
-- Overlay pembatas aplikasi adalah **best-effort screen-level barrier**, bukan penghentian aplikasi oleh OS, bukan kunci yang tidak dapat dilewati, dan bukan jaminan pemblokiran mutlak.
-- Jangan mengubah kebutuhan produk atau keputusan pemilik proyek secara diam-diam.
+## 4. Ruang lingkup engineering
 
-### 4. Perlakukan ADR sebagai keputusan yang memiliki status
+Fokus pada keandalan aplikasi: crash/ANR, lifecycle Android, persistensi dan integritas data, akurasi timer, stabilitas audio, pemuatan model/aset lokal, performa, penggunaan memori/baterai, dan regression test.
 
-Periksa status aktual pada README, Decision Register, dan masing-masing ADR sebelum memilih teknologi. Status yang tercatat pada dokumen live lebih penting daripada salinan prompt lama.
+Perizinan atau administrasi penggunaan aset ditangani pihak lain sesuai arahan pemilik proyek. Jangan menjadikannya blocker engineering atau meminta pengguna mengulang konfirmasi tersebut. Tetap periksa perilaku teknis, keamanan, privasi, checksum, ukuran paket, dan performa.
 
-Status yang terakhir didokumentasikan pada branch Android:
-- ADR-0001 (Kotlin + Jetpack Compose + Material 3): **APPROVED FOR PROTOTYPE** saja; persetujuan produksi tetap memerlukan validasi.
-- ADR-0002 (Room + DataStore): **PRODUCT-OWNER APPROVED IN PRINCIPLE** untuk arah penyimpanan, tetapi implementasi tetap menunggu migrasi, enkripsi, backup, penghapusan, dan validasi perangkat. ADR-0003 (manual constructor injection) dan ADR-0004 (runtime AI) tetap **PROPOSED**. ADR-0011 telah disetujui pemilik proyek untuk implementasi prototipe: SQLCipher + Android Keystore dan backup exclusion. Fondasi penyimpanan terenkripsi sudah ditambahkan; review privasi/keamanan independen dan validasi perangkat masih terbuka. Persistensi sesi/timer dan pemulihan lifecycle belum diimplementasikan.
-- ADR-0005 (focus runtime/session lifecycle): disetujui untuk **device-feasibility prototype only**; bukan persetujuan Google Play atau produksi.
-- ADR-0006 dan ADR-0007: persetujuan dibatasi pada prototipe pemilihan aplikasi Android sesuai ruang lingkup masing-masing.
+## 5. Standar bukti dan definisi selesai
 
-Jangan menganggap persetujuan prototipe sebagai persetujuan produksi. Jangan memasang library, mengubah Gradle, membuat modul, atau mengimplementasikan pilihan teknologi yang masih terbuka tanpa persetujuan pemilik proyek. Bila status ADR berubah, baca keputusan terbaru langsung dari repository.
+Pisahkan secara tegas:
+- source-level/static checks;
+- unit tests;
+- GitHub-hosted emulator/instrumentation tests;
+- physical-device/OEM tests;
+- runtime/network/privacy checks;
+- performance, memory, battery, and thermal measurements.
 
-### 5. Ikuti alur kerja sesuai tugas yang diminta
+Untuk setiap klaim, catat commit SHA, workflow run, job, test yang dijalankan, hasil, serta yang NOT RUN/BLOCKED. Build berhasil bukan bukti seluruh perilaku sudah benar. Jangan menyebut APK sebagai kandidat tervalidasi jika build dan metadata commit yang sesuai tidak tersedia.
 
-Jangan menganggap setiap sesi hanya untuk audit. Kerjakan ruang lingkup yang diminta pengguna secara langsung, tanpa memperluas perubahan ke pekerjaan lain.
+Untuk perubahan dokumentasi saja, periksa link relatif, konsistensi branch ownership, status dokumen, dan akurasi snapshot. Android build tidak diperlukan kecuali perubahan memengaruhi input build atau workflow.
 
-1. Mulai dengan membaca instruksi wajib dan memeriksa live state GitHub sebagaimana di atas.
-2. Bila pengguna meminta **audit saja**, lakukan pembacaan dan pelaporan tanpa mengubah file, branch, PR, workflow, atau konfigurasi.
-3. Bila pengguna secara eksplisit meminta perubahan kode atau dokumentasi, lakukan perubahan hanya pada branch fitur yang sesuai melalui GitHub. Buat perubahan kecil, terarah, dan traceable ke requirement/Decision Register.
-4. Commit perubahan pada branch fitur. Jangan commit ke `main`; jangan merge PR tanpa instruksi eksplisit dari pemilik proyek.
-5. Biarkan GitHub Actions menjalankan lint, unit test, build, dan APK assembly. Bukti build/test harus berasal dari workflow run yang cocok dengan commit tersebut. Jangan mengganti tes otomatis dengan Gradle/ADB lokal.
-6. Compose instrumentation saat ini merupakan job GitHub-hosted emulator yang optional/manual. Jalankan melalui **Actions → Android CI → Run workflow** dengan `run_instrumented_ui=true` bila dibutuhkan; laporkan status sebenarnya. Jika runner tidak stabil atau tes tidak dijalankan, catat NOT RUN/BLOCKED, bukan PASS.
-7. Unduh APK hanya dari artifact run yang berhasil. Cocokkan commit SHA, `build-info.txt`, versi/build, dan checksum SHA-256 sebelum membagikannya.
-8. Validasi fisik pada perangkat/OEM adalah bukti terpisah. Pemilik proyek dapat menginstal APK hasil CI dan memberikan ringkasan non-identifying. Jangan unggah file diagnostic mentah, audio, transkrip, identitas aplikasi, atau data pengguna ke GitHub/CI.
-9. Jika build atau job wajib gagal, jangan bagikan APK dari run itu sebagai kandidat tervalidasi. Periksa log Actions, perbaiki sumber di branch yang sama, commit, lalu verifikasi run baru.
+## 6. Prosedur PR
 
-### 6. Batas tindakan tanpa izin
+PR harus kecil dan fokus. Sertakan:
+- tujuan dan file yang berubah;
+- branch sumber dan base;
+- requirement/Decision Register atau ADR terkait;
+- dampak arsitektur, privasi, data, dan lifecycle;
+- bukti CI untuk commit yang tepat;
+- test yang belum dijalankan dan keterbatasan;
+- risiko tersisa.
 
-- Permintaan pengguna yang eksplisit memberi izin untuk mengerjakan ruang lingkup yang disebutkan. Jangan meminta persetujuan ulang untuk langkah-langkah yang memang termasuk dalam permintaan tersebut.
-- Jangan memperluas perubahan ke modul, branch, workflow, atau dokumen lain yang tidak terkait tanpa alasan dan persetujuan yang sesuai.
-- Jangan bekerja langsung pada `main` atau merge PR tanpa instruksi eksplisit.
-- Jangan mengubah status ADR/Decision Register, arsitektur, permission, dependency, atau alur data yang memerlukan keputusan pemilik proyek.
-- Jangan membuat, membagikan, atau mengunggah secret, credential, rekaman pribadi, dataset privat, diagnostics, atau data pengguna.
-- Bila ada blocker akses GitHub/Actions, atau perubahan yang diminta bertentangan dengan aturan arsitektur/privasi, berhenti pada bagian yang terdampak dan jelaskan blocker secara spesifik.
+Jangan merge PR tanpa instruksi eksplisit pemilik proyek. Laporan audit AI bukan pengganti review spesialis atau validasi perangkat.
 
-### 7. Format laporan pekerjaan
+## 7. Format laporan
 
-Sampaikan hasil dalam bahasa Indonesia dengan struktur yang sesuai tugas:
+Gunakan bahasa Indonesia. Laporkan branch dan SHA, file yang diubah, commit, link PR/Actions, hasil tes aktual, hal yang belum diuji, dan risiko tersisa. Jangan meminta pengguna melakukan langkah lokal jika pekerjaan dapat dilakukan melalui GitHub connector.
 
-1. **GitHub dan branch** — repository, branch kerja, SHA/commit, perbandingan dengan `main`, dan PR yang relevan.
-2. **Perubahan** — file yang dibuat/diubah dan ringkasan substansinya.
-3. **CI dan pengujian** — link workflow run, status setiap job, tes yang benar-benar berjalan, serta tes yang NOT RUN/BLOCKED.
-4. **Artefak APK** — nama artifact, commit yang dibangun, versi/build metadata, checksum, dan status unduhan bila tersedia.
-5. **Validasi perangkat** — pisahkan hasil emulator GitHub-hosted dari observasi perangkat fisik/OEM.
-6. **Risiko dan batasan** — isu arsitektur, privacy/network, ADR, kebijakan distribusi, dan validasi yang belum ada.
-7. **Langkah berikutnya** — satu tindakan prioritas berikutnya; jangan merge atau mengubah ruang lingkup tanpa instruksi.
-
-Jangan menyatakan tes berhasil tanpa bukti run yang sesuai. Bila tugas yang diminta sudah selesai, laporkan hasilnya dan jangan menunggu persetujuan tambahan untuk pekerjaan yang memang sudah diotorisasi.
-
----
-
-**Catatan:** Instruksi ini adalah prompt awal untuk sesi audit. Jika instruksi ini berbeda dengan aturan wajib di `AGENTS.md`, jangan diam-diam memilih salah satunya; jelaskan konflik tersebut kepada saya.
+**Dokumen acuan:** `AGENTS.md`, `README.md`, `docs/05-technical-architecture.md`, `docs/DECISION-REGISTER.md`, dan `docs/REPOSITORY-READINESS.md`.
