@@ -23,20 +23,32 @@ The test seeds the detector with an SDK lock timestamp of 100 ms and supplies 10
 
 That is a one-chunk-boundary disagreement between the test's expected behavior and the implementation's end-of-chunk calculation. The failure alone does not establish which behavior is correct.
 
-## Unresolved SDK contract
+## SDK 3.1.0 contract verified against the exact release tag
 
-The repository proves that `offsetMs` is a chunk-start offset. It does not establish whether Tilawa SDK `Position.timeMs` is:
-- the start of the audio frame/chunk that produced the event,
-- the end of that frame/chunk, or
-- a model/event-time estimate with another documented convention.
+The official Tilawa repository's `v3.1.0` API documentation and source establish:
 
-Do not assume these timestamps are interchangeable. Confirm the SDK 3.1.0 contract from authoritative SDK documentation or a reproducible adapter-level trace before choosing a conversion.
+- `Position.timeMs` and `Checker.timeMs` use the session audio clock: milliseconds of 16 kHz audio delivered since the first sample. It is not wall-clock time, and inference lag does not change where the event happened in the audio.
+- `Position.audioMs` is an audio watermark: how far audio has been decoded; it advances during silence.
+- `Position.speechMs` is the end of the latest speech heard; it remains fixed during silence.
+- The exact Android `v3.1.0` `TilawaEvent.Position` Kotlin data class does not expose `audioMs` or `speechMs` as typed properties. Its `json` property preserves fields the SDK does not type, so the adapter can read these optional values from the raw event JSON without changing or forking the SDK.
+
+This resolves the ambiguity of `Position.timeMs`: it is an audio-event timestamp, not a callback-arrival time and not a chunk-start/end marker. Do not use `timeMs` as the silence watermark.
+
+## Recommended mainline detector contract
+
+For a final-word-locked position, calculate silence using the same audio clock on both sides:
+
+`silenceMs = currentChunkEndMs - speechMs`
+
+where `currentChunkEndMs = chunkStartMs + floor(sampleCount * 1000 / 16000)`, and `speechMs` is extracted from the latest relevant `Position.json`. The `audioMs` field is useful as a consistency check against the current audio watermark, but the app-owned chunk end is already available from the capture stream. Never substitute `Position.timeMs` for `speechMs`.
+
+Because these fields are optional in the schema, automatic end detection must remain disabled for a session if a valid `speechMs` value is unavailable; the user can still stop manually. Reject negative or regressing timing values. The detector must not infer a successful assessment from silence; Tilawa's terminal assessment remains a separate event and existing product gates still apply.
 
 ## Required tests before detector port
 
 - Assert chunk start and exclusive chunk end for 16 kHz chunks, including non-1,600 sample lengths.
-- Assert the timestamp convention for SDK position events independently of detector behavior.
-- Test silence at threshold minus one millisecond, exactly at threshold, and threshold plus one millisecond.
+- Assert that `Position.timeMs`, `audioMs`, and `speechMs` are read as distinct values from the exact v3.1.0 JSON schema; test absent, null, negative, and regressing `speechMs`.
+- Test `currentChunkEndMs - speechMs` at threshold minus one millisecond, exactly at threshold, and threshold plus one millisecond.
 - Test the boundary across adjacent 100 ms chunks so the signal's wall-clock emission point is explicit.
 - Cover both energy-derived speech start and SDK-locked-word speech start.
 - Verify that a non-final locked word never triggers ayah end, and that a final locked word plus sustained silence triggers at most once.
@@ -44,4 +56,4 @@ Do not assume these timestamps are interchangeable. Confirm the SDK 3.1.0 contra
 
 ## Current decision
 
-No detector implementation or test on the frozen legacy branch is changed. The mainline recovery must define and test this timestamp boundary before importing or adapting the detector. A green build alone does not close this gate.
+The SDK 3.1.0 event-time semantics are now verified from the exact `v3.1.0` source tag. Mainline should use `speechMs` plus the capture chunk end, not the legacy detector's mixed `markSpeechStarted` / chunk-end heuristic. The Kotlin adapter must parse `speechMs` from preserved event JSON and fail closed for auto-end when it is absent or invalid. No detector implementation or test on the frozen legacy branch is changed. Add the adapter parser and boundary tests before porting the detector. A green build alone does not close this gate.
