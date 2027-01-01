@@ -403,3 +403,17 @@ The register is the single source of truth for unresolved decisions. Prototype s
 - **Document 8 — UI/UX Specification:** defines how users choose passages, review continuation suggestions, view history, and understand progress.
 - **Document 9 — Data & Privacy Specification:** defines storage protection, retention, deletion, backup, export, and privacy controls.
 
+
+## 11. Tilawa reference and progress integration
+
+Tilawa SDK 3.1.0 uses its own pinned Hafs/Uthmani reference (`ref-v6-45`) and reports 1-based surah/ayah/word coordinates. This is the engine evaluation coordinate system; it must not be silently treated as the displayed MSI edition or page layout.
+
+- Maintain a versioned, checksum-verified mapping from Tilawa word coordinates to Quran First display text and authorized MSI page map.
+- Validate word-level alignment for all supported surahs/ayahs, including basmala, punctuation/orthographic variants, repeated words, ayah boundaries and missing/ambiguous mappings.
+- If mapping is missing or ambiguous, preserve the SDK coordinate in evidence but do not invent display text, mark a word verified or advance a page cursor.
+- SDK position events are observations, not completed activity records. Checker states retain suspected/confirmed/resolved/uncertain distinctions.
+- Keep free-recitation location history, bounded tilawah completion and memorization/setoran progress separate.
+- Compose multi-surah journeys from one-surah SDK sessions with a durable Quran First cursor and explicit transition rules.
+- Only approved app qualification policy converts SDK assessment into verified progress.
+
+Reference mapping and progress tests are mandatory in the Tilawa acceptance matrix.
