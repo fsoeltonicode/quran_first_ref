@@ -33,19 +33,22 @@ internal object SpeechSilenceBoundary {
  * integration contract. Any gap, overlap, repeated start, or invalid chunk fails closed.
  */
 internal class AudioChunkTimeline {
-    private var previousEndMs: Long? = null
+    private var previousEndSample: Long? = null
 
-    fun accept(chunkStartMs: Long, sampleCount: Int, sampleRate: Int = 16_000): Long? {
-        val endMs = SpeechSilenceBoundary.chunkEndMs(chunkStartMs, sampleCount, sampleRate)
-            ?: return null
-        val expectedStart = previousEndMs
-        if (expectedStart != null && chunkStartMs != expectedStart) return null
-        previousEndMs = endMs
-        return endMs
+    /** Accepts a chunk start in samples and returns its exclusive end in session milliseconds. */
+    fun accept(chunkStartSample: Long, sampleCount: Int, sampleRate: Int = 16_000): Long? {
+        if (chunkStartSample < 0L || sampleCount <= 0 || sampleRate != 16_000) return null
+        if (chunkStartSample > Long.MAX_VALUE - sampleCount.toLong()) return null
+        val expectedStart = previousEndSample
+        if (expectedStart != null && chunkStartSample != expectedStart) return null
+        val endSample = chunkStartSample + sampleCount.toLong()
+        if (endSample > Long.MAX_VALUE / 1_000L) return null
+        previousEndSample = endSample
+        return endSample * 1_000L / sampleRate
     }
 
     fun reset() {
-        previousEndMs = null
+        previousEndSample = null
     }
 }
 
