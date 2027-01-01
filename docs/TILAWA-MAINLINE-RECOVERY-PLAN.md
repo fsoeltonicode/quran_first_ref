@@ -6,11 +6,13 @@
 
 ## Objective
 
+Current main is documentation-only (22 tracked files; no Android app module, Gradle build files, manifest, Kotlin source or tests). The new implementation branch must therefore first selectively restore a minimal Android build scaffold from the frozen branch, without importing its old product documents or bulk history.
+
 Build a complete, testable, forward-compatible Tilawa v6 Lite integration that satisfies `docs/TILAWA-SDK-CAPABILITY-MATRIX.md`, preserves the local-only privacy boundary, and does not let SDK output directly qualify recitation, write verified progress, or unlock Focus.
 
 ## Approved sequence requested
 
-1. **P0 — Build green:** resolve CI #601's failing audio timestamp contract test. The current failing assertion is at `RecitationActivityDetectorTest.kt:72`; define whether timestamps refer to chunk start/end or SDK event time before changing code.
+1. **P0 — Build green:** selectively establish a minimal Android project scaffold from reviewed legacy files on a new branch from main, then resolve CI #601's failing audio timestamp contract test. The current failing assertion is at `RecitationActivityDetectorTest.kt:72`; define whether timestamps refer to chunk start/end or SDK event time before changing code.
 2. **P0 — Adapter completeness:** free recitation, declared passage, lifecycle, model identity, capabilities, all position/checker states, unknown raw JSON, typed errors, session end/drain, mistakes summary, loading progress and validated policy mapping.
 3. **P0/P1 — Contract tests:** deterministic fake SDK fixtures for all normal/error/unknown/cancel/empty/duplicate/late-event paths, plus cross-surah rejection and app-owned sequential orchestration.
 4. **P1 — Audio capture:** separate Android capture from SDK adapter; explicit permission; mono 16 kHz Float32; bounded ordered chunks; sample-derived offsets; interruption/route-change handling; buffer cleanup.
