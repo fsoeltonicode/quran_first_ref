@@ -79,6 +79,19 @@ The normal Android CI build is expected to prove:
 
 An instrumented Compose test is included to prove that the first surah and its translation appear and that the reader can move to surah 2. That emulator test is a separate opt-in workflow run; it must be executed and its result inspected before claiming UI runtime success.
 
+## 5A. Recitation activity and ayah-end detection (hybrid, feasibility)
+
+The app-owned controller now distinguishes microphone readiness from detected speech and can propose the end of one selected ayah:
+
+- Microphone open transitions to a waiting/listening state; it is not itself treated as recitation start.
+- A conservative local PCM energy gate (two consecutive 100 ms chunks above the configured RMS/peak thresholds) can mark speech start. A locked Tilawa word-position event is a second, independent speech-start signal if the energy gate is conservative for a device.
+- Ayah-end detection requires the selected ayah's final expected word to be locked by Tilawa and then a sustained 1.2 second low-energy interval. Silence before the final locked word cannot finish the ayah.
+- The controller stops capture normally only after that conjunction; the SDK session end operation then drains the SDK and emits the normal terminal assessment.
+- The UI exposes an optional “Lanjut otomatis” switch, off by default. When enabled, it advances after an automatically detected end and after the terminal assessment has arrived. Manual stop and manual navigation remain available.
+- The end detector is deliberately independent of the model's correctness assessment. It does not convert uncertain/mismatched output into a successful recitation or qualification.
+
+This is a heuristic endpoint detector, not an SDK-native completion event. The thresholds require physical-device calibration across speakers, microphones, noise conditions, recitation pace, and waqf pauses. If the final word is not locked, the app will keep listening until the user manually stops. A long pause after the final locked word may be interpreted as ayah completion; false starts/noisy environments may delay start detection. Do not treat the UI completion signal as a scholarly or production-quality judgment.
+
 ## 6. Explicit limitations
 
 This proof of concept does **not** establish:
@@ -86,7 +99,7 @@ This proof of concept does **not** establish:
 - that QuranEnc edition 1.0.1 is byte-for-byte the same as the official LPMQ Terjemah Edisi Penyempurnaan 2019;
 - a verified page-to-ayah mapping, juz/hizb navigation, or printed mushaf page layout;
 - final Arabic font/glyph coverage across all Indonesian waqf marks and Android devices;
-- microphone capture, audio segmentation, Tilawa SDK model/reference asset readiness, or end-to-end recitation assessment;
+- production-qualified microphone segmentation or robust ayah-end detection across devices; the current local VAD/endpoint heuristic is feasibility-only and requires physical-device calibration;
 - scholarly validation of every displayed ayah/translation by a qualified reviewer.
 
 Do not describe this development corpus as a production-cleared or Tashih-approved Quran package. Keep the content edition and version visible in the app and preserve all source attribution/translation conditions. Before a public release, complete the separate LPMQ and content-distribution gates in [Quran Data & Progress Specification](06-quran-data-progress-specification.md).
