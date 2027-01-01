@@ -96,26 +96,62 @@ internal object QuranWordAligner {
             )
         }
 
-        // Trace back reference-character -> display-character positions.
-        // Substitutions/deletions remain unmapped; insertions in the MSI text
-        // are allowed inside a range, preserving the exact source substring.
+        // Build the suffix costs as well. A character is considered safe only
+        // when every optimal alignment maps it to the same identical display
+        // character; repeated-letter ambiguities are deliberately not guessed.
+        val suffixCosts = Array(referenceLength + 1) { IntArray(displayLength + 1) }
+        for (i in referenceLength downTo 0) {
+            suffixCosts[i][displayLength] = referenceLength - i
+        }
+        for (j in displayLength downTo 0) {
+            suffixCosts[referenceLength][j] = displayLength - j
+        }
+        for (i in referenceLength - 1 downTo 0) {
+            for (j in displayLength - 1 downTo 0) {
+                val substitutionCost = if (reference[i] == display.characters[j]) 0 else 1
+                suffixCosts[i][j] = minOf(
+                    suffixCosts[i + 1][j + 1] + substitutionCost,
+                    suffixCosts[i + 1][j] + 1,
+                    suffixCosts[i][j + 1] + 1,
+                )
+            }
+        }
+
         val displayIndexByReference = IntArray(referenceLength) { -1 }
-        var i = referenceLength
-        var j = displayLength
-        while (i > 0 || j > 0) {
-            if (i > 0 && j > 0) {
-                val substitutionCost = if (reference[i - 1] == display.characters[j - 1]) 0 else 1
-                if (costs[i][j] == costs[i - 1][j - 1] + substitutionCost) {
-                    if (substitutionCost == 0) displayIndexByReference[i - 1] = j - 1
-                    i -= 1
-                    j -= 1
-                    continue
+        for (referenceIndex in 0 until referenceLength) {
+            var uniqueDisplayIndex = -1
+            var hasAlternativeOptimalMapping = false
+            for (displayIndex in 0..displayLength) {
+                // An optimal deletion means this reference character is not
+                // guaranteed to be present in the display text.
+                if (
+                    costs[referenceIndex][displayIndex] + 1 +
+                    suffixCosts[referenceIndex + 1][displayIndex] == editDistance
+                ) {
+                    hasAlternativeOptimalMapping = true
+                }
+
+                if (displayIndex < displayLength) {
+                    val substitutionCost = if (
+                        reference[referenceIndex] == display.characters[displayIndex]
+                    ) 0 else 1
+                    if (
+                        costs[referenceIndex][displayIndex] + substitutionCost +
+                        suffixCosts[referenceIndex + 1][displayIndex + 1] == editDistance
+                    ) {
+                        if (substitutionCost != 0) {
+                            hasAlternativeOptimalMapping = true
+                        } else if (uniqueDisplayIndex == -1) {
+                            uniqueDisplayIndex = displayIndex
+                        } else if (uniqueDisplayIndex != displayIndex) {
+                            hasAlternativeOptimalMapping = true
+                        }
+                    }
                 }
             }
-            if (i > 0 && costs[i][j] == costs[i - 1][j] + 1) {
-                i -= 1
-            } else {
-                j -= 1
+
+            if (!hasAlternativeOptimalMapping && uniqueDisplayIndex >= 0) {
+                displayIndexByReference[referenceIndex] = uniqueDisplayIndex
             }
         }
 
