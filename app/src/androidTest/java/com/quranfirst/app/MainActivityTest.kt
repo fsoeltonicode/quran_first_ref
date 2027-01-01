@@ -99,10 +99,11 @@ class MainActivityTest {
     }
 
     private fun awaitQuranCorpusReady() {
-        // Keep the status card in the LazyColumn viewport while waiting. Verse
-        // cards are lazy too, so callers scroll to the requested verse afterward.
+        // Keep the corpus status card in the LazyColumn viewport while waiting.
+        // The header is a different lazy item, so scrolling to it does not make
+        // the status text part of the Compose semantics tree.
         composeRule.onNodeWithTag("tilawa-content")
-            .performScrollToNode(hasText("Quran First"))
+            .performScrollToNode(hasText("Teks Arab: Mushaf Standar Indonesia."))
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Data Al-Qur'an offline siap")
                 .fetchSemanticsNodes().isNotEmpty() ||
