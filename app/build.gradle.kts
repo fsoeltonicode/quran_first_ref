@@ -1,8 +1,8 @@
-import File
-import URL
-import Files
-import StandardCopyOption
-import MessageDigest
+import java.io.File
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
