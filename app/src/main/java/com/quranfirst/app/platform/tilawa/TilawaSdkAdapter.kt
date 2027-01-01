@@ -68,9 +68,16 @@ internal fun parsePositionTiming(json: String, typedTimeMs: Long): PositionTimin
 
     fun optionalNonNegativeLong(key: String): Long? {
         if (!event.has(key) || event.isNull(key)) return null
-        return runCatching { event.getLong(key) }
-            .getOrNull()
-            ?.takeIf { it >= 0L }
+        return runCatching {
+            val raw = event.get(key)
+            if (raw !is Number) return@runCatching null
+            val numeric = raw.toDouble()
+            if (!numeric.isFinite() || numeric < 0.0 || numeric > Long.MAX_VALUE.toDouble()) {
+                return@runCatching null
+            }
+            val parsed = raw.toLong()
+            parsed.takeIf { numeric == parsed.toDouble() && it >= 0L }
+        }.getOrNull()
     }
 
     return PositionTiming(
