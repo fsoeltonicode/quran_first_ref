@@ -21,6 +21,8 @@ jobs:
     name: Build and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,10 +33,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK components
+      # This action installs command-line tools but still attempts to install
+      # the retired SDK package named "tools". Keep its SDK initialization,
+      # then install current platform packages directly below.
+      - name: Initialize Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        continue-on-error: true
+
+      - name: Install Android platform and build tools
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
