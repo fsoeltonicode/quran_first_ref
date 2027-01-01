@@ -301,6 +301,64 @@ class TilawaLocalRecitationVerifierTest {
     }
 
     @Test
+    fun emptyOrSilentAudioCannotProduceMatchedFromSdkPositionEvents() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val completePositions = (1..3).map { positionEvent(wordIndex = it, ayahNumber = 1) }
+        val inputs = listOf(
+            emptyFlow<AudioChunk>(),
+            flowOf(audioChunk().copy(samples = FloatArray(160))),
+        )
+
+        inputs.forEach { audio ->
+            val session = FakeSession(endEvents = completePositions)
+            val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+            val events = verifier.evaluate(request(passageReference = singleAyah), audio).toList()
+            val assessment = terminal(events)
+
+            assertEquals(AssessmentOutcome.UNCERTAIN, assessment.outcome)
+            assertNull(assessment.coverage.estimatedCoverage)
+            assertTrue(assessment.coverage.matchedAyahs.isEmpty())
+            assertTrue(assessment.findings.isEmpty())
+            assertFalse(events.any { it is VerificationEvent.LiveFeedback })
+            assertEquals(1, terminalCount(events))
+            verifier.dispose()
+        }
+    }
+
+    @Test
+    fun unknownPositionStateCannotProduceMatchedDespiteCompleteWordCoverage() = runBlocking {
+        val singleAyah = passage().copy(
+            start = AyahCoordinate(1, 1),
+            endInclusive = AyahCoordinate(1, 1),
+            canonicalOrderStart = 1,
+            canonicalOrderEndInclusive = 1,
+            expectedWordCount = 3,
+        )
+        val session = FakeSession(
+            streamEvents = (1..3).map { positionEvent(wordIndex = it, ayahNumber = 1) } +
+                positionEvent(wordIndex = 3, ayahNumber = 1, state = "future_state"),
+        )
+        val verifier = TilawaLocalRecitationVerifier { FakeGateway(session) }
+
+        val events = verifier.evaluate(
+            request(passageReference = singleAyah),
+            flowOf(audioChunk()),
+        ).toList()
+
+        assertEquals(AssessmentOutcome.UNCERTAIN, terminal(events).outcome)
+        assertTrue(terminal(events).coverage.matchedAyahs.isEmpty())
+        assertEquals(1, terminalCount(events))
+        verifier.dispose()
+    }
+
+    @Test
     fun confirmedInPassageCheckerProducesMismatchAndEndDuplicateIsDeduplicated() = runBlocking {
         val finding = checker(json = """{"type":"checker","id":"c1","state":"confirmed"}""")
         val session = FakeSession(
