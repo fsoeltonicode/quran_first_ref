@@ -45,8 +45,8 @@ class QuranWordAlignerTest {
 
     @Test
     fun leavesOnlyUnmatchedWordUnhighlighted() {
-        val display = "بِسْمِ"
-        val alignment = QuranWordAligner.align(display, listOf("بِسْمِ", "الْحَمْدُ"))
+        val display = "بِسْمِ اللّٰهِ"
+        val alignment = QuranWordAligner.align(display, listOf("بِسْمِ", "اللَّهُمَّ"))
 
         assertTrue(alignment.isUsable)
         assertNotNull(alignment.rangeForWord(1))
