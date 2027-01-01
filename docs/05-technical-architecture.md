@@ -460,3 +460,39 @@ The PR description must include these answers. If any answer is unclear, stop an
 - [Android foreground services overview](https://developer.android.com/develop/background-work/services/fgs)
 - [Android background task overview](https://developer.android.com/develop/background-work/background-tasks)
 - [Google Play AccessibilityService policy](https://support.google.com/googleplay/android-developer/answer/10964491)
+
+## 14. Canonical recitation engine architecture — Tilawa
+
+**Binding product-owner direction (1 January 2027):** Tilawa Android SDK 3.1.0 is the canonical recitation tracking and local assessment engine. This replaces the earlier open primary model/runtime selection. It does not remove release gates for experimental SDK status, licensing, privacy, model quality, Quran-reference integrity or expert approval.
+
+### 14.1 Required boundary
+Introduce/maintain an app-owned `TilawaEngine` port in the domain/application boundary and a concrete Android data adapter around `dev.tilawa:tilawa-android:3.1.0`.
+
+Dependency direction: `Presentation -> application use cases -> domain contracts <- data Tilawa adapter -> Tilawa SDK`
+
+Only the adapter may import SDK types. Domain contracts use app-owned values for engine/model identity and capabilities; free-recitation and declared-passage requests; audio chunks; position/candidate/alignment events; checker and pronunciation findings; session policy; loading/lifecycle/cancellation/failures; terminal assessment input; and complete raw event JSON.
+
+The adapter preserves raw SDK event JSON and unknown event types. De-duplicate event-channel and push/end return paths without losing terminal events. Subscribe before first audio push. Never block a real-time audio callback with inference.
+
+### 14.2 Capability registry and plug-and-play contract
+At runtime, query the SDK capability event and combine it with app policy, asset availability, Android hardware/runtime support and product approval. Expose separate dimensions: `sdkSupported`, `deviceAvailable`, `assetsReady`, `productEnabled` and `qualificationEligible`. A feature is usable only when all required dimensions permit it.
+
+Cover free recitation, passage memorization, live positions, candidate hypotheses/ambiguity, checker classes, pronunciation classes, policy options, audio ingestion, session lifecycle, model metadata, progress, errors and optional reporting APIs. New SDK event types must not crash older UI or be silently discarded.
+
+### 14.3 Audio and lifecycle
+Initially use app-owned Android AudioRecord at 16 kHz mono, normalized Float32 and ordered bounded chunks. Copy samples before asynchronous processing; never call inference on a real-time callback; clear temporary buffers after push; stop on explicit stop, cancellation, permission revocation, lifecycle interruption and failure. Subscribe before first push. Explicit stop drains inference with session end and merges terminal events; interruption cancels without manufacturing qualification.
+
+SDK microphone API is supported but not the initial product capture path. Add only after parity tests for permissions, lifecycle, cancellation, buffer cleanup and visible recording state.
+
+### 14.4 Asset, network and runtime policy
+Use exact pinned stream-model, mandatory verifier and reference identities with byte-size/SHA-256 checks. Product path is local-only: package assets or use an approved inbound-only flow, copy/verify in app-private no-backup storage, set local file URI as asset base, explicitly disable telemetry, never invoke report sending, and remove unnecessary INTERNET permission from merged manifest. Verify actual merged manifest and network traffic.
+
+Expose CPU/XNNPACK/NNAPI only where supported. Record backend identity and do not silently fall back to network services.
+
+### 14.5 Qualification isolation
+SDK adapter emits observations and assessment evidence only. A separate app-owned policy maps these into QUALIFIED, NOT_QUALIFIED, UNCERTAIN or TECHNICAL_FAILURE only after DEC-011/012 approval. Verifier cannot grant Focus access, change timers, manipulate overlays or write verified progress. Pronunciation/tajwid has separate enablement gates under DEC-013.
+
+### 14.6 Passage and reference mapping
+SDK declared passage is one surah with an ayah interval. Compose multi-surah journeys from sequential sessions and an app-owned cursor. Keep Tilawa's pinned Hafs/Uthmani reference distinct from displayed MSI text/page mapping; maintain a versioned verified word-coordinate map and fail closed when a coordinate cannot be mapped unambiguously.
+
+See [TILAWA-SDK-CAPABILITY-MATRIX.md](TILAWA-SDK-CAPABILITY-MATRIX.md) and ADR-0013.
