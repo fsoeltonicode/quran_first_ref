@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val setupExecutor = Executors.newSingleThreadExecutor()
+    private val captureLock = Any()
 
     @Volatile
     private var isForeground = false
@@ -118,21 +119,16 @@ class MainActivity : Activity() {
             var createdSession: RecitationSessionAdapter? = null
             var createdSource: LocalMicrophoneSource? = null
             try {
-                createdAdapter = runBlocking { TilawaSdkAdapter.create(applicationContext) }
-                createdSession = runBlocking { createdAdapter.startFreeRecitation() }
-                createdSource = LocalMicrophoneSource.create()
+                val runtime = runBlocking { TilawaSdkAdapter.create(applicationContext) }
+                createdAdapter = runtime
+                val recitation = runBlocking { runtime.startFreeRecitation() }
+                createdSession = recitation
+                val microphone = LocalMicrophoneSource.create()
+                createdSource = microphone
 
-                if (!isForeground) {
-                    createdSource.release()
-                    createdSession.dispose()
-                    runBlocking { createdAdapter.dispose() }
-                    return@execute
-                }
-
-                val activeSession = createdSession
                 val coordinator = AudioCaptureCoordinator(
-                    source = createdSource,
-                    sink = { chunk -> runBlocking { activeSession.pushAudio(chunk) } },
+                    source = microphone,
+                    sink = { chunk -> runBlocking { recitation.pushAudio(chunk) } },
                     onStopped = {
                         showStatus("Mikrofon berhenti.")
                     },
@@ -142,10 +138,19 @@ class MainActivity : Activity() {
                     },
                 )
 
-                adapter = createdAdapter
-                session = createdSession
-                capture = coordinator
-                coordinator.start()
+                synchronized(captureLock) {
+                    if (!isForeground) {
+                        microphone.stop()
+                        microphone.release()
+                        recitation.dispose()
+                        runBlocking { runtime.dispose() }
+                        return@execute
+                    }
+                    adapter = runtime
+                    session = recitation
+                    capture = coordinator
+                    coordinator.start()
+                }
                 showStatus("Mikrofon aktif. Audio diproses secara lokal.")
                 mainHandler.post { stopButton.isEnabled = true }
             } catch (error: Throwable) {
@@ -161,13 +166,14 @@ class MainActivity : Activity() {
     }
 
     private fun stopCapture(message: String) {
-        val activeCapture = capture
+        val (activeCapture, activeSession, activeAdapter) = synchronized(captureLock) {
+            val current = Triple(capture, session, adapter)
+            capture = null
+            session = null
+            adapter = null
+            current
+        }
         activeCapture?.requestStop()
-        val activeSession = session
-        val activeAdapter = adapter
-        capture = null
-        session = null
-        adapter = null
 
         if (activeCapture == null && activeSession == null && activeAdapter == null) {
             showStatus(message)
