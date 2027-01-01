@@ -59,3 +59,13 @@ Because these fields are optional in the schema, automatic end detection must re
 The SDK 3.1.0 event-time semantics are verified from the exact `v3.1.0` source tag. The mainline now parses optional `audioMs` and `speechMs` from preserved `Position.json`, while keeping `timeMs` distinct. `SpeechSilenceBoundary` calculates the exclusive end of a 16 kHz chunk and evaluates `chunkEndMs - speechMs >= thresholdMs`; absent, negative, future, or otherwise invalid speech timestamps fail closed. Unit tests cover the threshold minus one millisecond, exact threshold, threshold plus one millisecond, missing/null/negative values, and chunk duration.
 
 This helper is not yet wired into an automatic end-of-ayah state machine. It does not infer an assessment result and does not terminate sessions. The frozen legacy branch remains unchanged. A green build alone does not close the runtime timing gate.
+
+## Stage 2 validation extension
+
+The app-owned audio boundary now validates contiguous chunk offsets in integer sample units (rather than summing rounded millisecond durations), then converts the exclusive cumulative sample end to the session millisecond clock. This is important for variable chunk lengths because per-chunk millisecond flooring can otherwise accumulate drift.
+
+The app-to-SDK PCM boundary accepts only non-empty, finite, normalized Float32 samples at 16 kHz. Invalid buffers are rejected before SDK ingress.
+
+Position event timing is parsed strictly: optional watermark fields must be non-negative integer JSON numbers. A sequence guard accepts equal timestamps but rejects regressions independently for event time, audio watermark, and speech watermark. It also rejects speech later than the latest known decoded-audio watermark, even if the current event omits one of those fields.
+
+JVM and emulator tests now exercise these contracts with variable chunk lengths and deterministic synthetic silence/tone/silence. These tests validate transport and timing behavior only; they do not claim human speech recognition accuracy and do not enable automatic end-of-ayah behavior.
