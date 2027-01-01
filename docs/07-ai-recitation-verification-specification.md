@@ -280,7 +280,7 @@ The following are credible Quran-recitation candidates and alternatives identifi
 | **zipformer_p-arabic-v3** | Exact model archive, weight, and supporting reference-data license need confirmation; do not inherit the license of another Zipformer model. | Quran recognition/retrieval baseline appearing in Quran-Lab comparisons. | Reported 66M parameters; exact Android artifact and current support unclear. | **Hold for provenance and license review.** |
 | **qArI and other academic Quran ASR systems** | Publication/paper license is not automatically a model-weight or dataset license. | Useful alternative Quran ASR and recitation-assessment research. | No specific cleared Android model package established in this review. | **Literature leads; no production claim.** |
 
-**Interpretation:** the strongest compact commercial starting point is Abdou Quran-ASR tiny/small plus sherpa-onnx for content recognition. This is not equivalent to judging the phonetic accuracy of every recited sound. Quran-Lab V4 is technically more focused on pronunciation but fails the current paid-product licensing/privacy constraints.
+**Historical interpretation (superseded):** this paragraph records the conclusion at the time the candidate research was written. It is not the selected engine recommendation. Tilawa SDK 3.1.0 is now the canonical engine under ADR-0013; all code/model/runtime rights and privacy gates still require review.
 
 ### 9.3 General Arabic ASR and acoustic-model candidates
 
@@ -372,6 +372,8 @@ A model/runtime combination can be selected for production only if all the follo
 Do not interpret “on-device inference” as proof of zero data egress. Inspect SDK behavior, dependencies, Android manifests, network permissions, and actual traffic for the exact release build. Do not bypass a model's license or SDK privacy controls to obtain a desired integration.
 
 ### 9.8 Historical ranked recommendation (superseded by ADR-0013)
+
+> The following ranked list is retained for research history only. It is not a current product recommendation and does not override the selected Tilawa engine. Do not promote any alternative without an explicit product-owner decision reopening ADR-0013.
 
 The research suggests a staged approach rather than choosing one model to do every job:
 
