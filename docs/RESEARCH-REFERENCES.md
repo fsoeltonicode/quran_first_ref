@@ -1,7 +1,7 @@
 # Best-Practice Research References
 
 **Prepared:** 27 December 2026  
-**Purpose:** Record external sources used to improve Quran First specifications. Research references inform engineering and product decisions; they do not replace legal advice, platform policy approval, Quran expert review, or device evidence.
+**Purpose:** Record external sources used to improve Quran First specifications. Research references inform engineering and product decisions; they do not replace legal advice, platform policy approval, Quran expert review, or device evidence. **Engine decision:** Tilawa Android SDK 3.1.0 is selected under ADR-0013. The Quran-ASR tiny/small and sherpa-onnx entries below are historical research comparators only, not current primary-engine recommendations. Use the [Tilawa capability matrix](TILAWA-SDK-CAPABILITY-MATRIX.md) for the selected integration baseline.
 
 ## Android platform and architecture
 
