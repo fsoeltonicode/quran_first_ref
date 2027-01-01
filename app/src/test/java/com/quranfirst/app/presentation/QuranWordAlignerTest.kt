@@ -55,6 +55,17 @@ class QuranWordAlignerTest {
     }
 
     @Test
+    fun doesNotGuessBetweenMultipleOptimalRepeatedLetterAlignments() {
+        val alignment = QuranWordAligner.align(
+            msiDisplayText = "ببببب",
+            tilawaReferenceWords = listOf("بببب"),
+        )
+
+        assertTrue(alignment.isUsable)
+        assertNull(alignment.rangeForWord(1))
+    }
+
+    @Test
     fun refusesToHighlightWhenAyahTextsAreTooDifferent() {
         val alignment = QuranWordAligner.align(
             msiDisplayText = "بِسْمِ اللّٰهِ",
