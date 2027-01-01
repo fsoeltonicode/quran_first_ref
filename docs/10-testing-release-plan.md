@@ -501,7 +501,7 @@ Record the exact app commit/build and distinguish unit tests, hosted-emulator te
 **Branch:** `feat/ai-local-evaluation`  
 **Plan:** [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md)
 
-Test whether a pinned model/runtime can evaluate the defined Quran passage/content task locally and safely. The evidence plan must cover:
+Validate the pinned Tilawa SDK/model/verifier/reference and app-owned adapter locally and safely. This workstream validates the selected engine; it does not select an alternative primary ASR. The evidence plan must cover:
 
 - Exact model, tokenizer, vocabulary, runtime, binary, preprocessing, and reference revisions with hashes and license/provenance review.
 - Dataset consent, rights, label provenance, reviewer rubric, speaker-disjoint train/development/calibration/held-out partitions, and a locked critical challenge set.
@@ -656,7 +656,7 @@ A model, dataset, permission, SDK, analytics component, or remote service change
 
 1. Minimum supported Android version and minimum device hardware profile.
 2. Exact representative physical device list and test-lab availability.
-3. Final model/runtime and the approved qualification thresholds.
+3. Final Tilawa SDK/model/verifier/reference/runtime rights and configuration, plus approved qualification thresholds.
 4. Size and statistical design of the critical false-qualified challenge set.
 5. Qualified Quran reviewers and adjudication process for ground truth and accepted variants.
 6. Final access-duration options and all timer recovery semantics.
@@ -674,7 +674,7 @@ Do not set numerical thresholds or certify a release until they are supported by
 
 Before integrated production implementation begins, complete and review the two independent experiments:
 - [Android Feasibility Prototype](PROTOTYPE-ANDROID-FEASIBILITY.md) on `feat/android-focus-prototype`.
-- [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md) on `feat/ai-local-evaluation`.
+- [AI Verification Prototype](PROTOTYPE-AI-VERIFICATION.md) on `feat/ai-local-evaluation`, re-scoped to validate the selected Tilawa engine rather than select a competing primary engine.
 
 Treat these as evidence-producing experiments, not production features. Their outputs must be separate versioned reports with source commit, exact OS/API/device/model/runtime/reference versions as relevant, test sample counts, expected/actual outcomes, reviewer, decision status, and limitations. Keep detailed experiment logs on their respective branches; do not add a Focus log to the AI branch or vice versa.
 
@@ -693,7 +693,7 @@ Treat these as evidence-producing experiments, not production features. Their ou
 - Maintain speaker-disjoint train and final test sets, with session/passage separation where feasible.
 - Separate development, calibration, final held-out test, and a locked critical false-qualified challenge set.
 - Ensure challenge-set size and statistical risk method are pre-registered; zero observed errors in a small set must not be presented as zero risk.
-- Evaluate tiny/small candidate models on the same data and devices; do not equate WER/CER with recitation correctness.
+- Evaluate the pinned Tilawa engine on the same held-out data and devices; do not equate word/phoneme alignment or absence of checker warnings with recitation correctness. Any competing model comparison requires a new product decision.
 - Report false-qualified, false-not-qualified, uncertainty, technical-failure, class-wise precision/recall/false-flag rate, calibration, confidence intervals, subgroup and device results.
 - Validate natural learner recordings, accepted variants, waqf/resumption, incomplete passage and difficult audio.
 - Tajwid/pronunciation feedback remains disabled until each class has qualified review and class-specific evidence.
