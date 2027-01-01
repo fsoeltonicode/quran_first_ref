@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 
 /** Platform-neutral chunk exchanged between the application coordinator and Android capture. */
@@ -37,6 +38,11 @@ internal interface MicrophoneAudioSource {
 internal sealed interface TilawaRecordingState {
     data object Idle : TilawaRecordingState
     data class Starting(val surah: Int, val ayah: Int) : TilawaRecordingState
+    data class Listening(
+        val surah: Int,
+        val ayah: Int,
+        val elapsedMs: Long = 0L,
+    ) : TilawaRecordingState
     data class Recording(
         val surah: Int,
         val ayah: Int,
@@ -45,12 +51,13 @@ internal sealed interface TilawaRecordingState {
         val currentWordIndex: Int? = null,
         val provisionalFindingCount: Int = 0,
     ) : TilawaRecordingState
-    data class Processing(val surah: Int, val ayah: Int) : TilawaRecordingState
+    data class Processing(val surah: Int, val ayah: Int, val autoDetected: Boolean = false) : TilawaRecordingState
     data class Cancelled(val surah: Int, val ayah: Int) : TilawaRecordingState
     data class Completed(
         val surah: Int,
         val ayah: Int,
         val assessment: RecitationAssessment,
+        val autoDetected: Boolean = false,
     ) : TilawaRecordingState
     data class Failed(val message: String) : TilawaRecordingState
 }
@@ -93,31 +100,71 @@ internal class TilawaRecordingController(
         publish(TilawaRecordingState.Starting(surah, ayahNumber))
 
         val source = audioSourceFactory(
-            { publish(TilawaRecordingState.Recording(surah, ayahNumber)) },
+            { publish(TilawaRecordingState.Listening(surah, ayahNumber)) },
             { elapsed ->
                 val state = currentState
-                if (state is TilawaRecordingState.Recording) {
-                    publish(state.copy(elapsedMs = elapsed))
+                when (state) {
+                    is TilawaRecordingState.Listening -> publish(state.copy(elapsedMs = elapsed))
+                    is TilawaRecordingState.Recording -> publish(state.copy(elapsedMs = elapsed))
+                    else -> Unit
                 }
             },
         )
         audioSource = source
 
         recordingJob = scope.launch {
+            val activityDetector = RecitationActivityDetector()
+            var autoEndDetected = false
             try {
-                val audio = source.capture().map { chunk ->
-                    AudioChunk(
-                        sequenceNumber = chunk.sequenceNumber,
-                        offsetMs = chunk.offsetMs,
-                        samples = chunk.samples,
+                val audio = source.capture().transform { chunk ->
+                    val state = currentState
+                    val currentWord = (state as? TilawaRecordingState.Recording)?.currentWordIndex
+                    when (
+                        activityDetector.accept(
+                            samples = chunk.samples,
+                            offsetMs = chunk.offsetMs,
+                            currentWordIndex = currentWord,
+                            expectedWordCount = expectedWordCount,
+                        )
+                    ) {
+                        RecitationActivityDetector.Signal.SPEECH_STARTED -> {
+                            if (state is TilawaRecordingState.Listening) {
+                                publish(
+                                    TilawaRecordingState.Recording(
+                                        surah = surah,
+                                        ayah = ayahNumber,
+                                        elapsedMs = state.elapsedMs,
+                                    ),
+                                )
+                            }
+                        }
+                        RecitationActivityDetector.Signal.AYAH_END_DETECTED -> {
+                            autoEndDetected = true
+                            publish(
+                                TilawaRecordingState.Processing(
+                                    surah = surah,
+                                    ayah = ayahNumber,
+                                    autoDetected = true,
+                                ),
+                            )
+                            source.stop()
+                        }
+                        RecitationActivityDetector.Signal.NONE -> Unit
+                    }
+                    emit(
+                        AudioChunk(
+                            sequenceNumber = chunk.sequenceNumber,
+                            offsetMs = chunk.offsetMs,
+                            samples = chunk.samples,
+                        ),
                     )
                 }
                 verifier.evaluate(request, audio).collect { event ->
                     when (event) {
                         is VerificationEvent.LiveFeedback -> {
                             val state = currentState
-                            if (state is TilawaRecordingState.Recording) {
-                                publish(
+                            when (state) {
+                                is TilawaRecordingState.Recording -> publish(
                                     state.copy(
                                         elapsedMs = event.elapsedMs,
                                         currentAyah = event.currentAyah?.ayahNumber,
@@ -125,6 +172,21 @@ internal class TilawaRecordingController(
                                         provisionalFindingCount = event.findings.size,
                                     ),
                                 )
+                                is TilawaRecordingState.Listening -> {
+                                    if (event.currentWordIndex != null) {
+                                        publish(
+                                            TilawaRecordingState.Recording(
+                                                surah = surah,
+                                                ayah = ayahNumber,
+                                                elapsedMs = event.elapsedMs,
+                                                currentAyah = event.currentAyah?.ayahNumber,
+                                                currentWordIndex = event.currentWordIndex,
+                                                provisionalFindingCount = event.findings.size,
+                                            ),
+                                        )
+                                    }
+                                }
+                                else -> Unit
                             }
                         }
                         is VerificationEvent.TerminalAssessment -> {
@@ -133,6 +195,7 @@ internal class TilawaRecordingController(
                                     surah = surah,
                                     ayah = ayahNumber,
                                     assessment = event.assessment,
+                                    autoDetected = autoEndDetected,
                                 ),
                             )
                         }
@@ -159,6 +222,7 @@ internal class TilawaRecordingController(
         val state = currentState
         val passage = when (state) {
             is TilawaRecordingState.Starting -> state.surah to state.ayah
+            is TilawaRecordingState.Listening -> state.surah to state.ayah
             is TilawaRecordingState.Recording -> state.surah to state.ayah
             else -> return
         }
@@ -172,6 +236,7 @@ internal class TilawaRecordingController(
         val state = currentState
         val surah = when (state) {
             is TilawaRecordingState.Recording -> state.surah to state.ayah
+            is TilawaRecordingState.Listening -> state.surah to state.ayah
             is TilawaRecordingState.Starting -> state.surah to state.ayah
             else -> return
         }
