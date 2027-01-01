@@ -35,7 +35,7 @@ The frozen legacy branch remains untouched. Its CI #601 evidence was inspected o
 ## Required next gates
 
 1. CI #653 and #654 compile the SDK adapter, download/verify pinned assets, pass unit tests, and verify that the packaged debug APK has no INTERNET permission.
-2. Added `TilawaOfflineRuntimeTest` and an emulator CI step. This test initializes the SDK from bundled assets, checks the app has no INTERNET permission, and asserts the loaded model, tier, and Quran reference identity. Its emulator result is pending.
+2. Added `TilawaOfflineRuntimeTest` and an emulator CI step. It initializes the SDK from bundled assets, checks the app has no INTERNET permission, and asserts the loaded model, tier, and Quran reference identity. CI #661 and #662 failed before emulator launch because the selected `Pixel_6` AVD profile was unavailable (`avdmanager`: no device found). The workflow now uses the standard `Nexus 6` profile; emulator execution remains pending.
 3. Telemetry is explicitly disabled in `TilawaSdkAdapter.create` (`telemetry = false`); the no-INTERNET runtime boundary is also checked by the instrumentation test. A separate SDK-internal telemetry assertion is not exposed by the Android wrapper and is not claimed.
 4. Add a session-level adapter test that distinguishes `timeMs`, `audioMs`, and `speechMs`; test missing/null/negative/regressing values.
 5. Diagnose the legacy first-launch Compose instrumentation timeout with a regression test before porting product UI.
