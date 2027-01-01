@@ -54,7 +54,21 @@ Attribution and the dataset project's CC BY-SA 4.0 licence text are included in 
 - Each verse card displays Arabic text, Indonesian translation, and the source footnote when present.
 - Android Focus remains a separate bottom-navigation destination.
 
-## 4. Proof and acceptance gates
+## 4. MSI display and Tilawa word-index alignment
+
+The reader displays the original MSI Arabic string as its only Arabic text. It does not render the SDK's Uthmani reference as a second line.
+
+Tilawa emits 1-based word positions against its pinned `ref-v6-45` reference. Those positions are not MSI token indexes. The presentation layer uses `QuranWordAligner` to map reference characters to ranges in the original MSI string:
+
+- Normalization is used only to compare characters. The MSI source string is never rewritten.
+- Harakat, Quranic annotation marks, tatweel and small orthographic signs are ignored for matching; common alef/ya/waw variants are normalized.
+- A bounded edit-distance alignment accounts for orthographic and token-boundary differences.
+- A displayed word is highlightable only when every normalized character in that reference word maps to an identical character in the MSI string.
+- Unmapped or low-confidence words remain unhighlighted. The UI does not guess a word position, alter the MSI text, or substitute the SDK reference text.
+
+The runtime test checks all 6,236 ayahs, verifies that mapped ranges are within the original source string and do not overlap, and requires at least 98% of reference words to have a safe display range. This is a presentation-alignment check, not proof that the two editions are textually identical, a scholarly validation, or a Quran content approval.
+
+## 5. Proof and acceptance gates
 
 The normal Android CI build is expected to prove:
 - both source downloads succeed;
@@ -65,7 +79,7 @@ The normal Android CI build is expected to prove:
 
 An instrumented Compose test is included to prove that the first surah and its translation appear and that the reader can move to surah 2. That emulator test is a separate opt-in workflow run; it must be executed and its result inspected before claiming UI runtime success.
 
-## 5. Explicit limitations
+## 6. Explicit limitations
 
 This proof of concept does **not** establish:
 - LPMQ confirmation, Tashih, or public distribution approval for this app package;
