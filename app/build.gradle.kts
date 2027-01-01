@@ -108,7 +108,7 @@ android {
         buildConfig = true
     }
 
-    sourceSets.getByName("main").assets.srcDir(generatedTilawaAssets)
+    sourceSets.getByName("main").assets.srcDir(generatedTilawaAssets.get().asFile)
 
     defaultConfig {
         applicationId = "com.quranfirst.app"
