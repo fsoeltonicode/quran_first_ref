@@ -1,7 +1,9 @@
 package com.quranfirst.app.platform.tilawa
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PositionTimingTest {
@@ -64,5 +66,38 @@ class PositionTimingTest {
         assertEquals(77L, timing.timeMs)
         assertNull(timing.audioMs)
         assertNull(timing.speechMs)
+    }
+
+    @Test
+    fun timingSequenceAcceptsEqualAndAdvancingIndependentClocks() {
+        val sequence = PositionTimingSequence()
+        assertTrue(sequence.accept(PositionTiming(100, 120, 90)))
+        assertTrue(sequence.accept(PositionTiming(100, 140, 90)))
+        assertTrue(sequence.accept(PositionTiming(130, 160, 110)))
+    }
+
+    @Test
+    fun timingSequenceRejectsRegressionOnEachClock() {
+        val timeRegression = PositionTimingSequence()
+        assertTrue(timeRegression.accept(PositionTiming(100, 120, 90)))
+        assertFalse(timeRegression.accept(PositionTiming(99, 130, 95)))
+
+        val audioRegression = PositionTimingSequence()
+        assertTrue(audioRegression.accept(PositionTiming(100, 120, 90)))
+        assertFalse(audioRegression.accept(PositionTiming(110, 119, 95)))
+
+        val speechRegression = PositionTimingSequence()
+        assertTrue(speechRegression.accept(PositionTiming(100, 120, 90)))
+        assertFalse(speechRegression.accept(PositionTiming(110, 130, 89)))
+    }
+
+    @Test
+    fun timingSequenceChecksSpeechAgainstLastKnownAudioWatermark() {
+        val sequence = PositionTimingSequence()
+        assertTrue(sequence.accept(PositionTiming(100, 120, 90)))
+        assertFalse(sequence.accept(PositionTiming(110, null, 121)))
+        assertTrue(sequence.accept(PositionTiming(110, 140, 121)))
+        sequence.reset()
+        assertTrue(sequence.accept(PositionTiming(0, 0, 0)))
     }
 }
