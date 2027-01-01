@@ -101,15 +101,15 @@ internal class AudioCaptureCoordinator(
                         consecutiveEmptyReads = 0
                         val chunks = chunker.append(readBuffer, 0, count)
                         for (chunk in chunks) {
-                            if (!running) break
-                            check(timeline.accept(nextStartSample, chunk.size) != null) {
-                                "Audio capture timeline became discontinuous"
-                            }
                             try {
+                                if (!running) break
+                                check(timeline.accept(nextStartSample, chunk.size) != null) {
+                                    "Audio capture timeline became discontinuous"
+                                }
                                 sink(chunk)
                                 nextStartSample += chunk.size.toLong()
                             } finally {
-                                // Audio buffers must not remain populated after the SDK push.
+                                // Clear even if cancellation happens before this chunk is pushed.
                                 chunk.fill(0f)
                             }
                         }
