@@ -16,6 +16,17 @@ The branch is **not merge-ready**. Its latest mandatory build/unit-test job fail
 
 ## 2. Baseline and evidence
 
+### 2.0 Important baseline gap — main is currently documentation-only
+
+The recursive tree at the audited main SHA contains 22 tracked files, all repository guidance/documentation/ADR files. It does **not** contain an Android app module, Gradle wrapper/build scripts, manifest, Kotlin source, or test source. The 119-path comparison therefore represents candidate code/configuration/docs that exist only on the divergent legacy branch (or changes made there since the merge base), not code already present in main.
+
+Consequences:
+- A new branch created from main will not be buildable until a minimal Android project scaffold and selectively approved source files are brought over.
+- The 51 REUSE labels in the inventory mean "candidate source worth carrying from the frozen branch", not "already present in main" or "ready to merge".
+- Phase 1 must first establish a minimal, reproducible Android build scaffold on a new branch from main, then restore CI and fix the currently failing test.
+- Keep product architecture and decisions from main authoritative; do not import legacy documentation wholesale just to recover buildability.
+
+
 ### 2.1 Source-of-truth hierarchy
 
 1. `main/docs/TILAWA-SDK-CAPABILITY-MATRIX.md` is the binding integration target.
