@@ -31,8 +31,9 @@ internal class RecitationActivityDetector(
     }
 
     /** A locked SDK word position is positive evidence that speech has begun. */
-    fun markSpeechStarted() {
+    fun markSpeechStarted(atOffsetMs: Long) {
         speechStarted = true
+        lastSpeechEndMs = maxOf(lastSpeechEndMs ?: 0L, atOffsetMs)
     }
 
     fun accept(
