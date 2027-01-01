@@ -1,6 +1,6 @@
 # Tilawa audio timestamp contract — investigation record
 
-**Status:** decision pending SDK timestamp verification  
+**Status:** SDK 3.1.0 semantics verified; app-owned parser and threshold helper implemented  
 **Applies to:** any future mainline audio adapter and recitation-activity detector  
 **Legacy branch:** read-only evidence source; do not modify it as part of this recovery.
 
@@ -56,4 +56,6 @@ Because these fields are optional in the schema, automatic end detection must re
 
 ## Current decision
 
-The SDK 3.1.0 event-time semantics are now verified from the exact `v3.1.0` source tag. Mainline should use `speechMs` plus the capture chunk end, not the legacy detector's mixed `markSpeechStarted` / chunk-end heuristic. The Kotlin adapter must parse `speechMs` from preserved event JSON and fail closed for auto-end when it is absent or invalid. No detector implementation or test on the frozen legacy branch is changed. Add the adapter parser and boundary tests before porting the detector. A green build alone does not close this gate.
+The SDK 3.1.0 event-time semantics are verified from the exact `v3.1.0` source tag. The mainline now parses optional `audioMs` and `speechMs` from preserved `Position.json`, while keeping `timeMs` distinct. `SpeechSilenceBoundary` calculates the exclusive end of a 16 kHz chunk and evaluates `chunkEndMs - speechMs >= thresholdMs`; absent, negative, future, or otherwise invalid speech timestamps fail closed. Unit tests cover the threshold minus one millisecond, exact threshold, threshold plus one millisecond, missing/null/negative values, and chunk duration.
+
+This helper is not yet wired into an automatic end-of-ayah state machine. It does not infer an assessment result and does not terminate sessions. The frozen legacy branch remains unchanged. A green build alone does not close the runtime timing gate.
