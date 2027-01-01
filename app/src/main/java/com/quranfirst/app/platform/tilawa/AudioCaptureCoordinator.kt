@@ -29,12 +29,16 @@ internal class AudioCaptureCoordinator(
         }
     }
 
-    fun stop() {
-        val activeWorker = synchronized(lifecycleLock) {
+    fun requestStop() {
+        synchronized(lifecycleLock) {
             running = false
             source.stop()
-            worker
         }
+    }
+
+    fun stop() {
+        requestStop()
+        val activeWorker = synchronized(lifecycleLock) { worker }
         if (activeWorker != null && activeWorker !== Thread.currentThread()) {
             activeWorker.join(STOP_JOIN_TIMEOUT_MS)
             if (activeWorker.isAlive) {
