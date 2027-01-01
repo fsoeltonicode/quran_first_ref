@@ -432,3 +432,31 @@ These tests are acceptance checks added to the branch; their execution status mu
 ### Product and policy boundaries unchanged
 
 This implementation does not change the SDK adapter's assessment semantics, live-feedback/terminal-event contract, audio handling, passage coverage rules, qualification policy, Focus behavior, or progress writes. It does not introduce a production `QUALIFIED` outcome and does not close DEC-011 or DEC-012. The MSI/translation corpus remains a development-only POC and is not Tashih-approved or cleared for public distribution.
+
+
+---
+
+## Addendum — Hybrid recitation activity and ayah-end detection (1 January 2027)
+
+### SDK finding
+
+The pinned Tilawa Android SDK 3.1.0 exposes live Position and Checker events, but no dedicated positive “recitation started” or “ayah completed” event. The SDK session end operation is the explicit session-drain operation; it is not an automatic per-ayah completion callback. The app therefore owns endpoint detection and must not describe it as an SDK-native event.
+
+### Implemented on feat/tilawa-quran-integration
+
+- Added a platform-neutral RecitationActivityDetector that consumes transient 100 ms PCM chunks and estimates speech start using a conservative RMS/peak gate.
+- A locked Tilawa word-position event can also confirm speech start, including when the device's microphone level falls below the energy threshold.
+- Automatic ayah end requires both the selected ayah's final expected word to be locked and 1.2 seconds of subsequent low-energy audio. A pause before the final word cannot finish the ayah.
+- On endpoint detection, the controller stops the microphone normally so the existing verifier calls the SDK session end operation and produces its terminal assessment. Manual stop remains available.
+- The UI adds a hybrid “Lanjut otomatis” switch, default OFF. When enabled, it advances one ayah only after the auto-detected endpoint has produced the terminal assessment. End detection and correctness assessment remain separate signals.
+- Unit tests cover consecutive speech chunks, background-noise rejection, silence before the final word, final-word-plus-silence completion, one-shot endpoint behavior, and SDK-position fallback.
+
+### Limits and validation required
+
+The detector is heuristic and feasibility-only. RMS/peak thresholds and the 1.2-second endpoint window need physical-device calibration, including low-volume recitation, speaker distance, background noise, echo, breath pauses, waqf, and device-specific audio processing. If Tilawa never locks the final word, automatic completion deliberately does not fire; the user must stop manually. A long pause after a locked final word may trigger endpoint detection. The switch is off by default.
+
+This feature does not change the Tilawa SDK assessment mapping, finding certainty, qualification policy, progress writes, or Focus behavior. It does not create a production QUALIFIED outcome and does not close DEC-011/012.
+
+### CI correction
+
+The previous run #586 had a green build/lint/unit-test/APK job, but the optional Android instrumentation job failed at test compilation because the Compose test dependency does not provide assertDoesNotExist. The test now uses the supported semantics-node query with a JUnit assertion. This correction must be confirmed by a new CI run; run #586 remains failed and must not be reported as green.
