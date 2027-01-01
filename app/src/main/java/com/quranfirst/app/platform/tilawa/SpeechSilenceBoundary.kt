@@ -65,8 +65,8 @@ internal class PositionTimingSequence {
         if (timing.audioMs?.let { it < 0L || regresses(it, lastAudioMs) } == true) return false
         if (timing.speechMs?.let { it < 0L || regresses(it, lastSpeechMs) } == true) return false
 
-        val audio = timing.audioMs
-        val speech = timing.speechMs
+        val audio = timing.audioMs ?: lastAudioMs
+        val speech = timing.speechMs ?: lastSpeechMs
         if (audio != null && speech != null && speech > audio) return false
 
         lastTimeMs = timing.timeMs
