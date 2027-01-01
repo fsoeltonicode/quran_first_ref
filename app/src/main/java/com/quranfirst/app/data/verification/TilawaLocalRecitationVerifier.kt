@@ -8,6 +8,7 @@ import com.quranfirst.app.domain.verification.AudioInputQualityStatus
 import com.quranfirst.app.domain.verification.AudioChunk
 import com.quranfirst.app.domain.verification.AyahCoordinate
 import com.quranfirst.app.domain.verification.CoverageSummary
+import com.quranfirst.app.domain.verification.FindingCertainty
 import com.quranfirst.app.domain.verification.LocalRecitationVerifier
 import com.quranfirst.app.domain.verification.ModelIdentity
 import com.quranfirst.app.domain.verification.ProvisionalFinding
