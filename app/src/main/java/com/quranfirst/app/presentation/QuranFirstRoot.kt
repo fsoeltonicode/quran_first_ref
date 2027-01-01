@@ -150,6 +150,7 @@ private fun TilawaHomeScreen(
         if (
             autoAdvanceEnabled &&
             completed?.autoDetected == true &&
+            completed.assessment.outcome != AssessmentOutcome.TECHNICAL_FAILURE &&
             completed.surah == selectedSurah &&
             completed.ayah == selectedAyah &&
             selectedAyah < (chapter?.verses?.size ?: 0)
@@ -405,7 +406,7 @@ private fun TilawaHomeScreen(
                     }
                     when (val state = recordingState) {
                         TilawaRecordingState.Idle -> Text(
-                            text = "Pilih satu ayat, tekan Mulai, lalu baca sampai selesai. Tekan Selesai ayat & periksa untuk mendapatkan hasil ayat tersebut. Mikrofon hanya aktif setelah izin diberikan.",
+                            text = "Pilih satu ayat lalu tekan Mulai. Aplikasi mendeteksi awal bacaan dan dapat mendeteksi akhir ayat setelah kata terakhir terkunci. Tombol hentikan manual tetap tersedia.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         is TilawaRecordingState.Starting -> Text(
