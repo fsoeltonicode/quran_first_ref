@@ -41,6 +41,7 @@ internal class Pcm16AudioChunker(
 
             if (pendingCount == chunkSamples) {
                 chunks += Pcm16ToFloatConverter.convert(pending)
+                pending.fill(0)
                 pendingCount = 0
             }
         }
@@ -50,6 +51,7 @@ internal class Pcm16AudioChunker(
     /** Discards any incomplete tail and resets the chunker for a new capture session. */
     fun finishAndReset(): Int {
         val discardedSamples = pendingCount
+        pending.fill(0)
         pendingCount = 0
         return discardedSamples
     }

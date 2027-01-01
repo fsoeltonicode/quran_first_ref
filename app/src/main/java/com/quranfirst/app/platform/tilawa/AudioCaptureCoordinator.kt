@@ -105,8 +105,13 @@ internal class AudioCaptureCoordinator(
                             check(timeline.accept(nextStartSample, chunk.size) != null) {
                                 "Audio capture timeline became discontinuous"
                             }
-                            sink(chunk)
-                            nextStartSample += chunk.size.toLong()
+                            try {
+                                sink(chunk)
+                                nextStartSample += chunk.size.toLong()
+                            } finally {
+                                // Audio buffers must not remain populated after the SDK push.
+                                chunk.fill(0f)
+                            }
                         }
                     }
                     count == 0 -> {
@@ -123,6 +128,7 @@ internal class AudioCaptureCoordinator(
         } finally {
             running = false
             val incompleteTailSamples = chunker.finishAndReset()
+            readBuffer.fill(0)
             stopSourceOnce()
             releaseSourceOnce()
             synchronized(lifecycleLock) { worker = null }

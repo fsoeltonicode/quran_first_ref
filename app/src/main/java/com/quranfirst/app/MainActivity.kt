@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         stopButton = Button(this).apply {
             text = "Berhenti"
             isEnabled = false
-            setOnClickListener { stopCapture("Sesi dihentikan pengguna.") }
+            setOnClickListener { stopCapture("Sesi dihentikan pengguna.", finishSession = true) }
         }
         content.addView(status)
         content.addView(startButton)
@@ -222,7 +222,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun stopCapture(message: String) {
+    private fun stopCapture(message: String, finishSession: Boolean = false) {
         val (activeCapture, activeSession, activeAdapter) = synchronized(captureLock) {
             val current = Triple(capture, session, adapter)
             capture = null
@@ -245,7 +245,9 @@ class MainActivity : Activity() {
 
         Thread({
             runCatching { activeCapture?.stop() }
-            runCatching { activeSession?.let { runBlocking { it.finish() } } }
+            if (finishSession) {
+                runCatching { activeSession?.let { runBlocking { it.finish() } } }
+            }
             runCatching { activeSession?.dispose() }
             runCatching { activeAdapter?.let { runBlocking { it.dispose() } } }
             showStatus(message)

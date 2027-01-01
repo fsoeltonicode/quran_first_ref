@@ -42,7 +42,9 @@ class Pcm16AudioPipelineTest {
         chunker.append(shortArrayOf(1, 2, 3))
         assertEquals(3, chunker.finishAndReset())
         assertEquals(0, chunker.finishAndReset())
-        assertEquals(1, chunker.append(shortArrayOf(9, 8, 7, 6)).size)
+        val reused = chunker.append(shortArrayOf(9, 8, 7, 6))
+        assertEquals(1, reused.size)
+        assertEquals(listOf(9, 8, 7, 6).map { it / 32768.0f }, reused.single().toList())
     }
 
     @Test(expected = IllegalArgumentException::class)

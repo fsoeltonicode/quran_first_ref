@@ -51,6 +51,35 @@ class AudioCaptureCoordinatorTest {
         assertFalse(coordinator.isRunning)
     }
 
+
+    @Test
+    fun clearsFloatChunkAfterSynchronousSinkReturnsAndReportsIncompleteTail() {
+        val source = FakePcmSource(listOf(ShortArray(1_600), shortArrayOf(7, 8, 9)))
+        val received = java.util.concurrent.atomic.AtomicReference<FloatArray?>()
+        val chunkReceived = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val incompleteTail = AtomicInteger(-1)
+        val coordinator = AudioCaptureCoordinator(
+            source = source,
+            sink = { chunk ->
+                received.set(chunk)
+                chunkReceived.countDown()
+            },
+            onStopped = { tail ->
+                incompleteTail.set(tail)
+                stopped.countDown()
+            },
+        )
+
+        coordinator.start()
+        assertTrue(chunkReceived.await(2, TimeUnit.SECONDS))
+        coordinator.stop()
+        assertTrue(stopped.await(2, TimeUnit.SECONDS))
+
+        assertTrue(received.get()!!.all { it == 0.0f })
+        assertEquals(3, incompleteTail.get())
+    }
+
     @Test
     fun sinkFailureStopsCaptureAndReleasesSource() {
         val source = FakePcmSource(listOf(ShortArray(1_600)))
