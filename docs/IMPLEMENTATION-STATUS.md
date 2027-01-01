@@ -2,45 +2,87 @@
 
 **Implementation branch:** `feat/tilawa-mainline-adapter`  
 **Base:** `main` at `4946b9fdb4ede25edb5be441e5d150c6027a624a`  
+**Code commit:** `d7e44ff54445e2a4757eb5a440003b172d2bdeaa`  
+**PR:** #7 — Open / Draft; not merged.  
 **Architecture authority:** ADR-0013 and `TILAWA-SDK-CAPABILITY-MATRIX.md`.
 
-## Current increment — offline SDK adapter foundation
+## Stage 3 status — implemented in code; acceptance NOT COMPLETE
 
-The mainline now has a minimal Android application, a pinned Tilawa Android 3.1.0 dependency, build-time asset acquisition with SHA-256/size verification, an app-owned cache installer, a narrow app-owned adapter, and unit tests for asset integrity and audio timing.
+The foreground-only Android microphone path is present on this branch. It requests `RECORD_AUDIO` only after the user taps **Mulai Tilawah**, creates an app-owned Tilawa session, opens mono PCM16 at 16 kHz, converts to normalized Float32, forwards complete 1,600-sample chunks synchronously, and exposes a manual stop control.
 
-The runtime adapter deliberately does not expose microphone capture, evidence recording, report creation/upload, Focus integration, verified progress, or pronunciation mode. This is an integration foundation, not a production release.
+The latest lifecycle hardening adds:
+- One coordinator-owned capture worker, with its worker reference published before thread start.
+- Non-blocking stop requests from lifecycle/UI callbacks; blocking `AudioRecord.stop()`, join and release run on a background cleanup thread.
+- Atomic exactly-once source stop/release gates shared by the worker and cleanup path.
+- Explicit interruption stop for audio-focus loss, input route changes, capture silencing and input-format changes. The session does not auto-resume.
+- A transient-exclusive audio-focus request while capturing; focus is abandoned during release.
+- A permanent-denial path that directs the user to app settings.
+- Visible reporting when a final partial chunk is not submitted; incomplete chunks are never padded or sent.
+- No intermediate audio queue: the synchronous sink bounds in-flight audio to the current chunk.
 
-## Validation completed
+## Evidence classification
 
-- Hosted Android CI run #609 passed the original Android foundation.
-- Hosted Android CI run #627 passed the generated BuildConfig contract test and verified the first explicit BuildConfig feature configuration.
-- Hosted Android CI runs #653 and #654 passed on the current integration increment: SDK/asset integration compiled, unit tests passed, and the packaged debug APK passed the no-INTERNET-permission assertion.
-- The SDK is pinned to `dev.tilawa:tilawa-android:3.1.0`.
-- Build task `prepareTilawaAssets` fetches three exact v3.1.0 assets and rejects size or SHA-256 mismatches. Assets are generated under the app's build directory; binary model files are not committed to Git.
-- `TilawaAssetBootstrap` re-hashes existing cache files on every initialization and installs verified files under the SDK's exact `noBackupFilesDir/tilawa` cache keys. A same-length corrupt file is replaced.
-- `TilawaSdkAdapter` initializes with `tier = lite`, `telemetry = false`, and `recordEvidence = false`. It exposes only the app-owned recitation facade and does not expose report or microphone APIs.
-- `SpeechSilenceBoundary` and its tests use `speechMs` and exclusive chunk end, with fail-closed handling for missing/invalid timestamps.
-- The app manifest removes the SDK's INTERNET permission; CI inspects the packaged debug APK permissions and fails if INTERNET remains. This gate passed in CI #653 and #654.
+### Implemented (source inspection)
+- Runtime microphone permission is requested only from the explicit Start button path.
+- Permission denial prevents capture and reports a retry/settings state.
+- AudioRecord is configured for 16,000 Hz, mono, signed PCM16.
+- PCM16 is converted to finite Float32 values in [-1, 1].
+- Complete chunks contain 1,600 samples (100 ms); the final incomplete tail is not sent.
+- Chunk timeline is tracked in cumulative samples and rejects discontinuity.
+- The synchronous sink provides bounded backpressure; sink/read errors fail closed.
+- Manual stop and Activity `onPause()`, `onStop()`, and `onDestroy()` request coordinated shutdown.
+- Audio focus loss, recording silencing/format change and route change request explicit stop; no silent recovery.
+- The application code does not persist microphone samples or call SDK evidence/report APIs.
+- SDK creation explicitly sets `telemetry = false` and `recordEvidence = false`.
 
-## Legacy evidence review — read-only
+### Unit-tested
+- PCM16 min/max, signed values, zero, normalization and offset/length conversion.
+- Partial reads combined into complete chunks; incomplete tail reset.
+- Coordinator forwards complete chunks, stops/releases on sink failure, and repeated stop/release requests are idempotent.
+- Timeline, PCM contract and Position timing tests from Stage 2 remain in the suite.
 
-The frozen legacy branch remains untouched. Its CI #601 evidence was inspected only to inform the mainline port:
+The expanded unit tests above are included in commit `d7e44ff`; their result must be read from Android CI run #745 (not inferred from the earlier run).
 
-- Unit tests: 160 executed, 1 failed — `RecitationActivityDetectorTest.lockedSdkPositionCanStartSessionWhenEnergyGateIsConservative`, assertion at test line 72.
-- The capture source calculates `MicrophoneAudioChunk.offsetMs` from `totalSamples` before emitting the chunk. Therefore `offsetMs` is the start of the chunk; for 16 kHz mono audio, the end is `offsetMs + samples.size * 1000 / 16000`.
-- The exact Tilawa 3.1.0 release source confirms `Position.timeMs` is the session audio event time; optional `audioMs` is the decoded-audio watermark and `speechMs` is the end of latest speech. Android's typed `Position` omits these optional fields but preserves them in `json`.
-- Emulator instrumentation: 13 tests executed, 1 failed — `MainActivityTest.startsOnTilawaAndKeepsFocusAsSecondaryModule` timed out waiting for the corpus-ready status. Source inspection indicates initial auto-scroll can move the status card out of the composed list; confirm with a focused regression test before changing product scrolling behavior.
-- The isolated bundled-corpus runtime test passed and logged 647 ms cold load / 4 ms warm cache.
+### Emulator-tested
+- CI run #743 passed on predecessor commit `4c184a9`: debug build, JVM unit tests, packaged debug APK permission assertion and the existing Tilawa synthetic-audio/runtime instrumentation suite.
+- That instrumentation suite tests SDK audio ingress using synthetic silence/tone/silence. It does **not** start the microphone or prove runtime permission UI, AudioRecord interruption behavior or real input hardware.
+- CI run #745 is the validation run for the current lifecycle-hardening commit; its final result must be checked before treating the commit as CI-validated.
 
-## Required next gates
+### Physical-device-tested
+- **NOT TESTED.** No physical Android device test evidence is available in this repository session.
+- Required: one older supported Android device and one newer device; quiet and ordinary environments; sustained session; incoming call/interruption; app background; screen off; headset/Bluetooth route change; manual stop; resource stability.
 
-1. CI #653 and #654 compile the SDK adapter, download/verify pinned assets, pass unit tests, and verify that the packaged debug APK has no INTERNET permission.
-2. Added `TilawaOfflineRuntimeTest` and an emulator CI step. It initializes the SDK from bundled assets, checks the app has no INTERNET permission, and asserts the loaded model, tier, and Quran reference identity. CI #661 and #662 failed before emulator launch because the selected `Pixel_6` AVD profile was unavailable (`avdmanager`: no device found). The workflow now uses the standard `Nexus 6` profile; emulator execution remains pending.
-3. Telemetry is explicitly disabled in `TilawaSdkAdapter.create` (`telemetry = false`); the no-INTERNET runtime boundary is also checked by the instrumentation test. A separate SDK-internal telemetry assertion is not exposed by the Android wrapper and is not claimed.
-4. Add a session-level adapter test that distinguishes `timeMs`, `audioMs`, and `speechMs`; test missing/null/negative/regressing values.
-5. Diagnose the legacy first-launch Compose instrumentation timeout with a regression test before porting product UI.
-6. Only after the offline/runtime gates pass, proceed to audio capture integration and physical-device profiling.
+### Not tested / blocked
+- Runtime permission dialog behavior and permanent-denial/settings return path are not yet covered by dedicated Activity instrumentation.
+- Actual AudioRecord start/read/stop/release under all listed interruption scenarios is not yet covered by dedicated microphone instrumentation.
+- Audio focus, route callback and recording-silencing callback behavior require emulator and physical-device confirmation.
+- No physical-device CPU, memory, thermal, battery or long-session measurements.
+- Release APK manifest has not been inspected; current CI permission assertion targets the debug APK.
+- A CI pass cannot establish physical microphone compatibility or recitation accuracy.
 
-## Privacy and release boundary
+## CI and permission evidence
 
-The app must remain local-only. No microphone permission is currently declared or requested. SDK reporting APIs remain inaccessible through the app-owned adapter. No production qualification, verified progress, Focus unlock, or pronunciation/tajwid feature is enabled. The SDK is experimental; model size, ABI packaging, licenses, offline behavior, and physical-device performance remain release gates.
+- CI #743 passed on `4c184a9cd956a411e773cb3c5f7477c05b76a5e4` before the latest lifecycle-hardening changes.
+- CI #745 was queued for `d7e44ff54445e2a4757eb5a440003b172d2bdeaa` when this status was prepared. Do not mark it passed until the completed run is inspected.
+- The workflow builds the debug APK, runs JVM tests, asserts the packaged debug APK has no `INTERNET` permission and does have `RECORD_AUDIO`, then runs Android emulator instrumentation.
+- The source manifest declares `RECORD_AUDIO` and removes the SDK's `INTERNET` permission. Runtime permission is requested only after explicit user action; manifest declaration is not runtime grant.
+- No release APK or signed production artifact is claimed.
+
+## Privacy and prohibited features
+
+- Microphone PCM exists only in process memory for the active foreground session; the app pipeline has no audio-file or evidence-recording write path.
+- `telemetry = false`; `recordEvidence = false`; SDK report APIs are not exposed by the app-owned adapter.
+- The app manifest removes `INTERNET`; the packaged debug APK assertion is part of CI.
+- No cloud audio processing, report upload, Focus integration/unlock, verified memorization progress, qualification, pronunciation/tajwid assessment or automatic end-of-ayah is enabled.
+- Asset retrieval is a build-time inbound dependency flow, not runtime microphone/audio upload.
+
+## Remaining acceptance gates
+
+1. Inspect CI #745 on the exact current commit; repair any failure and re-run.
+2. Add dedicated permission-flow and microphone lifecycle/interruption instrumentation where testable without claiming emulator equivalence to hardware.
+3. Inspect the merged debug manifest and final packaged APK on the current commit; add release-variant assertion before release.
+4. Complete and document physical-device testing on the required OS/device range and interruption matrix.
+5. Confirm sustained-session resource behavior and no audio persistence/network egress.
+6. Keep Stage 3 **NOT COMPLETE** until every acceptance gate, including physical-device testing, is evidenced.
+
+Stage 1 and Stage 2 are not being re-run unless regression evidence requires it.
