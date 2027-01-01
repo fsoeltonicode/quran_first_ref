@@ -145,8 +145,12 @@ class RecitationSessionAdapter internal constructor(
 ) {
     val events: Flow<RecitationEvent> = delegate.events.map { it.toAppEvent() }
 
-    suspend fun pushAudio(samples: FloatArray, sampleRate: Int = 16_000): List<RecitationEvent> =
-        delegate.pushAudio(samples, sampleRate).map { it.toAppEvent() }
+    suspend fun pushAudio(samples: FloatArray, sampleRate: Int = PcmAudioContract.SAMPLE_RATE_HZ): List<RecitationEvent> {
+        require(PcmAudioContract.validate(samples, sampleRate)) {
+            "Tilawa audio must be non-empty, finite mono Float32 PCM in [-1, 1] at 16 kHz"
+        }
+        return delegate.pushAudio(samples, sampleRate).map { it.toAppEvent() }
+    }
 
     suspend fun finish(): List<RecitationEvent> =
         delegate.end().map { it.toAppEvent() }
