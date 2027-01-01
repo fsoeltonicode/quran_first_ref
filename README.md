@@ -27,7 +27,8 @@ The Focus prototype is now closed as a frozen technical reference. The AI evalua
 | `feat/android-focus-prototype` | Completed Focus prototype; frozen technical reference for Focus behavior, architecture, tests, decisions, and limitations | Pinned GitHub reference branch `baseline/focus-v1.0.0` at commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`; see [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) |
 | `feat/ai-local-evaluation` | Test whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy, and device performance | Model/runtime evaluation report, dataset/evidence manifest, and a recommendation |
 | `feat/tilawa-quran-integration` | Active integration work for Quran Reader, Tilawa AI, and Focus using the accepted Focus baseline | Integrated app implementation with documented baseline deviations and regression evidence |
-| `main` | Preserve the shared product and architecture baseline; host approved documentation and, later, the integrated production app | Product implementation based on approved findings and decisions |
+| `main` | Shared product, architecture, and governance baseline; no direct feature implementation | Approved product/architecture decisions and focused, reviewed PRs |
+| `chore/repository-readiness-*` | Repository maintenance only, based on `main` | Shared documentation, contributor instructions, and carefully scoped build/quality tooling; never changes active feature work directly |
 
 Do not copy prototype source trees wholesale into `main`. Promote only the findings, requirements, architecture decisions, contracts, and implementation changes explicitly selected after review.
 
@@ -57,6 +58,8 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Testing & Release Plan](docs/10-testing-release-plan.md) | Shared QA strategy, separate Focus/AI evidence tracks, and product release gates |
 | [Decision Register](docs/DECISION-REGISTER.md) | Authoritative status of approved, open, blocked, and deferred decisions |
 | [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) | Frozen Focus baseline identity, evidence, integration contract, and change control |
+| [Repository Readiness](docs/REPOSITORY-READINESS.md) | Repository roles, verified readiness snapshot, integration gates, and non-disruptive maintenance plan |
+| [AI Start Instructions](docs/AI-START-INSTRUCTIONS.md) | Current branch selection, safe GitHub workflow, and contributor guardrails |
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Focus experiment plan |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
@@ -73,4 +76,4 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 
 ## Current delivery status
 
-The Focus prototype has an accepted exit and is frozen as a technical reference; it is not a blanket production-release approval. Local AI evaluation and Quran + Tilawa integration continue in their respective workstreams. No production model or integrated production release is approved by this README. The live branch contents and Decision Register, plus the branch-specific handoff and evidence reports for each workstream, must be checked before any current-status claim is made.
+The Focus prototype has an accepted exit and is frozen as a technical reference; `baseline/focus-v1.0.0` is the read-only reference pointer. `feat/ai-local-evaluation` remains separate, and `feat/tilawa-quran-integration` is the active integration workstream. The active integration branch is not merged into `main`. This README is not a live CI dashboard: always inspect the exact branch HEAD and matching GitHub Actions run before reporting build or test status. No production release is implied.
