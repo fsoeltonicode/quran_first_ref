@@ -33,9 +33,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # This action installs command-line tools but still attempts to install
-      # the retired SDK package named "tools". Keep its SDK initialization,
-      # then install current platform packages directly below.
       - name: Initialize Android SDK command-line tools
         uses: android-actions/setup-android@v3
         continue-on-error: true
@@ -58,7 +55,7 @@ jobs:
       - name: Build debug APK and run unit tests
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
-      - name: Assert packaged APK has no INTERNET permission
+      - name: Assert packaged APK permissions
         shell: bash
         run: |
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
@@ -67,12 +64,14 @@ jobs:
             echo "Unexpected INTERNET permission in the packaged APK" >&2
             exit 1
           fi
+          if ! grep -q "android.permission.RECORD_AUDIO" /tmp/quran-first-apk-permissions.txt; then
+            echo "Expected RECORD_AUDIO permission is missing" >&2
+            exit 1
+          fi
 
       - name: Run offline Tilawa runtime instrumentation on emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          # GitHub-hosted Linux runners do not expose KVM; newer emulator builds
-          # require this explicit opt-in to use the TCG software CPU backend.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
