@@ -20,19 +20,20 @@ No production AI model or Android app-restriction mechanism is approved solely b
 
 ## Experiment and branch map
 
-The two feature branches answer separate feasibility questions. They are evidence-producing experiments, not production application branches.
+The Focus prototype is now closed as a frozen technical reference. The AI evaluation remains a separate evidence-producing workstream, while the Quran + Tilawa integration branch remains active.
 
 | Branch | Responsibility | Expected output |
 |---|---|---|
-| `feat/android-focus-prototype` | Test whether Android app selection, foreground observation, overlay behavior, permissions, lifecycle, and device/OEM behavior can meet the defined Focus expectations | Focus test evidence and a PROCEED / REVISE / STOP recommendation with limitations |
+| `feat/android-focus-prototype` | Completed Focus prototype; frozen technical reference for Focus behavior, architecture, tests, decisions, and limitations | Pinned baseline at commit `70d03ebb3ef55b4309e943637613d9b0ccaac468`; see [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) |
 | `feat/ai-local-evaluation` | Test whether Quran recitation/content evaluation can run locally with acceptable false-qualified risk, uncertainty, licensing, privacy, and device performance | Model/runtime evaluation report, dataset/evidence manifest, and a recommendation |
-| `main` | Preserve the shared product and architecture baseline while the experiments run; later host the integrated production app after both relevant evidence sets are reviewed and approved | Product implementation based on approved findings and decisions |
+| `feat/tilawa-quran-integration` | Active integration work for Quran Reader, Tilawa AI, and Focus using the accepted Focus baseline | Integrated app implementation with documented baseline deviations and regression evidence |
+| `main` | Preserve the shared product and architecture baseline; host approved documentation and, later, the integrated production app | Product implementation based on approved findings and decisions |
 
 Do not copy prototype source trees wholesale into `main`. Promote only the findings, requirements, architecture decisions, contracts, and implementation changes explicitly selected after review.
 
 ## Decision path toward the product
 
-1. Complete the Android Focus feasibility evaluation and record the limits of the tested Android versions, devices, permissions, and OEMs.
+1. Use the accepted Focus v0.3.2 baseline as the technical reference; preserve its known Android/device limitations and verify integration fidelity in the active integration branch.
 2. Complete the local AI evaluation with governed data, qualified review where required, false-qualified analysis, offline/privacy checks, and representative device measurements.
 3. Review both reports against the Decision Register, product requirements, architecture, licensing, privacy, and distribution gates.
 4. The product owner explicitly approves which approaches and constraints may proceed.
@@ -55,6 +56,7 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Data & Privacy](docs/09-data-privacy-specification.md) | Data inventory, local processing, storage, deletion, and privacy requirements |
 | [Testing & Release Plan](docs/10-testing-release-plan.md) | Shared QA strategy, separate Focus/AI evidence tracks, and product release gates |
 | [Decision Register](docs/DECISION-REGISTER.md) | Authoritative status of approved, open, blocked, and deferred decisions |
+| [Focus Baseline Reference](docs/FOCUS-BASELINE-REFERENCE.md) | Frozen Focus baseline identity, evidence, integration contract, and change control |
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Focus experiment plan |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
@@ -71,4 +73,4 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 
 ## Current delivery status
 
-The repository is in the feasibility and product-definition stage. The Android Focus and local AI questions are assigned to separate feature branches. No production model or integrated production implementation is approved by this README. The live branch contents and Decision Register, plus the branch-specific handoff and evidence reports for the assigned workstream, must be checked before any current-status claim is made.
+The Focus prototype has an accepted exit and is frozen as a technical reference; it is not a blanket production-release approval. Local AI evaluation and Quran + Tilawa integration continue in their respective workstreams. No production model or integrated production release is approved by this README. The live branch contents and Decision Register, plus the branch-specific handoff and evidence reports for each workstream, must be checked before any current-status claim is made.
