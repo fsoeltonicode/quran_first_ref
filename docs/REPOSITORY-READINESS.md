@@ -101,7 +101,7 @@ A row marked OPEN, NOT DONE, NOT CONFIRMED, or IN PROGRESS is not an approval to
 
 1. Keep this maintenance branch based on `main`; do not merge, cherry-pick, or push its commits into `feat/tilawa-quran-integration`.
 2. Land shared branch-role and contributor-instruction corrections through a focused PR to `main`, if approved.
-3. Wait for and inspect the final result of run #567 and the latest run for the then-current integration HEAD. Do not modify its source as part of this maintenance scope.
+3. Run #567 has now completed: build/lint/unit/APK job PASS; emulator instrumentation FAIL with two MainActivity assertions. Keep this finding assigned to the active Tilawa workstream; do not modify its source as part of this maintenance scope. Re-check the latest run for the then-current integration HEAD before any later decision.
 4. Generate and validate the Gradle Wrapper in a controlled GitHub Actions environment using a trusted Gradle distribution, then commit the complete generated file set in a separate focused change.
 5. Extend the architecture quality gate only when the relevant Focus persistence behavior is implemented and can be tested semantically.
 6. Review integration through small PRs after its workstream is ready. Never merge automatically; product-owner authorization remains required.
