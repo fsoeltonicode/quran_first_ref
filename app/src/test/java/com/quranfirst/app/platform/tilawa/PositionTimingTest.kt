@@ -47,6 +47,17 @@ class PositionTimingTest {
     }
 
     @Test
+    fun nonIntegralAndStringWatermarksAreRejected() {
+        val timing = parsePositionTiming(
+            """{"type":"position","timeMs":10,"audioMs":100.5,"speechMs":"90"}""",
+            typedTimeMs = 10L,
+        )
+
+        assertNull(timing.audioMs)
+        assertNull(timing.speechMs)
+    }
+
+    @Test
     fun malformedEventJsonFailsClosedForOptionalTiming() {
         val timing = parsePositionTiming("{not-json", typedTimeMs = 77L)
 
