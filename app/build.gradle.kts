@@ -132,4 +132,5 @@ tasks.named("preBuild").configure {
 dependencies {
     implementation("dev.tilawa:tilawa-android:3.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }
