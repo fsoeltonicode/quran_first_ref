@@ -20,6 +20,67 @@ internal object SpeechSilenceBoundary {
     fun chunkEndMs(chunkStartMs: Long, sampleCount: Int, sampleRate: Int = 16_000): Long? {
         if (chunkStartMs < 0L || sampleCount <= 0 || sampleRate != 16_000) return null
         val durationMs = sampleCount.toLong() * 1_000L / sampleRate
+        if (durationMs <= 0L || chunkStartMs > Long.MAX_VALUE - durationMs) return null
         return chunkStartMs + durationMs
     }
+}
+
+/**
+ * Validates the app-owned audio timeline before chunks are sent to Tilawa.
+ *
+ * The capture contract is contiguous mono 16 kHz PCM. Millisecond offsets are
+ * intentionally compared using the same floor-to-millisecond rule as the SDK
+ * integration contract. Any gap, overlap, repeated start, or invalid chunk fails closed.
+ */
+internal class AudioChunkTimeline {
+    private var previousEndMs: Long? = null
+
+    fun accept(chunkStartMs: Long, sampleCount: Int, sampleRate: Int = 16_000): Long? {
+        val endMs = SpeechSilenceBoundary.chunkEndMs(chunkStartMs, sampleCount, sampleRate)
+            ?: return null
+        val expectedStart = previousEndMs
+        if (expectedStart != null && chunkStartMs != expectedStart) return null
+        previousEndMs = endMs
+        return endMs
+    }
+
+    fun reset() {
+        previousEndMs = null
+    }
+}
+
+/**
+ * Guards the independent clocks carried by Position events. Equal timestamps are valid:
+ * multiple events may describe the same audio instant. A missing optional watermark
+ * does not advance that watermark's accepted value.
+ */
+internal class PositionTimingSequence {
+    private var lastTimeMs: Long? = null
+    private var lastAudioMs: Long? = null
+    private var lastSpeechMs: Long? = null
+
+    fun accept(timing: PositionTiming): Boolean {
+        if (timing.timeMs < 0L) return false
+        if (regresses(timing.timeMs, lastTimeMs)) return false
+        if (timing.audioMs?.let { it < 0L || regresses(it, lastAudioMs) } == true) return false
+        if (timing.speechMs?.let { it < 0L || regresses(it, lastSpeechMs) } == true) return false
+
+        val audio = timing.audioMs
+        val speech = timing.speechMs
+        if (audio != null && speech != null && speech > audio) return false
+
+        lastTimeMs = timing.timeMs
+        if (audio != null) lastAudioMs = audio
+        if (speech != null) lastSpeechMs = speech
+        return true
+    }
+
+    fun reset() {
+        lastTimeMs = null
+        lastAudioMs = null
+        lastSpeechMs = null
+    }
+
+    private fun regresses(current: Long, previous: Long?): Boolean =
+        previous != null && current < previous
 }
