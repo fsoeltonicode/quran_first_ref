@@ -78,7 +78,11 @@ Never add a library, backend, framework, Gradle module, SDK, service type, netwo
 - If GitHub access, branch permissions, or the required Actions runner is unavailable, stop at that boundary and report the blocker. Do not silently switch to local execution.
 - Do not claim a local working tree is clean or checked when no local working copy was inspected. Verify the live remote branch, commit, pull-request, and Actions state instead.
 - At the start of every task, check the live branch heads, compare the relevant feature branch with its intended base, inspect open PRs, and inspect the latest relevant GitHub Actions runs. This handoff and other documents may be stale.
-- Use `feat/android-focus-prototype` for Android focus work and `feat/ai-local-evaluation` for AI local-evaluation work. Never mix the two workstreams in one change set.
+- `feat/android-focus-prototype` is completed and frozen. Do not add commits or reopen its feasibility/design work. Use `baseline/focus-v1.0.0` as the read-only Focus reference (currently pinned to `70d03ebb3ef55b4309e943637613d9b0ccaac468`).
+- `feat/ai-local-evaluation` is a separate evidence workstream. Keep its model/runtime evaluation, datasets, metrics, and reports isolated.
+- `feat/tilawa-quran-integration` is the active implementation workstream. Do not rebase, reset, force-push, cherry-pick into, or otherwise modify it as part of repository-maintenance work. Touch it only when the user explicitly scopes a task to that workstream.
+- `main` is the shared product/architecture and governance baseline. Never implement directly on it; use a focused branch and PR.
+- Repository-readiness/documentation maintenance branches must be based on `main` and limited to shared governance, documentation, and repository tooling. Do not copy feature-branch source trees into them.
 - Never implement directly on `main`. Use the assigned feature branch. Before editing, confirm it is based on the latest intended `main`; sync only by a safe fast-forward where possible. Never force-push, reset away, or overwrite unreviewed work.
 - Keep commits small, focused, and traceable to a requirement, defect, or Decision Register item.
 
