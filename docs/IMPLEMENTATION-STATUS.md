@@ -25,6 +25,10 @@ The frozen legacy branch remains untouched. Its CI #601 evidence was inspected o
 - The SDK adapter maps `TilawaEvent.Position.timeMs` into `VerificationEvent.LiveFeedback.elapsedMs`. The exact Tilawa 3.1.0 release source now confirms `timeMs` is the session audio event time; optional `audioMs` is the decoded-audio watermark and `speechMs` is the end of latest speech. Android's typed `Position` omits these optional fields but preserves them in `json`. The mainline adapter should parse `speechMs` from JSON and compare it with the current chunk end; missing/invalid `speechMs` must fail closed for automatic end detection.
 - Emulator instrumentation: 13 tests executed, 1 failed. The only failure was `MainActivityTest.startsOnTilawaAndKeepsFocusAsSecondaryModule`, timing out after 10 seconds while waiting for the Quran corpus-ready status. The two other `MainActivityTest` cases passed. The isolated bundled-corpus runtime test also passed and logged 647 ms cold load / 4 ms warm cache. Current evidence points to a UI startup/test synchronization issue rather than a demonstrated corpus asset or parser failure; the exact cause is still open.
 
+## Offline SDK adoption gate
+
+`docs/TILAWA-OFFLINE-BOOTSTRAP.md` records the no-egress requirements for SDK 3.1.0. The Android AAR declares INTERNET and telemetry defaults on; the app must preinstall and SHA-256-verify all three pinned assets, explicitly disable telemetry, and remove INTERNET from the merged manifest before the SDK dependency can be considered compliant. No SDK dependency has been added yet.
+
 ## Timestamp contract record
 
 `docs/TILAWA-AUDIO-TIMESTAMP-CONTRACT.md` records the established chunk-start offset semantics, the exact CI #601 boundary mismatch, the unresolved Tilawa SDK `timeMs` convention, and the required boundary test matrix. No change was made to the frozen legacy branch.
