@@ -67,6 +67,9 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Production Reuse Matrix](docs/PRODUCTION-REUSE-MATRIX.md) | Reuse/refactor/rebuild/hold/reject recommendations |
 | [Technical Gap Register](docs/TECHNICAL-GAP-REGISTER.md) | Open technical risks, blockers and closure evidence |
 | [Phase 2 Development Backlog](docs/PHASE-2-DEVELOPMENT-BACKLOG.md) | P2.2–P2.8 workstreams, dependencies and exit gates |
+| [P2.3 Production Architecture Blueprint](docs/P2.3-PRODUCTION-ARCHITECTURE-BLUEPRINT.md) | Proposed package/component contracts, state/data flows, test seams, asset boundaries and prototype promotion mapping |
+| [ADR-0014 — UI, Navigation and Dependency Composition](docs/adr/0014-ui-navigation-dependency-composition.md) | Proposed presentation/navigation/DI choices; owner approval required |
+| [ADR-0015 — Local Persistence and Encryption](docs/adr/0015-local-persistence-encryption.md) | Proposed local storage and security approach; owner/security/privacy approval required |
 
 ## Working rules
 
@@ -96,7 +99,3 @@ The Focus prototype has an accepted exit and is frozen as a technical reference;
 - The old candidate-model comparison is superseded as the primary engine-selection path. Retain its evaluation methods only to validate Tilawa quality, privacy, device performance and product qualification.
 
 **100% plug-and-play** is an integration objective: every public SDK capability relevant and permitted by Quran First must be reachable through stable app-owned contracts, tested and discoverable at runtime. It is not a claim of 100% recognition accuracy or production readiness.
-
-- [P2.3 Production Architecture Blueprint](docs/P2.3-PRODUCTION-ARCHITECTURE-BLUEPRINT.md) | Proposed package/component contracts, state/data flows, test seams, asset boundaries and prototype promotion mapping |
-- [ADR-0014 — UI, Navigation and Dependency Composition](docs/adr/0014-ui-navigation-dependency-composition.md) | Proposed presentation/navigation/DI choices; owner approval required |
-- [ADR-0015 — Local Persistence and Encryption](docs/adr/0015-local-persistence-encryption.md) | Proposed local storage and security approach; owner/security/privacy approval required |
