@@ -5,7 +5,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,7 +12,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.waitUntil
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.presentation.QuranFirstEntryFlow
 import org.junit.Assert.assertEquals
@@ -56,9 +54,7 @@ class QuranFirstEntryFlowTest {
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
         advancePastSplash()
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Open Focus settings").performClick()
         composeRule.onNodeWithTag("focus-setup-stub").assertIsDisplayed()
@@ -68,9 +64,7 @@ class QuranFirstEntryFlowTest {
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Mulai sekarang").performClick()
 
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("dashboard-screen").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("dashboard-screen").assertIsDisplayed()
         assertEquals(listOf(60), selectedDurations)
         assertEquals(1, completionCount)
@@ -88,7 +82,7 @@ class QuranFirstEntryFlowTest {
             composeRule.onAllNodesWithTag("dashboard-screen").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("dashboard-screen").assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding-screen").assertDoesNotExist()
+        assertEquals(0, composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -112,11 +106,7 @@ class QuranFirstEntryFlowTest {
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Mulai sekarang").performClick()
 
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText(
-                "Pengaturan belum dapat disimpan. Periksa kembali lalu coba lagi.",
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(
             "Pengaturan belum dapat disimpan. Periksa kembali lalu coba lagi.",
         ).assertIsDisplayed()
