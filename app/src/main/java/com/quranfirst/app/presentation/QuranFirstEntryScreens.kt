@@ -52,7 +52,6 @@ import com.quranfirst.app.presentation.focus.TargetAppPickerCard
 import com.quranfirst.app.ui.theme.AppBorder
 import com.quranfirst.app.ui.theme.AppIndigo
 import com.quranfirst.app.ui.theme.AppInk
-import com.quranfirst.app.ui.theme.AppLavender
 import com.quranfirst.app.ui.theme.AppMuted
 import com.quranfirst.app.ui.theme.AppSuccess
 import com.quranfirst.app.ui.theme.AppWarning
@@ -140,9 +139,14 @@ internal fun QuranFirstOnboardingScreen(
 
     LaunchedEffect(selectedSurah) {
         verseCountError = false
-        val result = runCatching { loadVerseCount(selectedSurah) }
-        surahVerseCount = result.getOrDefault(0)
-        verseCountError = result.isFailure
+        try {
+            surahVerseCount = loadVerseCount(selectedSurah)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            surahVerseCount = 0
+            verseCountError = true
+        }
     }
 
     val validActivityRange = surahVerseCount > 0 &&
