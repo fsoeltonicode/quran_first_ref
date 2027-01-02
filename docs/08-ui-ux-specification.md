@@ -715,29 +715,29 @@ The first UI build should pass these user-visible scenarios:
 4. First-run onboarding requires the user to complete the Focus setup journey; there is no silent skip. If system capabilities are denied or unavailable, the app states that Focus is inactive and does not grant temporary access.
 5. The user can select supported apps and see which are selected.
 6. The user can choose from curated duration templates and understands that the selected duration is temporary access after successful verification.
-6. Beranda clearly shows whether focus control is ready, pending, active, limited, or unknown.
-7. The user can start tilawah or memorization directly from Beranda.
-8. The user can select a passage by surah/ayah range.
-9. The user can select by page range only when a verified MSI Usmani page map is available.
-10. The user can opt into an ordered Quran journey and can still choose another passage freely.
-11. Tilawah and memorization continuation suggestions remain independent.
-12. The user can review the selected passage before recording.
-13. Microphone capture starts only after an explicit user action and has a visible recording state.
-14. The user can stop/cancel recording and understand whether audio has been submitted.
-15. The processing screen states that verification runs locally.
-16. Each verification outcome has distinct wording and a clear next action.
-17. A technical or uncertain outcome is not presented as a Quran-recitation mistake.
-18. A qualified verification result is shown separately from overlay/access status.
-19. The access timer is visible only after the applicable access-release condition is established: a foreground selected app must have had its overlay confirmed visible in the current pending-focus session and then removed; a foreground selected app with no confirmed overlay keeps the timer inactive; when no selected app is foregrounded, no overlay is attached or scheduled and the required focus capabilities remain ready.
-20. Timer expiry shows pending/confirmed/failed/unknown re-lock status truthfully.
-21. The Blocking Overlay has no dismiss, skip, or close control but preserves Android system navigation.
+7. Beranda clearly shows whether Focus control is ready, pending, active, limited, or unknown.
+8. The user can start Tilawah or Hafalan directly from Beranda.
+9. The user can select a passage by surah/ayah range.
+10. The user can select by page range only when a verified MSI Usmani page map is available.
+11. The user can opt into an ordered Quran journey and can still choose another passage freely.
+12. Tilawah and Hafalan continuation suggestions remain independent.
+13. The user can review the selected passage before recording.
+14. Microphone capture starts only after an explicit user action and has a visible recording state.
+15. The user can stop/cancel recording and understand whether audio has been submitted.
+16. The processing screen states that verification runs locally.
+17. Each verification outcome has distinct wording and a clear next action.
+18. A technical or uncertain outcome is not presented as a Quran-recitation mistake.
+19. A qualified verification result is shown separately from overlay/access status.
+20. The access timer is visible only after the applicable access-release condition is established: a foreground selected app must have had its overlay confirmed visible in the current pending-focus session and then removed; a foreground selected app with no confirmed overlay keeps the timer inactive; when no selected app is foregrounded, no overlay is attached or scheduled and the required focus capabilities remain ready.
+21. Timer expiry shows pending/confirmed/failed/unknown re-lock status truthfully.
+22. The Blocking Overlay has no dismiss, skip, or close control but preserves Android system navigation.
 23. History distinguishes attempts from verified completions and records measured activity duration when available; unknown Quran location is explicitly labeled unknown.
 24. Progress separates Tilawah and Hafalan and includes qualified sessions, unique ayah coverage, activity duration, streaks and percentage progress.
 25. Daily and weekly summaries clearly identify their period and distinguish attempts from qualified completions.
 26. The combined activity score is clearly labeled as an engagement indicator, not a religious or recitation-quality grade.
-25. The app remains understandable with TalkBack, text scaling, and system dark mode if dark theme is supported.
-26. Tappable controls meet minimum touch-target guidance and do not conflict with system gesture areas.
-27. Content and controls remain usable across supported screen sizes and Android navigation modes.
+27. The app remains understandable with TalkBack, text scaling, and system dark mode if dark theme is supported.
+28. Tappable controls meet minimum touch-target guidance and do not conflict with system gesture areas.
+29. Content and controls remain usable across supported screen sizes and Android navigation modes.
 
 ## 21. Decisions still open
 
