@@ -537,7 +537,7 @@ The Progres destination should show independent sections or tabs for:
 
 Keep Tilawah and Hafalan measures individually visible because their units and qualification rules differ. Show a numeric assessment score only when it is a documented, supported Tilawa SDK output whose meaning is preserved. Never create a combined Tilawah/Hafalan score or present raw confidence/diagnostic values as a user score.
 
-The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress . Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. Any SDK-derived assessment value must be identified according to its documented meaning. If no overall SDK score is available, omit a numeric score and show qualification outcome plus supported checker/mistake summary. Missing/corrupt history is unavailable, not zero.
+The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks and percentage progress. Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. Any SDK-derived assessment value must be identified according to its documented meaning. If no overall SDK score is available, omit a numeric score and show qualification outcome plus supported checker/mistake summary. Missing/corrupt history is unavailable, not zero.
 
 ### 15.2 Daily and weekly summary
 
