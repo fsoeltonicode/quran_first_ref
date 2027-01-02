@@ -87,7 +87,7 @@ The approved Android prototype uses one APK with Dashboard as the post-onboardin
 | **Tilawa** | Primary Quran-reading module, opened from the Tilawah card on Dashboard. It contains passage selection, user-started recording, local verification, and result review as each capability becomes available. |
 | **Android Focus** | Separate secondary module for selected-app configuration, permission/capability status, focus-session controls, and temporary-access status. It is reached during onboarding setup and from Dashboard settings. |
 
-Tilawa MUST be the initial destination whenever the app is launched or restored without a previously selected destination. Android Focus MUST remain separately reachable from the bottom navigation. The two modules share one application package and diagnostic foundation, but their application/domain responsibilities remain independent.
+On first launch, the app MUST show Splash, then the four-step horizontal onboarding, then Dashboard. Returning users go from Splash directly to Dashboard. Dashboard MUST expose Tilawah and Hafalan as distinct activity entry points. Tilawah is the default module when entering the activity shell; Android Focus remains separately reachable from module navigation and Dashboard settings. The two modules share one application package and diagnostic foundation, but their application/domain responsibilities remain independent.
 
 Opening Tilawa MUST NOT automatically start microphone capture or a Focus session. A verifier assessment MUST NOT call Focus directly, grant access, or update Focus state. Any future access-release coordination belongs to an application-level policy and remains blocked until the relevant qualification and Focus gates are closed.
 
@@ -117,7 +117,7 @@ The following screens form the proposed initial Android experience.
 | UX-05 | App selection | Let the user choose the supported apps to restrict. |
 | UX-06 | Access-duration setup | Choose how much temporary access is granted after a qualifying task. |
 | UX-07 | Setup completion | Confirm what is configured and what remains unavailable. |
-| UX-08 | Tilawa home | Provide the default landing point and primary Quran-reading entry point; show readiness and a secondary route to Android Focus. |
+| UX-08 | Dashboard | Provide the post-onboarding entry point, separate Tilawah and Hafalan activity cards, and a route to Focus settings. |
 | UX-09 | Activity type selection | Choose tilawah or memorization. |
 | UX-10 | Passage selection | Choose continuation, surah/ayah, page range, or sequential journey. |
 | UX-11 | Passage review | Confirm the selected canonical passage before starting. |
@@ -235,7 +235,7 @@ Use distinct copy for "setup completed" and "focus control ready". Setup can be 
 
 ## 6. Tilawa home
 
-Tilawa is the app's default landing and primary operational screen. It should answer three questions immediately:
+Tilawa is the primary Quran activity screen reached from Dashboard. It should answer three questions immediately:
 
 1. Which Quran passage can I read or continue?
 2. Is the Quran text, microphone, and local verifier ready for a real session?
@@ -264,7 +264,7 @@ Do not overload the Tilawa home with Focus configuration, complex analytics, or 
 
 ### 6.3 Android Focus entry point
 
-Android Focus is a separate secondary module. Its tab opens the existing Focus controls and capability information. Tilawa remains usable as the app's initial landing destination even when Focus permissions are not configured. Opening the Focus tab or configuring Focus must not start a Tilawa recording.
+Android Focus is a separate secondary module. Its tab opens the existing Focus controls and capability information. Tilawah remains accessible from Dashboard even when Focus permissions are not configured. Opening the Focus tab or configuring Focus must not start a Tilawa recording.
 
 ## 7. Activity type selection
 
@@ -720,7 +720,7 @@ The first UI build should pass these user-visible scenarios:
 3. Returning from Android Settings refreshes capability status automatically.
 4. The user can select supported apps and see which are selected.
 5. The user understands that the configured duration is temporary access after successful verification.
-6. Tilawa is the default landing screen, and Android Focus is reachable only as a separate secondary module.
+6. Dashboard is the post-onboarding landing screen; Tilawah is the primary activity module, and Android Focus remains a separate secondary module.
 7. Tilawa home clearly shows Quran-content, microphone, and local-verifier readiness; Focus status is shown in the Android Focus module.
 8. The user can select a passage by surah/ayah range.
 9. The user can select by page range only when a verified MSI Usmani page map is available.
