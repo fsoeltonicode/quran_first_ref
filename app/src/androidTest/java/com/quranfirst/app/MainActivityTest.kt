@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,6 +23,7 @@ class MainActivityTest {
 
     @Test
     fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
+        enterTilawaFromDashboard()
         // The reader auto-scrolls to the selected ayah after loading. Bring the
         // lazy list back to the header before asserting that the landing content
         // is displayed; off-screen text is not reported as displayed by Compose.
@@ -74,6 +76,7 @@ class MainActivityTest {
 
     @Test
     fun tilawaLoadsTheNextSurahFromTheBundledCorpus() {
+        enterTilawaFromDashboard()
         // The preceding test deliberately leaves Focus selected; rememberSaveable
         // correctly restores that user choice when the Activity task is relaunched.
         // Navigate explicitly so this test does not assume a fresh-install state.
@@ -102,6 +105,7 @@ class MainActivityTest {
 
     @Test
     fun readerShowsOnlyTheMsiArabicTextNotASecondTilawaReferenceLine() {
+        enterTilawaFromDashboard()
         composeRule.onNodeWithTag("navigation-tilawa").performClick()
         composeRule.onNodeWithTag("tilawa-content")
             .performScrollToNode(hasText("Surah 1 / 114"))
@@ -114,6 +118,30 @@ class MainActivityTest {
             composeRule.onAllNodesWithText("بِسْمِ ٱللَّهِ", substring = true)
                 .fetchSemanticsNodes().isEmpty(),
         )
+    }
+
+
+    private fun enterTilawaFromDashboard() {
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Saya sudah memahami pengaturan Focus")
+                .fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("Mulai Tilawah")
+                    .fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("Saya sudah memahami pengaturan Focus")
+                .fetchSemanticsNodes().isNotEmpty()
+        ) {
+            composeRule.onNodeWithText("Saya sudah memahami pengaturan Focus").performClick()
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Mulai Tilawah")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Mulai Tilawah").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("tilawa-content")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun awaitQuranCorpusReady() {

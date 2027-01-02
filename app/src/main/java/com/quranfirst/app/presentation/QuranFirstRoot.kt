@@ -65,9 +65,12 @@ internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
     onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
+    startOnFocus: Boolean = false,
     focusContent: @Composable (Modifier) -> Unit,
 ) {
-    var selectedModule by rememberSaveable { mutableStateOf(QuranFirstModule.TILAWA.name) }
+    var selectedModule by rememberSaveable(startOnFocus) {
+        mutableStateOf(if (startOnFocus) QuranFirstModule.FOCUS.name else QuranFirstModule.TILAWA.name)
+    }
     val activeModule = runCatching { QuranFirstModule.valueOf(selectedModule) }
         .getOrDefault(QuranFirstModule.TILAWA)
     val recordingInProgress = tilawaState is TilawaRecordingState.Starting ||

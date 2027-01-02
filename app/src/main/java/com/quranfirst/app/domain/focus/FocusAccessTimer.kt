@@ -150,7 +150,7 @@ class FocusAccessTimer {
     }
 
     companion object {
-        val AVAILABLE_DURATION_MINUTES: List<Int> = listOf(5, 10, 15, 30)
+        val AVAILABLE_DURATION_MINUTES: List<Int> = listOf(5, 15, 30, 45, 60)
         const val DEFAULT_DURATION_MINUTES: Int = 15
         private const val MILLIS_PER_MINUTE = 60_000L
         private const val MILLIS_PER_SECOND = 1_000L

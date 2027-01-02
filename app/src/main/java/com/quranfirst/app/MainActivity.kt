@@ -11,6 +11,8 @@ import com.quranfirst.app.BuildConfig
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
@@ -23,8 +25,10 @@ import com.quranfirst.app.data.verification.TilawaLocalRecitationVerifier
 import com.quranfirst.app.platform.android.audio.AndroidMicrophoneAudioSource
 import com.quranfirst.app.platform.android.QuranFirstApplication
 import com.quranfirst.app.presentation.QuranFirstRoot
+import com.quranfirst.app.presentation.QuranFirstEntryFlow
 import com.quranfirst.app.presentation.focus.QuranFirstHome
 import com.quranfirst.app.ui.theme.QuranFirstTheme
+import kotlinx.coroutines.launch
 
 /**
  * Android Activity adapter: launches system Settings/permission UI, observes
@@ -92,40 +96,53 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             QuranFirstTheme {
-                QuranFirstRoot(
-                    quranCorpusRepository = quranFirstApplication.quranCorpusRepository,
-                    tilawaAssetBundle = quranFirstApplication.tilawaAssetBundle,
-                    tilawaState = tilawaState,
-                    onStartTilawaRecording = ::requestStartTilawaRecording,
-                    onStopTilawaRecording = tilawaRecordingController::stop,
-                ) { focusModifier ->
-                    QuranFirstHome(
-                        modifier = focusModifier,
-                        state = uiState,
-                        onOpenUsageSettings = {
-                            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                        },
-                        onOpenOverlaySettings = {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:$packageName"),
-                            )
-                            startActivity(intent)
-                        },
-                        onProbeForegroundEvent = coordinator::probeForegroundEvent,
-                        onStartOverlayTest = coordinator::showManualOverlayTest,
-                        onStopOverlayTest = coordinator::removeManualOverlayTest,
-                        onAddTargetApp = coordinator::openTargetAppPicker,
-                        onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
-                        onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
-                        onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
-                        onStartFocusSession = ::requestStartFocusSession,
-                        onStopFocusSession = coordinator::stopFocusSession,
-                        onAccessDurationChanged = coordinator::setAccessDurationMinutes,
-                        onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
-                        showTimerTestControls = BuildConfig.DEBUG,
-                        onExport = coordinator::exportDiagnostic,
-                    )
+                val onboardingComplete by quranFirstApplication.focusPreferencesStore
+                    .onboardingComplete.collectAsState(initial = false)
+                val scope = rememberCoroutineScope()
+                QuranFirstEntryFlow(
+                    onboardingComplete = onboardingComplete,
+                    onCompleteOnboarding = {
+                        scope.launch {
+                            quranFirstApplication.focusPreferencesStore.markOnboardingComplete()
+                        }
+                    },
+                ) { startOnFocus ->
+                    QuranFirstRoot(
+                        quranCorpusRepository = quranFirstApplication.quranCorpusRepository,
+                        tilawaAssetBundle = quranFirstApplication.tilawaAssetBundle,
+                        tilawaState = tilawaState,
+                        onStartTilawaRecording = ::requestStartTilawaRecording,
+                        onStopTilawaRecording = tilawaRecordingController::stop,
+                        startOnFocus = startOnFocus,
+                    ) { focusModifier ->
+                        QuranFirstHome(
+                            modifier = focusModifier,
+                            state = uiState,
+                            onOpenUsageSettings = {
+                                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            },
+                            onOpenOverlaySettings = {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:$packageName"),
+                                )
+                                startActivity(intent)
+                            },
+                            onProbeForegroundEvent = coordinator::probeForegroundEvent,
+                            onStartOverlayTest = coordinator::showManualOverlayTest,
+                            onStopOverlayTest = coordinator::removeManualOverlayTest,
+                            onAddTargetApp = coordinator::openTargetAppPicker,
+                            onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
+                            onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
+                            onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
+                            onStartFocusSession = ::requestStartFocusSession,
+                            onStopFocusSession = coordinator::stopFocusSession,
+                            onAccessDurationChanged = coordinator::setAccessDurationMinutes,
+                            onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
+                            showTimerTestControls = BuildConfig.DEBUG,
+                            onExport = coordinator::exportDiagnostic,
+                        )
+                    }
                 }
             }
         }

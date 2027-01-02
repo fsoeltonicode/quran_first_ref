@@ -13,7 +13,7 @@ class FocusAccessTimerTest {
     @Test
     fun defaultDurationIsFifteenMinutesAndOptionsAreBounded() {
         assertEquals(15, FocusAccessTimer.DEFAULT_DURATION_MINUTES)
-        assertEquals(listOf(5, 10, 15, 30), FocusAccessTimer.AVAILABLE_DURATION_MINUTES)
+        assertEquals(listOf(5, 15, 30, 45, 60), FocusAccessTimer.AVAILABLE_DURATION_MINUTES)
         assertEquals(15, timer.snapshot().durationMinutes)
     }
 
@@ -58,7 +58,7 @@ class FocusAccessTimerTest {
 
     @Test
     fun activeTimerCannotBeConfiguredOrStartedAgain() {
-        timer.start(durationMinutes = 10, nowElapsedRealtimeMillis = 0L)
+        timer.start(durationMinutes = 15, nowElapsedRealtimeMillis = 0L)
 
         assertThrows(IllegalStateException::class.java) { timer.configure(15) }
         assertThrows(IllegalStateException::class.java) {

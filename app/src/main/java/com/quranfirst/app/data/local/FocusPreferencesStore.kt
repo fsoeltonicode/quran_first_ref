@@ -2,6 +2,7 @@ package com.quranfirst.app.data.local
 
 import android.content.Context
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,15 @@ private val Context.quranFirstPreferences by preferencesDataStore(
 class FocusPreferencesStore(context: Context) {
     private val dataStore = context.applicationContext.quranFirstPreferences
     private val accessDurationKey = intPreferencesKey("focus_access_duration_minutes")
+    private val onboardingCompleteKey = booleanPreferencesKey("onboarding_complete")
+
+    val onboardingComplete: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[onboardingCompleteKey] ?: false
+    }
+
+    suspend fun markOnboardingComplete() {
+        dataStore.edit { preferences -> preferences[onboardingCompleteKey] = true }
+    }
 
     val accessDurationMinutes: Flow<Int> = dataStore.data.map { preferences ->
         preferences[accessDurationKey]
@@ -34,6 +44,6 @@ class FocusPreferencesStore(context: Context) {
 
     companion object {
         const val DEFAULT_DURATION_MINUTES = 15
-        private val SUPPORTED_DURATIONS = setOf(5, 10, 15, 30)
+        private val SUPPORTED_DURATIONS = setOf(5, 15, 30, 45, 60)
     }
 }
