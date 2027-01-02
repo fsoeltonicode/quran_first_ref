@@ -8,6 +8,7 @@ import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.entry.OnboardingCompletionRepository
+import com.quranfirst.app.application.entry.OnboardingEntryCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.data.local.FocusPreferencesStore
@@ -52,6 +53,9 @@ class QuranFirstApplication : Application() {
         private set
 
     lateinit var onboardingCompletionRepository: OnboardingCompletionRepository
+        private set
+
+    lateinit var onboardingEntryCoordinator: OnboardingEntryCoordinator
         private set
 
     /**
@@ -112,6 +116,7 @@ class QuranFirstApplication : Application() {
         focusSessionController = FocusSessionController(packageName, focusSessionStateStore)
         focusPreferencesStore = FocusPreferencesStore(this)
         onboardingCompletionRepository = focusPreferencesStore
+        onboardingEntryCoordinator = OnboardingEntryCoordinator(onboardingCompletionRepository)
         applicationWorker = Executors.newSingleThreadExecutor { task ->
             Thread(task, "QuranFirstApplicationWorker")
         }
