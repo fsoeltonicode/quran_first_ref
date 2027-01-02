@@ -146,14 +146,14 @@ Progress and reporting are part of the initial product, but the first version sh
 | PROG-07 | MUST | Tilawah and memorization progress MUST be presented separately when their units or qualification rules differ. |
 | PROG-08 | MUST | Reports MUST be based on recorded activity and MUST NOT imply that an attempted activity passed verification. |
 | PROG-09 | SHOULD | The progress area SHOULD make it easy to understand consistency over time without requiring the user to interpret complex analytics. |
-| PROG-10 | OPEN | Exact measures, units, date boundaries, filters, charts, and whether reports can be exported or shared must be decided separately. |
+| PROG-10 | MUST | MVP metrics follow DEC-009: attempts by outcome in history; distinct QUALIFIED sessions; unique canonical ayah coverage from fully qualified passages, deduplicated and separated by activity type. No duration totals, streaks, combined scores or percentages. Calendar grouping uses completion-time UTC instant plus captured IANA timezone ID/offset, local completion date and Monday–Sunday ISO weeks; timezone changes do not move historical events; missing/corrupt history is unavailable, not zero. |
 | PROG-11 | MUST | Quran First MUST save the last successfully completed Quran position separately for tilawah and memorization. The saved position MUST identify the relevant surah and ayah range, and page range when applicable. |
 | PROG-12 | MUST | At the next activity of the same type, Quran First MUST offer the saved continuation suggestion for that activity type. The last-completed-passage record and the optional sequential-journey cursor MUST remain distinct; the app MUST NOT infer sequential completion from an arbitrary manually selected passage. |
 | PROG-13 | MUST | The user MUST remain free to choose a different passage instead of continuing from the saved position. A manual selection MUST NOT force the user into the full-Quran sequence. |
 | PROG-14 | MUST | The last-completed passage and any sequential-journey cursor MUST advance only according to the approved qualification and journey rules. NOT_QUALIFIED, UNCERTAIN, TECHNICAL_FAILURE, or CANCELLED attempts MUST NOT advance verified progress. |
 | PROG-15 | MUST | Updating the saved position for tilawah MUST NOT change the saved position for memorization, and vice versa. |
 
-The product must not invent a single combined score that mixes tilawah and memorization without an approved and understandable definition. The last-completed activity position and the sequential-journey cursor are separate concepts, as defined in Document 6.
+The product must not invent a single combined score that mixes tilawah and memorization. The last-qualified activity position and sequential-journey coverage/cursor are separate concepts. Under DEC-008, fully qualified manually selected ranges add canonical coverage, repeats are deduplicated, and the next sequential suggestion is the first uncovered ayah in canonical order. Tilawah and Hafalan remain independent. Production AI output cannot advance verified coverage until DEC-011/012 gates pass.
 
 ## 10. Privacy and data handling
 
