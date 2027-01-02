@@ -59,7 +59,7 @@ The initial experience should include:
 - **Progress overview:** a simple summary that helps the user see completed Quran activities over a selected period.
 - **Daily and weekly reports:** a readable summary of activity and consistency for the day and week.
 
-The MVP includes activity duration, streaks, percentage progress and a combined activity score, alongside attempts, qualified sessions and verified ayah coverage. Daily and weekly views must distinguish attempts from qualified activity, show Tilawah and Hafalan separately, and disclose each metric's basis. The combined score is an engagement indicator, not a religious grade or a measure of faith, piety, Quran correctness or tajwid. Exact formulas and edge-case handling are specified before implementation; do not invent or imply unsupported values.
+The MVP includes activity duration, streaks and percentage progress, alongside attempts, qualified sessions and verified ayah coverage. Daily and weekly views must distinguish attempts from qualified activity, show Tilawah and Hafalan separately, and disclose each metric's basis. Any numeric assessment value must come directly from a documented, supported Tilawa SDK output with its meaning preserved. Do not create an app-generated or cross-activity composite score; if the SDK exposes no supported overall score, show the qualification outcome and supported checker/mistake summary instead.
 
 ## 6. Intended users
 
@@ -164,7 +164,7 @@ The following items are intentionally not decided in this document:
 - supported device and operating-system versions;
 - authoritative Quran text, audio reference, and licensing source;
 - exact qualification rules for tilawah and memorization, including how imperfect or uncertain recitations are handled;
-- available duration choices and their minimum/maximum values;
+- default duration selection and whether the duration can vary by activity;
 - precise platform mechanism for restricting selected apps;
 - exact progress metrics and units for tilawah and memorization;
 - whether progress summaries need export or sharing in the initial release; and
