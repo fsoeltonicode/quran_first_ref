@@ -230,12 +230,11 @@ The following details remain open and must not be assumed:
 - how direct notification actions that do not open the target app are handled or explained;
 - what happens if Usage Access or Display over other apps permission is revoked;
 - app selection behavior and package-visibility restrictions;
-- the sequential-journey chunk size and how manually selected passages affect its cursor;
 - exact qualification thresholds for tilawah and memorization;
 - how many retries are allowed and whether partial attempts are saved;
 - what happens if temporary-access release or focus restoration cannot be confirmed;
 - whether access duration can be changed for each activity or only in settings;
-- exact daily and weekly progress metrics; and
+- additional report filters, chart presentation and export/share behavior beyond the approved DEC-009 rules;
 - whether reports can be exported or shared.
 
 These decisions belong in the product requirements and business rules documents. Platform-specific behavior belongs in the technical architecture.
