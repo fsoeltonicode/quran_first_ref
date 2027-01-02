@@ -271,11 +271,11 @@ These decisions must be resolved in the relevant design or technical work before
 2. **Permission inventory:** the exact platform capabilities and permissions required by the selected app-restriction design.
 3. **App selection:** supported app categories and any system restrictions on which apps can be selected.
 4. **Access duration:** available choices, range, and whether duration can vary per activity.
-5. **Quran reference and passage details:** MSI type Usmani using Hafs 'an 'Asim is the selected direction (Document 6); exact content/API version, rights and availability of the page-to-ayah map, sequential-journey chunking, and supported recording length still need to be specified.
+5. **Quran reference and passage details:** MSI type Usmani using Hafs 'an 'Asim is the selected direction (Document 6); exact content/API version, rights and availability of the page-to-ayah map, and supported recording length still need to be specified. Sequential-journey behavior is decided in DEC-008.
 6. **Qualification policy:** treatment of partial, imperfect, repeated, and uncertain recitations.
 7. **Verification references:** authoritative Quran text, audio reference, word segmentation, and licensing.
 8. **Overlay recovery:** behavior after overlay display failure, device restart, force-stop, Usage Access or overlay permission revocation, or background restrictions, including the case where a selected app is foregrounded but the overlay was never confirmed visible during the current pending-focus session.
-9. **Progress metrics:** units and calculation rules for tilawah and memorization, and daily/weekly date boundaries.
+9. **Progress reporting presentation:** additional report filters, charts and export/share behavior beyond the approved DEC-009 metric and calendar rules.
 10. **Data lifecycle:** implement the approved baseline in Document 9; close the remaining retention periods, deletion/export details, backup implementation, encryption, and key-management decisions.
 
 Do not resolve these questions by assumption. Record the decision and its rationale before treating the related requirement as final.
