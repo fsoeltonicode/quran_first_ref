@@ -69,12 +69,12 @@ The product owner approved the following visual system on 2 January 2027:
 - **Consistency:** apply the shared Material 3 color and shape tokens across Splash, onboarding, Dashboard, Tilawah, and Android Focus. Individual modules may retain task-specific layouts, but must not introduce conflicting palettes or component styles.
 
 The app entry journey is Splash → four-step horizontal onboarding on first launch → Dashboard. Returning users go from Splash to Dashboard. The four onboarding steps are:
-1. **Welcome:** explain the product and its available activity areas.
-2. **Focus:** open the existing Focus setup module to inspect Android capabilities and select target apps. On return, re-check capability state; opening Settings alone is never treated as permission approval.
-3. **Duration:** configure the existing Focus temporary-access duration using the supported 5, 15, 30, 45, and 60 minute choices (15 minutes default).
-4. **Ready:** review the actual capability, selected-app, and duration state before completing onboarding.
+1. **Izin aplikasi:** show separately verified Usage Access, overlay access, notification authorization, device notification state, and encrypted-storage readiness. Each action opens the relevant Android settings page; capability state is refreshed when the app resumes.
+2. **Aplikasi target:** reuse the existing Focus target-app picker to select one or more installed launcher apps. Require at least one selected target before continuing.
+3. **Aktivitas Quran:** choose Tilawah or Hafalan, then select surah, starting ayah, and ayah count. Validate the ayah range against the bundled chapter data. Hafalan can be saved as a preference, but must be labelled unavailable until its activity experience is implemented.
+4. **Durasi akses:** configure the existing Focus temporary-access duration using the supported 5, 15, 30, 45, and 60 minute choices (15 minutes default).
 
-Users may continue to Dashboard after reviewing Focus setup even if a capability is unavailable or declined. The interface must show Focus as limited/not ready and preserve access to unaffected Quran activity. Onboarding completion is persisted only after the final confirmation; the selected duration continues to be owned by the existing Focus configuration/persistence path.
+Users may continue to Dashboard after reviewing the permission step even if a capability is unavailable or declined. The interface must show Focus as limited/not ready and preserve access to unaffected Quran activity. Final onboarding confirmation persists the selected activity plan atomically with onboarding completion; the selected duration continues to be owned by the existing Focus configuration/persistence path.
 
 ## 3. Information architecture
 
