@@ -104,7 +104,7 @@ The following are outside the initial product scope unless explicitly approved l
 - claiming that app blocking is impossible to bypass;
 - social feeds, public leaderboards, or community competitions;
 - complex reward economies, points, or monetization mechanics;
-- social feeds, public leaderboards, or community competitions;
+- opaque or religiously framed scoring beyond the approved activity metrics;
 - cloud-based audio inference or uploading Quran recordings for verification; and
 - unrelated device-monitoring features.
 
