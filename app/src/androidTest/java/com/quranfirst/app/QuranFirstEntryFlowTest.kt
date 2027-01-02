@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -61,6 +62,10 @@ class QuranFirstEntryFlowTest {
         advancePastSplash()
         composeRule.waitForIdle()
         completePermissionAndTargetSteps()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Rentang pilihan", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Lanjut").performClick()
         composeRule.onNodeWithTag("onboarding-step-3").assertIsDisplayed()
         composeRule.onNodeWithText("60m").performClick()
