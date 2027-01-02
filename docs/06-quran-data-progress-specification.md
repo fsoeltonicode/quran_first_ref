@@ -344,11 +344,9 @@ The following decisions are intentionally unresolved:
 5. Whether translation, transliteration, tajwid coloring, or alternate display scripts are in scope.
 6. Audio reference source, reciter selection, licensing, segmentation, and alignment with the selected MSI Usmani text edition.
 7. Exact content package format, update process, checksum/signature strategy, and offline installation behavior.
-8. Sequential journey chunk size and the rule for advancing to the next passage.
-9. How a manually selected passage affects the separate sequential journey cursor.
-10. Whether sequential journey completion means every ayah was verified, and how gaps, repeats, or out-of-order selections are represented.
-11. Exact progress metrics and units for tilawah and memorization.
-12. Daily/weekly date boundaries and the first day of the week.
+8. Retry grouping and the presentation of repeated attempts in history (distinct from the approved deduplication of verified ayah coverage).
+
+DEC-008 and DEC-009 are decided product rules; their implementation remains subject to the qualification, content-integrity, and calendar-boundary evidence gates.
 13. Retry grouping and the presentation of repeated attempts in history.
 14. Retention, deletion, backup, and export behavior for activity history and progress.
 15. Whether users may edit or delete activity records and, if so, how derived progress is recalculated.
