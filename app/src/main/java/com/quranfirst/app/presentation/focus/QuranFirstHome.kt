@@ -52,6 +52,7 @@ fun QuranFirstHome(
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onDismissTargetAppPicker: () -> Unit,
     onExport: (String?) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val createDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -63,6 +64,13 @@ fun QuranFirstHome(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (onBack != null) {
+                        androidx.compose.material3.TextButton(onClick = onBack) {
+                            Text("Kembali")
+                        }
+                    }
+                },
                 title = { Text("Quran First", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
