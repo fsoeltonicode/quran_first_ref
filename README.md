@@ -67,6 +67,9 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Production Reuse Matrix](docs/PRODUCTION-REUSE-MATRIX.md) | Reuse/refactor/rebuild/hold/reject recommendations |
 | [Technical Gap Register](docs/TECHNICAL-GAP-REGISTER.md) | Open technical risks, blockers and closure evidence |
 | [Phase 2 Development Backlog](docs/PHASE-2-DEVELOPMENT-BACKLOG.md) | P2.2–P2.8 workstreams, dependencies and exit gates |
+| [P2.3 Production Architecture Blueprint](docs/P2.3-PRODUCTION-ARCHITECTURE-BLUEPRINT.md) | Proposed package/component contracts, state/data flows, test seams, asset boundaries and prototype promotion mapping |
+| [ADR-0014 — UI, Navigation and Dependency Composition](docs/adr/0014-ui-navigation-dependency-composition.md) | Owner-approved architecture direction; accessibility, navigation, device and dependency evidence required before implementation |
+| [ADR-0015 — Local Persistence and Encryption](docs/adr/0015-local-persistence-encryption.md) | Owner-approved Room/DataStore direction only; threat model, security/privacy, data lifecycle and implementation gates remain open |
 
 ## Working rules
 
