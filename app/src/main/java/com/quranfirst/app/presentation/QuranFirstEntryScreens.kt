@@ -566,6 +566,7 @@ private fun DurationStep(
 
 @Composable
 internal fun QuranFirstDashboardScreen(
+    activityPlan: OnboardingActivityPlan,
     onOpenTilawah: () -> Unit,
     onOpenFocus: () -> Unit,
 ) {
@@ -603,6 +604,25 @@ internal fun QuranFirstDashboardScreen(
                 }
                 Text("Your activities", color = AppInk, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold)
+                GlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("RENCANA AKTIVITAS", color = AppIndigo,
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (activityPlan.activityType == OnboardingActivityPlan.TILAWAH) "Tilawah" else "Hafalan",
+                            color = AppInk, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Surah ${activityPlan.surahNumber} • Ayat ${activityPlan.startingAyah}–${activityPlan.startingAyah + activityPlan.ayahCount - 1}",
+                            color = AppMuted, style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (activityPlan.activityType == OnboardingActivityPlan.HAFALAN) {
+                            Text("Mode Hafalan belum tersedia pada build ini.",
+                                color = AppWarning, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("TILAWAH", color = AppIndigo, style = MaterialTheme.typography.labelSmall,
