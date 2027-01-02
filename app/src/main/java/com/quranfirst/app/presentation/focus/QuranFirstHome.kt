@@ -42,6 +42,7 @@ fun QuranFirstHome(
     state: FocusPrototypeUiState,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onProbeForegroundEvent: () -> Unit,
     onStartOverlayTest: () -> Unit,
     onStopOverlayTest: () -> Unit,
@@ -85,6 +86,7 @@ fun QuranFirstHome(
             state = state,
             onOpenUsageSettings = onOpenUsageSettings,
             onOpenOverlaySettings = onOpenOverlaySettings,
+            onOpenNotificationSettings = onOpenNotificationSettings,
             onProbeForegroundEvent = onProbeForegroundEvent,
             onStartOverlayTest = onStartOverlayTest,
             onStopOverlayTest = onStopOverlayTest,
@@ -108,6 +110,7 @@ private fun QuranFirstContent(
     state: FocusPrototypeUiState,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onProbeForegroundEvent: () -> Unit,
     onStartOverlayTest: () -> Unit,
     onStopOverlayTest: () -> Unit,
@@ -270,6 +273,14 @@ private fun QuranFirstContent(
                     Text("Hentikan sesi fokus uji")
                 }
                 Text(state.focusSessionEligibilityMessage, style = MaterialTheme.typography.bodySmall)
+                if (!state.notificationPermissionGranted || !state.notificationsEnabled) {
+                    Button(
+                        onClick = onOpenNotificationSettings,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Buka pengaturan notifikasi")
+                    }
+                }
                 if (showTimerTestControls) {
                     Spacer(Modifier.height(8.dp))
                     Button(

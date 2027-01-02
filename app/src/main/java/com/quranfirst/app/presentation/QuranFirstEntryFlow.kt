@@ -42,12 +42,23 @@ internal fun QuranFirstEntryFlow(
         .getOrDefault(EntryDestination.SPLASH)
 
     LaunchedEffect(onboardingComplete) {
-        if (destination == EntryDestination.SPLASH && onboardingComplete != null) {
-            delay(550L)
-            destinationName = if (onboardingComplete) {
-                EntryDestination.DASHBOARD.name
-            } else {
-                EntryDestination.ONBOARDING.name
+        when {
+            onboardingComplete == null -> Unit
+            destination == EntryDestination.SPLASH -> {
+                delay(550L)
+                destinationName = if (onboardingComplete) {
+                    EntryDestination.DASHBOARD.name
+                } else {
+                    EntryDestination.ONBOARDING.name
+                }
+            }
+            destination == EntryDestination.ONBOARDING && onboardingComplete -> {
+                // Reconcile a restored Activity state with the durable completion flag.
+                destinationName = EntryDestination.DASHBOARD.name
+            }
+            destination == EntryDestination.DASHBOARD && !onboardingComplete -> {
+                // A stale restored dashboard must not bypass first-run setup.
+                destinationName = EntryDestination.ONBOARDING.name
             }
         }
     }

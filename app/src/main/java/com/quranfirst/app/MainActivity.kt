@@ -151,6 +151,12 @@ class MainActivity : ComponentActivity() {
                                 )
                                 startActivity(intent)
                             },
+                            onOpenNotificationSettings = {
+                                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                }
+                                startActivity(intent)
+                            },
                             onProbeForegroundEvent = coordinator::probeForegroundEvent,
                             onStartOverlayTest = coordinator::showManualOverlayTest,
                             onStopOverlayTest = coordinator::removeManualOverlayTest,
