@@ -63,6 +63,10 @@ A failed or inconclusive experiment is a valid outcome. It should lead to a revi
 | [Android Feasibility Prototype](docs/PROTOTYPE-ANDROID-FEASIBILITY.md) | Focus experiment plan |
 | [AI Verification Prototype](docs/PROTOTYPE-AI-VERIFICATION.md) | Local AI experiment plan |
 | [Research References](docs/RESEARCH-REFERENCES.md) | External references and research provenance |
+| [P2.1 PoC Audit Report](docs/POC-AUDIT-REPORT.md) | Evidence-based Focus and Tilawa prototype audit and closeout |
+| [Production Reuse Matrix](docs/PRODUCTION-REUSE-MATRIX.md) | Reuse/refactor/rebuild/hold/reject recommendations |
+| [Technical Gap Register](docs/TECHNICAL-GAP-REGISTER.md) | Open technical risks, blockers and closure evidence |
+| [Phase 2 Development Backlog](docs/PHASE-2-DEVELOPMENT-BACKLOG.md) | P2.2–P2.8 workstreams, dependencies and exit gates |
 
 ## Working rules
 
