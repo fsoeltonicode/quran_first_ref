@@ -66,7 +66,8 @@ internal fun QuranFirstRoot(
     onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
     startOnFocus: Boolean = false,
-    focusContent: @Composable (Modifier) -> Unit,
+    onExitFocusSetup: () -> Unit = {},
+    focusContent: @Composable (Modifier, (() -> Unit)?) -> Unit,
 ) {
     var selectedModule by rememberSaveable(startOnFocus) {
         mutableStateOf(if (startOnFocus) QuranFirstModule.FOCUS.name else QuranFirstModule.TILAWA.name)
@@ -80,21 +81,23 @@ internal fun QuranFirstRoot(
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    modifier = Modifier.testTag("navigation-tilawa"),
-                    selected = activeModule == QuranFirstModule.TILAWA,
-                    onClick = { selectedModule = QuranFirstModule.TILAWA.name },
-                    icon = { Text("📖") },
-                    label = { Text("Tilawa") },
-                )
-                NavigationBarItem(
-                    selected = activeModule == QuranFirstModule.FOCUS,
-                    enabled = !recordingInProgress,
-                    onClick = { selectedModule = QuranFirstModule.FOCUS.name },
-                    icon = { Text("🎯") },
-                    label = { Text("Android Focus") },
-                )
+            if (!startOnFocus) {
+                NavigationBar {
+                    NavigationBarItem(
+                        modifier = Modifier.testTag("navigation-tilawa"),
+                        selected = activeModule == QuranFirstModule.TILAWA,
+                        onClick = { selectedModule = QuranFirstModule.TILAWA.name },
+                        icon = { Text("01") },
+                        label = { Text("Tilawah") },
+                    )
+                    NavigationBarItem(
+                        selected = activeModule == QuranFirstModule.FOCUS,
+                        enabled = !recordingInProgress,
+                        onClick = { selectedModule = QuranFirstModule.FOCUS.name },
+                        icon = { Text("02") },
+                        label = { Text("Android Focus") },
+                    )
+                }
             }
         },
     ) { innerPadding ->
@@ -109,6 +112,7 @@ internal fun QuranFirstRoot(
             )
             QuranFirstModule.FOCUS -> focusContent(
                 Modifier.padding(innerPadding),
+                if (startOnFocus) onExitFocusSetup else null,
             )
         }
     }
