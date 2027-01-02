@@ -143,6 +143,10 @@ class MainActivityTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("onboarding-step-2").fetchSemanticsNodes().isNotEmpty()
             }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Rentang pilihan", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithText("Lanjut").performClick()
 
             // Step 4: retain the default 15-minute temporary access duration.
