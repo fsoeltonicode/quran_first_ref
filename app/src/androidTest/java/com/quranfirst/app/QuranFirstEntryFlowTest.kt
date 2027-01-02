@@ -8,11 +8,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.quranfirst.app.application.entry.OnboardingActivityPlan
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
+import com.quranfirst.app.application.focus.SelectableTargetApp
 import com.quranfirst.app.presentation.QuranFirstEntryFlow
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -36,38 +37,75 @@ class QuranFirstEntryFlowTest {
         composeRule.waitForIdle()
     }
 
+    private fun completePermissionAndTargetSteps() {
+        composeRule.onNodeWithText("Lanjut").performClick()
+        composeRule.onNodeWithTag("onboarding-step-1").assertIsDisplayed()
+        composeRule.onNodeWithText("Lanjut").performClick()
+        composeRule.onNodeWithTag("onboarding-step-2").assertIsDisplayed()
+    }
+
     @Test
-    fun firstRunReviewsFocusAndDurationBeforeCompletingOnboarding() {
+    fun firstRunCompletesFourStepsAndPersistsSelectedDurationAndActivityPlan() {
         val selectedDurations = mutableListOf<Int>()
-        var completionCount = 0
+        val completedPlans = mutableListOf<OnboardingActivityPlan>()
 
         composeRule.setContent {
             EntryFlowHarness(
                 onboardingComplete = false,
-                onDurationChanged = { minutes ->
-                    selectedDurations.add(minutes)
-                    Unit
-                },
-                onComplete = { completionCount += 1 },
+                onDurationChanged = selectedDurations::add,
+                onComplete = completedPlans::add,
             )
         }
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
         advancePastSplash()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Open Focus settings").performClick()
-        composeRule.onNodeWithTag("focus-setup-stub").assertIsDisplayed()
-        composeRule.onNodeWithText("Kembali ke onboarding").performClick()
-        composeRule.onNodeWithText("Continue").performClick()
+        completePermissionAndTargetSteps()
+        composeRule.onNodeWithText("Lanjut").performClick()
+        composeRule.onNodeWithTag("onboarding-step-3").assertIsDisplayed()
         composeRule.onNodeWithText("60m").performClick()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Mulai sekarang").performClick()
+        composeRule.onNodeWithText("Selesaikan setup").performClick()
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("dashboard-screen").assertIsDisplayed()
         assertEquals(listOf(60), selectedDurations)
-        assertEquals(1, completionCount)
+        assertEquals(
+            listOf(OnboardingActivityPlan()),
+            completedPlans,
+        )
+    }
+
+    @Test
+    fun activityStepAllowsHafalanAndSurahSelection() {
+        val completedPlans = mutableListOf<OnboardingActivityPlan>()
+        composeRule.setContent {
+            EntryFlowHarness(
+                onboardingComplete = false,
+                onComplete = completedPlans::add,
+            )
+        }
+
+        advancePastSplash()
+        composeRule.waitForIdle()
+        completePermissionAndTargetSteps()
+        composeRule.onNodeWithText("Hafalan").performClick()
+        composeRule.onNodeWithText("Surah 1 dari 114").performClick()
+        composeRule.onNodeWithText("Surah 2").performClick()
+        composeRule.onNodeWithText("Lanjut").performClick()
+        composeRule.onNodeWithText("Selesaikan setup").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(
+                OnboardingActivityPlan(
+                    activityType = OnboardingActivityPlan.HAFALAN,
+                    surahNumber = 2,
+                    startingAyah = 1,
+                    ayahCount = 1,
+                ),
+            ),
+            completedPlans,
+        )
     }
 
     @Test
@@ -84,7 +122,7 @@ class QuranFirstEntryFlowTest {
     }
 
     @Test
-    fun failedCompletionKeepsUserOnReviewStep() {
+    fun failedCompletionKeepsUserOnDurationStep() {
         composeRule.setContent {
             EntryFlowHarness(
                 onboardingComplete = false,
@@ -92,21 +130,17 @@ class QuranFirstEntryFlowTest {
             )
         }
 
-        composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
         advancePastSplash()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Open Focus settings").performClick()
-        composeRule.onNodeWithText("Kembali ke onboarding").performClick()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.onNodeWithText("Mulai sekarang").performClick()
-
+        completePermissionAndTargetSteps()
+        composeRule.onNodeWithText("Lanjut").performClick()
+        composeRule.onNodeWithText("Selesaikan setup").performClick()
         composeRule.waitForIdle()
+
         composeRule.onNodeWithText(
             "Pengaturan belum dapat disimpan. Periksa kembali lalu coba lagi.",
         ).assertIsDisplayed()
-        composeRule.onNodeWithTag("onboarding-screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding-step-3").assertIsDisplayed()
     }
 }
 
@@ -114,11 +148,29 @@ class QuranFirstEntryFlowTest {
 private fun EntryFlowHarness(
     onboardingComplete: Boolean,
     onDurationChanged: (Int) -> Unit = {},
-    onComplete: suspend () -> Unit = {},
+    onComplete: suspend (OnboardingActivityPlan) -> Unit = {},
 ) {
+    val focusState = FocusPrototypeUiState(
+        selectableTargetApps = listOf(
+            SelectableTargetApp(
+                packageName = "com.example.target",
+                displayName = "Example Target",
+            ),
+        ),
+        selectedTargetPackages = setOf("com.example.target"),
+    )
     QuranFirstEntryFlow(
         onboardingComplete = onboardingComplete,
-        focusState = FocusPrototypeUiState(),
+        focusState = focusState,
+        activityPlan = OnboardingActivityPlan(),
+        onOpenUsageSettings = {},
+        onOpenOverlaySettings = {},
+        onOpenNotificationSettings = {},
+        onAddTargetApp = {},
+        onTargetAppSelectionChanged = { _, _ -> },
+        onCatalogTargetAppSelectionChanged = { _, _ -> },
+        onDismissTargetAppPicker = {},
+        loadVerseCount = { 286 },
         onAccessDurationChanged = onDurationChanged,
         onCompleteOnboarding = onComplete,
     ) { _, onExitFocusSetup ->
