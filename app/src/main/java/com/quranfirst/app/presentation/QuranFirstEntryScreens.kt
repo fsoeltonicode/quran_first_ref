@@ -576,88 +576,151 @@ internal fun QuranFirstDashboardScreen(
     onOpenFocus: () -> Unit,
 ) {
     Scaffold(containerColor = Color.Transparent) { insets ->
-        Box(Modifier.fillMaxSize().background(EntryGradient).padding(insets)) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(EntryGradient).padding(insets),
+        ) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 24.dp).testTag("dashboard-screen"),
+                modifier = Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 22.dp)
+                    .testTag("dashboard-screen"),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("QURAN FIRST", color = AppMuted, style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold)
-                        Text("Selamat datang kembali.", color = AppInk, style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.weight(1f))
                     Box(
-                        modifier = Modifier.size(46.dp).clip(CircleShape).background(PrimaryGradient),
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
+                            .background(PrimaryGradient),
                         contentAlignment = Alignment.Center,
-                    ) { Text("QF", color = Color.White, fontWeight = FontWeight.Bold) }
+                    ) {
+                        Text("QF", color = Color.White, fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge)
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("QURAN FIRST", color = AppMuted,
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("Selamat datang kembali", color = AppInk,
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
                 }
+
                 Box(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .background(PrimaryGradient).padding(22.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier.align(Alignment.TopEnd).size(116.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                ),
+                                CircleShape,
+                            ),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("PERJALANAN HARI INI", color = Color.White.copy(alpha = 0.82f),
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text("Mulai dari satu ayat.", color = Color.White,
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("Luangkan waktu untuk terhubung dengan Al-Qur'an.", color = Color.White.copy(alpha = 0.9f))
+                        Text("Bangun kebiasaan membaca dengan langkah kecil yang konsisten.",
+                            color = Color.White.copy(alpha = 0.92f),
+                            style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Text("Aktivitas Anda", color = AppInk, style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold)
-                GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("RENCANA ANDA", color = AppIndigo,
-                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (activityPlan.activityType == OnboardingActivityPlan.TILAWAH) "Tilawah" else "Hafalan",
-                            color = AppInk, style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "Surah ${activityPlan.surahNumber} • Ayat ${activityPlan.startingAyah}–${activityPlan.startingAyah + activityPlan.ayahCount - 1}",
-                            color = AppMuted, style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (activityPlan.activityType == OnboardingActivityPlan.HAFALAN) {
-                            Text("Mode Hafalan belum tersedia pada build ini.",
-                                color = AppWarning, style = MaterialTheme.typography.bodySmall)
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Rencana Anda", color = AppInk,
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    GlassCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("AKTIVITAS TERPILIH", color = AppIndigo,
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                StatusLabel("TERSIMPAN", true)
+                            }
+                            Text(
+                                if (activityPlan.activityType == OnboardingActivityPlan.TILAWAH) "Tilawah" else "Hafalan",
+                                color = AppInk, style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Surah ${activityPlan.surahNumber}  ·  Ayat ${activityPlan.startingAyah}–${activityPlan.startingAyah + activityPlan.ayahCount - 1}",
+                                color = AppMuted, style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (activityPlan.activityType == OnboardingActivityPlan.HAFALAN) {
+                                Text("Mode Hafalan belum tersedia pada build ini.",
+                                    color = AppWarning, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
+
+                Text("Pilih aktivitas", color = AppInk,
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+                GlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                                    .background(AppLavender),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("۞", color = AppIndigo, style = MaterialTheme.typography.headlineSmall)
+                            }
+                            Spacer(Modifier.size(12.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("TILAWAH", color = AppIndigo,
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Baca Al-Qur'an", color = AppInk,
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text("Lanjutkan membaca dan gunakan pemeriksaan bacaan lokal di perangkat.",
+                            color = AppMuted, style = MaterialTheme.typography.bodyMedium)
+                        Button(
+                            onClick = onOpenTilawah,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppIndigo),
+                        ) {
+                            Text("Mulai Tilawah", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TILAWAH", color = AppIndigo, style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold)
-                        Text("Baca Al-Qur'an", color = AppInk, style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold)
-                        Text("Baca Al-Qur'an dan gunakan bantuan pemeriksaan bacaan di perangkat.",
-                            color = AppMuted, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = onOpenTilawah, modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppIndigo)) {
-                            Text("Mulai Tilawah")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                                    .background(Color(0xFFF0ECFF)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("ح", color = AppViolet, style = MaterialTheme.typography.headlineSmall)
+                            }
+                            Spacer(Modifier.size(12.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("HAFALAN", color = AppViolet,
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Latihan menghafal", color = AppInk,
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
+                            StatusLabel("SEGERA", false)
                         }
+                        Text("Fitur latihan Hafalan sedang disiapkan dan belum dapat digunakan pada versi ini.",
+                            color = AppMuted, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("HAFALAN", color = AppViolet, style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold)
-                        Text("Hafalan", color = AppInk, style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold)
-                        Text("Mode Hafalan belum tersedia pada build ini.", color = AppMuted)
-                        StatusLabel("COMING SOON", false)
-                    }
-                }
+
                 OutlinedButton(
                     onClick = onOpenFocus,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(16.dp),
-                ) { Text("Pengaturan Focus") }
+                ) {
+                    Text("Pengaturan Focus", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
