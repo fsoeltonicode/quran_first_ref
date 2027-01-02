@@ -52,6 +52,7 @@ import com.quranfirst.app.presentation.focus.TargetAppPickerCard
 import com.quranfirst.app.ui.theme.AppBorder
 import com.quranfirst.app.ui.theme.AppIndigo
 import com.quranfirst.app.ui.theme.AppInk
+import com.quranfirst.app.ui.theme.AppLavender
 import com.quranfirst.app.ui.theme.AppMuted
 import com.quranfirst.app.ui.theme.AppSuccess
 import com.quranfirst.app.ui.theme.AppWarning
