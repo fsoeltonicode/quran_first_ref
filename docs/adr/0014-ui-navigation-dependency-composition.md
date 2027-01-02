@@ -1,6 +1,6 @@
 # ADR-0014: UI Toolkit, Navigation and Dependency Composition
 
-- **Status:** PROPOSED — product-owner approval required before implementation
+- **Status:** ACCEPTED — owner-approved architecture direction (2 January 2027); implementation remains gated
 - **Date:** 2 January 2027
 - **Decision owner:** Product owner
 - **Scope:** Native Android presentation framework, navigation boundary and dependency composition for Quran First
@@ -24,13 +24,24 @@ The product includes Arabic Quran text, Focus-first onboarding, permission educa
 | DI | Hilt | Standard Android integration and generated graph | Plugin/compiler/build complexity; scope/lifecycle rules need governance |
 | DI | Koin | Kotlin DSL and low setup friction | Runtime resolution and dependency graph errors need tests; extra runtime dependency |
 
-## Proposed recommendation
+## Approved architecture direction
 
 1. Prefer **Jetpack Compose with Material 3** for the UI, subject to Arabic/RTL, TalkBack, font scaling, touch-target and representative-device acceptance tests.
 2. Prefer **Navigation Compose** only if its back-stack and state-restoration behavior is validated against the approved P2.2 journey. Otherwise retain a narrow app-owned navigation interface and choose the smallest supported implementation.
 3. Begin with **manual constructor injection** in one explicit `AppCompositionRoot`. Do not add Hilt/Koin unless graph complexity, testability or lifecycle evidence demonstrates a concrete benefit and a separate ADR approves it.
 4. Keep screen state in lifecycle-aware presentation state holders. Expose immutable state and typed user actions; no screen imports domain adapters, repositories, Android special-permission logic or Tilawa SDK types.
 5. Pin exact versions and licenses only after owner approval and current compatibility review. No dynamic versions.
+
+## Approval record — 2 January 2027
+
+The product owner approves the following direction, subject to the evidence and tests below:
+
+1. Jetpack Compose + Material 3 is the selected UI direction, conditional on Arabic/RTL, TalkBack, font scaling, touch-target, accessibility and representative-device acceptance.
+2. Navigation Compose is the preferred navigation implementation only if P2.2 back-stack, process-death and state-restoration tests pass. Otherwise use a narrow app-owned navigator.
+3. Manual constructor injection in one explicit `AppCompositionRoot` is approved as the initial composition strategy. Hilt/Koin are not approved.
+4. Retain one Gradle app module; package boundaries remain logical.
+
+This approval does not authorize adding dependencies or implementing the UI foundation until exact versions/licenses, DEC-018 device floor, accessibility and navigation evidence are reviewed.
 
 ## Consequences
 
@@ -40,7 +51,7 @@ The product includes Arabic Quran text, Focus-first onboarding, permission educa
 - Manual DI is the initial default and does not require a third-party framework.
 - Accessibility and Arabic rendering are release acceptance criteria, not assumptions about framework support.
 
-## Required evidence before ACCEPTED
+## Required evidence before implementation
 
 - Product owner accepts the toolkit/navigation/DI choices.
 - Prototype screen map demonstrates all P2.2 journeys and failure states.
