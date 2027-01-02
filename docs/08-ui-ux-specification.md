@@ -200,7 +200,7 @@ Do not label it as "lama aplikasi terkunci".
 
 The screen should show the selected duration and explain that the countdown begins only after the focus controller establishes the applicable access-release condition. If a selected app is foregrounded and a Blocking Overlay was confirmed visible during the current pending-focus session, confirm its removal and run the best-available app-state checks. If a selected app is foregrounded but no overlay was ever confirmed visible during that pending-focus session, keep the timer inactive and show focus control as limited/unknown. If no selected app is foregrounded, confirm that no overlay is attached or scheduled to cover a selected app and that required focus-control capabilities remain ready. These are platform-observable application signals, not a guarantee that Android has verified every target-app interaction.
 
-The approved duration choices are 5, 15, 30, 45 and 60 minutes. The default selection and whether the setting is shared across Tilawah/Hafalan or can vary by activity remain open under DEC-005.
+The approved duration choices are 5, 15, 30, 45 and 60 minutes, with 15 minutes as the default selection. Whether the setting is shared across Tilawah/Hafalan or can vary by activity remains open under DEC-005.
 
 ### 5.7 Setup completion
 
@@ -747,7 +747,7 @@ The first UI build should pass these user-visible scenarios:
 4. Final wording for onboarding, overlay, verification results, and error/recovery messages.
 5. Whether memorization text is hidden during recording, visible as a study aid, or selectable by the user — **RESOLVED** by product owner on 2 January 2027: hide during recording, reveal after submission; no show-text toggle.
 6. Recording pause/resume, maximum duration, silence detection, and confirmation behavior.
-7. Whether the selected duration is shared across Tilawah/Hafalan or can vary by activity, default selection, and timer/recovery semantics (DEC-005 remains partly OPEN).
+7. Whether the selected duration is shared across Tilawah/Hafalan or can vary by activity, and timer/recovery semantics (DEC-005 remains partly OPEN).
 8. Whether any notifications are required for timer status, expiry, or ongoing monitoring.
 9. Additional report filters, chart presentation, and history date formatting beyond the approved DEC-009 metric/calendar rules.
 10. Whether export, sharing, or deletion of individual activity records is available in the initial release.
