@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
@@ -104,8 +105,13 @@ class MainActivity : ComponentActivity() {
                 val durationScope = rememberCoroutineScope()
                 var durationPreferencesReady by remember { mutableStateOf(false) }
                 LaunchedEffect(durationCoordinator) {
-                    runCatching { durationCoordinator.restoreStoredDuration() }
-                        .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                    try {
+                        durationCoordinator.restoreStoredDuration()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        coordinator.reportAccessDurationPersistenceFailure()
+                    }
                     durationPreferencesReady = true
                 }
                 val updateAccessDuration: (Int) -> Unit = { minutes ->
@@ -113,8 +119,11 @@ class MainActivity : ComponentActivity() {
                         coordinator.setAccessDurationSaving(true)
                         durationScope.launch {
                             try {
-                                runCatching { durationCoordinator.setAccessDurationMinutes(minutes) }
-                                    .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                                durationCoordinator.setAccessDurationMinutes(minutes)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                coordinator.reportAccessDurationPersistenceFailure()
                             } finally {
                                 coordinator.setAccessDurationSaving(false)
                             }

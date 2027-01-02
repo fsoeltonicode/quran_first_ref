@@ -46,7 +46,10 @@ class QuranFirstEntryFlowTest {
         composeRule.setContent {
             EntryFlowHarness(
                 onboardingComplete = false,
-                onDurationChanged = selectedDurations::add,
+                onDurationChanged = { minutes ->
+                    selectedDurations.add(minutes)
+                    Unit
+                },
                 onComplete = { completionCount += 1 },
             )
         }

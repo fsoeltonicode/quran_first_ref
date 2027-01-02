@@ -45,6 +45,7 @@ import com.quranfirst.app.ui.theme.AppLavender
 import com.quranfirst.app.ui.theme.AppMuted
 import com.quranfirst.app.ui.theme.AppSuccess
 import com.quranfirst.app.ui.theme.AppViolet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val EntryGradient = Brush.linearGradient(
@@ -201,9 +202,15 @@ internal fun QuranFirstOnboardingScreen(
                                 isCompleting = true
                                 completionError = false
                                 scope.launch {
-                                    runCatching { onComplete() }
-                                        .onFailure { completionError = true }
-                                    isCompleting = false
+                                    try {
+                                        onComplete()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        completionError = true
+                                    } finally {
+                                        isCompleting = false
+                                    }
                                 }
                             }
                         },

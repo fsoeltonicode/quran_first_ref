@@ -26,6 +26,9 @@ class FocusAccessDurationCoordinator(
     suspend fun restoreStoredDuration(): Boolean {
         val storedMinutes = repository.accessDurationMinutes.first()
         require(storedMinutes in FocusAccessTimer.AVAILABLE_DURATION_MINUTES)
+        // Recreated Activities must not rewrite a duration while an existing
+        // in-process session or temporary grant is using the current runtime value.
+        if (!canChangeDuration()) return true
         check(applyRuntimeDuration(storedMinutes)) {
             "Runtime Focus tidak menerima durasi tersimpan."
         }

@@ -24,6 +24,21 @@ class FocusAccessDurationCoordinatorTest {
     }
 
     @Test
+    fun doesNotRewriteRuntimeDurationWhenAnExistingSessionIsActive() = runBlocking {
+        val repository = FakeRepository(45)
+        var applyCalled = false
+        val coordinator = FocusAccessDurationCoordinator(
+            repository = repository,
+            canChangeDuration = { false },
+            applyRuntimeDuration = { applyCalled = true; true },
+        )
+
+        assertTrue(coordinator.restoreStoredDuration())
+        assertFalse(applyCalled)
+        assertEquals(45, repository.value.value)
+    }
+
+    @Test
     fun persistsSelectionAndAppliesItToRuntime() = runBlocking {
         val repository = FakeRepository(15)
         var applied: Int? = null
