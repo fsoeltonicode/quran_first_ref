@@ -34,6 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusTimerRuntimeStatus
+import com.quranfirst.app.ui.theme.AppCanvas
+import com.quranfirst.app.ui.theme.AppSurface
+import com.quranfirst.app.ui.theme.AppInk
+import com.quranfirst.app.ui.theme.AppMuted
+import com.quranfirst.app.ui.theme.AppIndigo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +81,7 @@ fun QuranFirstHome(
                     }
                 },
                 title = { Text("Quran First", fontWeight = FontWeight.SemiBold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppSurface, titleContentColor = AppInk),
             )
         },
         containerColor = Color.Transparent,
@@ -128,7 +133,7 @@ private fun QuranFirstContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFFF8FAFF), Color(0xFFEFF2FF), Color(0xFFF8F6FF))))
+            .background(Brush.verticalGradient(listOf(AppCanvas, Color(0xFFF0F2FA), Color(0xFFF8F7FC))))
             .padding(contentPadding)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -138,9 +143,9 @@ private fun QuranFirstContent(
             text = "Buktikan Focus bekerja di perangkat nyata.",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = AppIndigo,
         )
-        Text("Android Focus capability prototype", style = MaterialTheme.typography.titleMedium)
+        Text("PENGATURAN FOCUS", style = MaterialTheme.typography.labelLarge, color = AppMuted, fontWeight = FontWeight.SemiBold)
 
         TargetAppPickerCard(
             state = state,
@@ -152,8 +157,8 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("1. Deteksi aplikasi target terakhir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -310,13 +315,19 @@ private fun QuranFirstContent(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Laporan pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Pencatatan diagnostik aktif otomatis sejak aplikasi dibuka. Catatan disimpan lokal dan mencakup siklus aplikasi, event pengujian, error, serta waktu startup. Audio, transkrip, isi layar, dan identitas aplikasi target tidak direkam.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = AppMuted,
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
