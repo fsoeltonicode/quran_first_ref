@@ -9,7 +9,7 @@
 - One native Android application / modular monolith.
 - Tilawa is the canonical local recitation engine, behind an app-owned adapter and capability registry.
 - Quran reading/tilawah and memorization are distinct journeys and progress domains.
-- Focus is a secondary capability and remains a best-effort Android overlay, not an unbypassable lock.
+- Focus is the primary product capability and remains a best-effort Android overlay, not an unbypassable lock. The product loop requires a qualifying Tilawah or Hafalan activity before temporary access to selected apps.
 - AI inference must run on-device; raw audio and user-linked inference data must not be uploaded for cloud processing. The app need not be fully offline: approved non-AI network functions (for example, content or model-asset downloads) may be used after an explicit data-flow/privacy/security review. No cloud AI inference, remote analytics, telemetry, remote crash reporting or advertising.
 - UI does not call the SDK directly.
 - The verifier returns evidence/assessment; it cannot control Focus.
@@ -25,20 +25,20 @@
 **Objective:** Freeze the user-visible MVP journey before production architecture is finalized.
 
 Deliverables:
-- Onboarding and first-run setup.
+- Mandatory Focus-first onboarding and first-run setup (selected apps + duration template).
 - Permission education/request/re-check flows for microphone, Usage Access and overlay, with graceful paths when denied/revoked.
-- Primary navigation: Tilawah default/home; Focus secondary.
+- Primary navigation: Focus-first home; Tilawah and Hafalan are the qualifying Quran actions.
 - Reader journey: surah/ayah selection, continuous reading, display preferences and audio entry.
 - Tilawah journey: free recitation and declared passage behavior, recording state, provisional feedback, stop/review and history.
 - Memorization/setoran journey: surah/ayah range, sequential sessions, error/uncertainty feedback and review.
 - Separate last-qualified passage and sequential journey cursor for tilawah and memorization.
 - Result states: qualified, partial, uncertain, cancelled, technical failure and not assessed; do not invent automatic qualification while DEC-011/012 are blocked.
-- Progress/history terminology, metrics and empty states.
+- Progress/history terminology, including attempts, qualified sessions, ayah coverage, activity duration, streaks, percentages, SDK-native assessment summaries (only when supported) and empty states.
 - Accessibility, large text, touch targets and truthful Focus wording.
 
 Exit gate:
 - Product owner approves scope, screen map, journeys, edge cases and MVP exclusions.
-- Open decisions DEC-008/009 are resolved or explicitly scoped out.
+- DEC-008/009 metric scope and DEC-022 product direction are recorded; DEC-005 choices are 5/15/30/45/60 minutes with a 15-minute default; per-activity/timer semantics remain open.
 - No unresolved behavior is silently filled with assumptions.
 
 ### P2.3 — Production Architecture Blueprint

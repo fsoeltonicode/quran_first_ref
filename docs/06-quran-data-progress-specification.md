@@ -134,25 +134,23 @@ Validation rules:
 
 ### 4.3 Sequential journey
 
-The user may choose an ordered journey from the beginning of the Quran to the end.
+The user may choose an ordered journey from the beginning of the Quran to the end. The journey is optional and remains independent for Tilawah and Hafalan.
 
-For a sequential journey:
+Binding rules (DEC-008, approved 2 January 2027):
 
-- The app offers the next unfinished passage based on that activity type's saved sequential position.
-- The user can accept the suggestion or freely choose another passage.
-- The app must not force sequential use or prevent passage selection outside the suggested next position.
-- The sequential journey state must be stored separately for tilawah and memorization.
-- The journey may only advance after a passage has successfully qualified under the approved verification rules.
-- An interrupted, cancelled, failed, or uncertain attempt must not be treated as completed.
-- The exact passage size or chunking rule for the sequential journey is **OPEN**. It may not be assumed to be one page, one surah, or a fixed number of ayat until approved.
-
-The app must avoid describing the full journey as completed unless all required passages under the chosen completion definition have verified records. The definition of completion, including how skipped or manually selected passages affect the sequential journey, remains open.
+1. Keep the last-qualified passage and sequential journey coverage/cursor separate for each activity type.
+2. Do not impose a fixed chunk size. The user chooses a contiguous surah/ayah range for each activity. The suggested next range begins at the first ayah not yet covered in canonical Quran order; the user chooses the ending ayah for that session.
+3. A manually selected passage contributes to sequential coverage only after the full passage qualifies. It may fill a gap, but it does not skip an earlier uncovered ayah in the next sequential suggestion.
+4. Store qualifying coverage as canonical ayah intervals separately for Tilawah and Hafalan. Repeated qualified ayat do not increase unique coverage. The next cursor is the first ayah in canonical order not yet covered.
+5. A passage is covered only when its full selected range meets the approved qualification policy. Partial, NOT_QUALIFIED, UNCERTAIN, CANCELLED and TECHNICAL_FAILURE attempts do not add coverage.
+6. The journey is complete only when every ayah in the selected Quran edition has qualifying coverage for that activity type. Tilawah coverage never completes Hafalan, and vice versa.
+7. Until DEC-011 and DEC-012 are approved and their evidence gates pass, production AI output must not advance verified coverage, progress or Focus access. Journey logic may be designed and tested with synthetic fixtures only.
 
 ### 4.4 Free passage selection
 
-At any time, the user may select a different surah/ayah range or page range. A manual selection must not be blocked because it is not the next sequential passage.
+At any time, the user may select a different surah/ayah range or supported page range. A manual selection must not be blocked because it is not the next sequential passage.
 
-After a manually selected passage qualifies, Quran First must update the last-completed record for that activity type. The rule for how a manual selection affects the separate sequential journey cursor remains an explicit open decision; the system must retain enough information to support either an independent sequential cursor or a cursor recalculated from verified coverage.
+A qualifying manual selection updates the last-qualified passage for its activity type. It also adds its canonical ayah interval to that activity type's sequential coverage, subject to the full-range qualification rule above. The cursor remains the first uncovered ayah in canonical Quran order; therefore a later manual passage can fill a gap without moving the suggestion past an earlier gap.
 
 ## 5. Independent tilawah and memorization progress
 
@@ -181,7 +179,7 @@ If sequential journey mode is supported, store a separate cursor for the next su
 
 This answers: "Where should I continue if I choose to follow the ordered Quran journey?"
 
-Keeping this separate from the last-completed passage prevents a free passage choice from being confused with sequential completion. The product decision governing how manual selections affect this cursor remains open.
+Keeping this separate from the last-completed passage prevents a free passage choice from being confused with sequential completion. The cursor is derived from the first canonical ayah not yet covered by a fully qualified passage in that activity type. Manual qualified passages add coverage but cannot skip an earlier gap.
 
 ### 5.3 Continuation experience
 
@@ -231,6 +229,8 @@ A logical activity record should contain:
 | Started timestamp | When the user began the activity. |
 | Submitted timestamp | When the user submitted the activity, if applicable. |
 | Completed timestamp | When a qualifying completion was confirmed, if applicable. |
+| Measured activity duration | User-activity/recording elapsed time when available; processing/wait time is excluded from recitation duration and treated separately. |
+| Quran position confidence | Reliable canonical position, ambiguous/lost position, or location unknown; unknown must remain explicit and must not be converted into ayah coverage. |
 | Outcome | Qualified, not qualified, uncertain, technical failure, or cancelled. |
 | Qualification policy version | Identifies the rules applied to the activity. |
 | Verifier version | Identifies the local verification engine/model version where needed for reproducibility. |
@@ -249,7 +249,7 @@ The product must not silently overwrite a previous outcome. If a later attempt q
 
 ### 7.1 Source of truth
 
-The activity history is the source of truth. Progress summaries are derived from qualifying records and must not be maintained as unrelated counters that can drift from history.
+The activity history is the source of truth. Progress summaries are derived from activity records and qualifying evidence; they must not be maintained as unrelated counters that can drift from history. Free Tilawah sessions with unknown/ambiguous location remain in history with an explicit location-unknown state and measured activity duration when available. They must not create fabricated ayah coverage or percentage progress; qualified-session counting remains conditional on the approved qualification policy.
 
 At minimum, the app should support:
 
@@ -269,15 +269,11 @@ Each view must distinguish tilawah from memorization.
 - Editing or deleting a history record, if ever permitted, must cause derived summaries to be recalculated consistently.
 - A missing or unavailable Quran reference must not be silently interpreted as zero progress.
 
-Exact progress measures—such as completed ayat, passages, pages, recitation duration, consistency, or streaks—remain open. Do not create a combined score for tilawah and memorization without a separately approved definition.
+The approved MVP metric scope (DEC-009, product-owner update 2 January 2027) includes: (1) attempts by outcome, retained in history and never mislabeled as completed progress; (2) distinct QUALIFIED sessions per activity type; (3) unique canonical ayah coverage from fully qualified passages, deduplicated across repeats and shown separately for Tilawah and Hafalan; (4) measured activity-duration totals, distinguishing user activity/recording time from processing/wait time and attempted from qualified activity; (5) streaks based on consecutive captured local calendar dates with at least one qualifying Quran activity, with separate Tilawah/Hafalan views; (6) percentage progress using unique verified ayah coverage divided by the total canonical ayah count for the selected edition, separately by activity type and with the denominator disclosed; and (7) an SDK-native assessment summary/score only where the pinned Tilawa SDK explicitly exposes a documented, stable, user-meaningful value. The app must not calculate a composite score or combine Tilawah/Hafalan into a new numeric grade. Raw SDK confidence/diagnostic values are not user scores. If no supported overall SDK score exists, show the approved qualification outcome and supported checker/mistake summary instead. A free-recitation session without reliable canonical location may appear in history and in qualified-session totals only if qualification policy supports it; it contributes no invented ayah coverage or percentage. Missing/corrupt history is unavailable, not zero.
 
 ### 7.3 Date and timezone handling
 
-Store activity timestamps in a timezone-safe form, such as UTC instants, and calculate local daily/weekly groupings using the user's applicable local timezone.
-
-The product must define how historical records are grouped if the user changes timezone. The rule must be consistent and documented; it must not silently move activity between reporting periods in a way that misleads the user.
-
-The exact start of the week for weekly reports is an **OPEN** product decision.
+Store the UTC completion instant and the device IANA timezone ID/offset captured at completion. Assign the event to its local calendar date in that captured timezone; weekly periods run Monday through Sunday (ISO week). A later timezone change does not silently move historical events between days or weeks. Daylight-saving transitions follow the captured timezone's calendar rules.
 
 ## 8. Data integrity and content validation
 
@@ -350,11 +346,9 @@ The following decisions are intentionally unresolved:
 5. Whether translation, transliteration, tajwid coloring, or alternate display scripts are in scope.
 6. Audio reference source, reciter selection, licensing, segmentation, and alignment with the selected MSI Usmani text edition.
 7. Exact content package format, update process, checksum/signature strategy, and offline installation behavior.
-8. Sequential journey chunk size and the rule for advancing to the next passage.
-9. How a manually selected passage affects the separate sequential journey cursor.
-10. Whether sequential journey completion means every ayah was verified, and how gaps, repeats, or out-of-order selections are represented.
-11. Exact progress metrics and units for tilawah and memorization.
-12. Daily/weekly date boundaries and the first day of the week.
+8. Retry grouping and the presentation of repeated attempts in history (distinct from the approved deduplication of verified ayah coverage).
+
+DEC-008 and DEC-009 are decided product rules; their implementation remains subject to the qualification, content-integrity, and calendar-boundary evidence gates.
 13. Retry grouping and the presentation of repeated attempts in history.
 14. Retention, deletion, backup, and export behavior for activity history and progress.
 15. Whether users may edit or delete activity records and, if so, how derived progress is recalculated.

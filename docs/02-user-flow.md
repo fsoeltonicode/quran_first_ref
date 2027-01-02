@@ -11,23 +11,26 @@ It describes the intended product journey, not the final screen design or platfo
 
 ## 2. Main user journey
 
-The main journey has three connected parts:
+The main journey is Focus-first and has four connected parts:
 
-1. **Set up focus control:** choose the apps to restrict and set the temporary access duration.
-2. **Complete a Quran activity:** perform tilawah or submit a memorization recitation and receive a verification result.
-3. **Review activity:** see the activity in history and in the progress summary.
+1. **Mandatory Focus setup:** choose distracting apps to restrict and select an access-duration template.
+2. **Pending Focus:** selected apps remain subject to best-effort Blocking Overlay behavior while access is pending.
+3. **Complete a Quran activity:** perform Tilawah or submit Hafalan; only a qualifying result plus a confirmed Focus release condition can start temporary access.
+4. **Review activity and habit progress:** inspect history, duration, streaks and percentage progress, plus SDK-native assessment summaries only where supported.
 
 ## 3. First-time setup
 
 1. The user opens Quran First.
-2. Quran First explains that app restriction depends on operating-system capabilities and the permissions the user grants.
-3. The user grants the permissions needed by the selected platform.
-4. The user chooses which apps Quran First should restrict.
-5. The user chooses the temporary access duration that will apply after a Quran task qualifies.
-6. Quran First shows the selected apps and the configured duration.
-7. Setup is complete when the required capabilities have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or that every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
+2. Quran First explains that its primary purpose is to interrupt doomscrolling by requiring Tilawah or Hafalan before temporary access to selected apps.
+3. The user enters the mandatory Focus setup flow; there is no silent skip of the setup journey.
+4. Quran First checks capabilities and guides the user through the necessary system permission steps. The operating system remains in control; the app cannot grant permissions on the user's behalf.
+5. The user chooses which supported distracting apps to restrict.
+6. The user chooses one of five access-duration templates: 5, 15, 30, 45 or 60 minutes. The default selection is 15 minutes; no custom duration is available. Whether the setting is shared across Tilawah/Hafalan or can vary by activity remains open under DEC-005.
+7. Quran First shows the selected apps, chosen template/duration and capability status.
+8. Setup is complete only when required capability states have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
+9. If required permissions are denied or Focus is unavailable, Quran First must state clearly that the core Focus protection is not active; it must not represent setup as complete or imply selected apps are being restricted. The user may retry or leave setup, but cannot receive temporary access through an inactive/unverified Focus controller.
 
-**Important:** The duration configured here is the time the user gets to access selected apps after a successful Quran task. It is not a countdown for how long the apps remain locked.
+**Important:** The chosen duration is temporary access time after a qualifying Quran task and confirmed release condition. It is not a countdown for how long the apps remain locked. The user selects 5, 15, 30, 45 or 60 minutes, with 15 minutes as the default. No custom-duration option is available. Whether the setting is shared across Tilawah/Hafalan or can vary by activity remains open under DEC-005.
 
 Android is prioritized for the first implementation. Exact permission screens and setup sequence will be specified after the Android app-restriction mechanism has passed feasibility testing. iOS remains a possible later platform.
 
@@ -124,7 +127,7 @@ Before recording, the user selects or accepts a continuation passage using the r
 
 ## 6. Memorization submission flow
 
-Before recording, the user selects or accepts a memorization passage using the same passage-reference rules in Document 6. Whether the selected text is hidden during the attempt, revealed after submission, or offered as a study aid remains open in Document 8.
+Before recording, the user selects or accepts a memorization passage using the same passage-reference rules in Document 6. Per the product-owner-approved Hafalan interaction (2 January 2027), the selected Quran text is visible during passage review/preparation, hidden throughout recording, and revealed again after stop/submit for review alongside the result. The surah/ayah reference remains visible during recording; no show-text toggle is offered in the MVP.
 
 1. The user selects **Memorization**.
 2. The user submits a recitation from memory.
@@ -161,7 +164,7 @@ This design does not suspend or disable selected apps. It places a screen overla
 
 At minimum, activity history should identify the activity type, date, and verification outcome. Tilawah and memorization progress should remain distinguishable.
 
-The exact metrics, charts, filters, and report export options are not defined here. They will be decided in the product requirements document.
+The MVP report surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks and percentage progress. Daily and weekly summaries are both in scope. Any numeric assessment score or summary must come directly from a documented, supported Tilawa SDK output; do not invent an app-level or cross-activity score. If the SDK does not expose a supported overall score, show qualification outcome and supported checker/mistake summary instead.
 
 ## 9. Simple flow diagram
 
@@ -230,12 +233,11 @@ The following details remain open and must not be assumed:
 - how direct notification actions that do not open the target app are handled or explained;
 - what happens if Usage Access or Display over other apps permission is revoked;
 - app selection behavior and package-visibility restrictions;
-- the sequential-journey chunk size and how manually selected passages affect its cursor;
 - exact qualification thresholds for tilawah and memorization;
 - how many retries are allowed and whether partial attempts are saved;
 - what happens if temporary-access release or focus restoration cannot be confirmed;
 - whether access duration can be changed for each activity or only in settings;
-- exact daily and weekly progress metrics; and
+- additional report filters, chart presentation and export/share behavior beyond the approved DEC-009 rules;
 - whether reports can be exported or shared.
 
 These decisions belong in the product requirements and business rules documents. Platform-specific behavior belongs in the technical architecture.

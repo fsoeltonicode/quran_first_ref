@@ -7,21 +7,25 @@
 
 People may want to reduce time spent in selected distracting apps, but a generic time limit does not connect that access to a meaningful personal priority. At the same time, completing Quran activities is more motivating when users can see their consistency and progress over time.
 
-Quran First connects these needs: access to apps chosen by the user is conditional on completing a Quran activity, and completed activities contribute to a simple personal progress record.
+Quran First is a Focus-first anti-doomscrolling product: access to apps chosen by the user is conditional on completing a Quran activity. Tilawah and Hafalan are the qualifying actions that reconnect the user with the Quran before temporary access is released; progress reporting reinforces the habit.
 
 ## 2. Product vision
 
-Help adults build a consistent Quran habit by temporarily restricting access to apps they choose, granting a user-configured period of access after a Quran task has been completed and verified, and showing users a clear record of their Quran activities and progress.
+Help adults interrupt doomscrolling by making Focus the primary experience: users configure distracting apps and access-duration templates, then complete Tilawah or Hafalan before a user-configured period of access is released, subject to verified product and platform conditions. The app records Quran activity and Focus-related habit progress.
 
 The product should feel like one understandable habit-building experience—not a complex productivity or analytics platform.
 
-## 3. The two product pillars
+## 3. Product pillars
 
-### A. Focus control
+### A. Focus control — primary pillar
 
 Quran First lets users choose distracting apps and attempts to place a user-consented Blocking Overlay over a selected app when it is detected in the foreground while a Quran task is pending. After a task qualifies, the app attempts to release that restriction and grant temporary access. This is a best-effort screen-level barrier, not operating-system suspension.
 
-### B. Progress visibility
+### B. Quran activity — qualifying action
+
+Tilawah and Hafalan are separate ways for users to reconnect with the Quran before temporary access is granted. Neither is merely an optional add-on to a general recitation app.
+
+### C. Progress visibility
 
 Quran First records completed Quran activities and presents a simple view of the user's tilawah and memorization activity over time. Users should be able to understand what they have completed and how consistently they are practicing.
 
@@ -55,9 +59,7 @@ The initial experience should include:
 - **Progress overview:** a simple summary that helps the user see completed Quran activities over a selected period.
 - **Daily and weekly reports:** a readable summary of activity and consistency for the day and week.
 
-The first version should prioritize accurate, understandable records over elaborate charts, scores, or analytics. A report must distinguish an activity that was attempted from one that was successfully verified.
-
-Exact progress metrics—such as how to measure quantity, duration, consistency, or memorization progress—must be decided in the requirements document after the task types and verification rules are defined. Do not invent a single score that mixes tilawah and memorization.
+The MVP includes activity duration, streaks and percentage progress, alongside attempts, qualified sessions and verified ayah coverage. Daily and weekly views must distinguish attempts from qualified activity, show Tilawah and Hafalan separately, and disclose each metric's basis. Any numeric assessment value must come directly from a documented, supported Tilawa SDK output with its meaning preserved. Do not create an app-generated or cross-activity composite score; if the SDK exposes no supported overall score, show the qualification outcome and supported checker/mistake summary instead.
 
 ## 6. Intended users
 
@@ -73,11 +75,11 @@ Android is prioritized for the first implementation. iOS remains a possible late
 
 ## 7. Initial product scope
 
-The initial product should support the capabilities needed for focus control and basic progress visibility:
+The initial product should support the capabilities needed for Focus-first doomscrolling interruption, Quran qualification and progress visibility:
 
 **Focus control**
 - selecting apps to restrict;
-- configuring the temporary access duration;
+- choosing from curated temporary-access duration templates;
 - attempting the best-effort Blocking Overlay over selected apps detected in the foreground while a Quran task is pending;
 - completing tilawah or memorization submission;
 - evaluating whether the Quran task qualifies;
@@ -102,7 +104,7 @@ The following are outside the initial product scope unless explicitly approved l
 - claiming that app blocking is impossible to bypass;
 - social feeds, public leaderboards, or community competitions;
 - complex reward economies, points, or monetization mechanics;
-- advanced analytics or elaborate scoring systems;
+- opaque or religiously framed scoring beyond the approved activity metrics;
 - cloud-based audio inference or uploading Quran recordings for verification; and
 - unrelated device-monitoring features.
 
@@ -162,7 +164,7 @@ The following items are intentionally not decided in this document:
 - supported device and operating-system versions;
 - authoritative Quran text, audio reference, and licensing source;
 - exact qualification rules for tilawah and memorization, including how imperfect or uncertain recitations are handled;
-- available duration choices and their minimum/maximum values;
+- whether the duration can vary by activity;
 - precise platform mechanism for restricting selected apps;
 - exact progress metrics and units for tilawah and memorization;
 - whether progress summaries need export or sharing in the initial release; and
