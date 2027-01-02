@@ -7,6 +7,9 @@ import android.os.SystemClock
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
+import com.quranfirst.app.application.focus.FocusAccessDurationCoordinator
+import com.quranfirst.app.application.entry.OnboardingCompletionRepository
+import com.quranfirst.app.application.entry.OnboardingEntryCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
 import com.quranfirst.app.application.focus.FocusSessionStateStore
 import com.quranfirst.app.data.local.FocusPreferencesStore
@@ -47,7 +50,16 @@ class QuranFirstApplication : Application() {
     lateinit var focusPrototypeCoordinator: FocusPrototypeCoordinator
         private set
 
+    lateinit var focusAccessDurationCoordinator: FocusAccessDurationCoordinator
+        private set
+
     lateinit var focusPreferencesStore: FocusPreferencesStore
+        private set
+
+    lateinit var onboardingCompletionRepository: OnboardingCompletionRepository
+        private set
+
+    lateinit var onboardingEntryCoordinator: OnboardingEntryCoordinator
         private set
 
     /**
@@ -107,6 +119,8 @@ class QuranFirstApplication : Application() {
         focusSessionStateStore = FocusSessionStateStore()
         focusSessionController = FocusSessionController(packageName, focusSessionStateStore)
         focusPreferencesStore = FocusPreferencesStore(this)
+        onboardingCompletionRepository = focusPreferencesStore
+        onboardingEntryCoordinator = OnboardingEntryCoordinator(onboardingCompletionRepository)
         applicationWorker = Executors.newSingleThreadExecutor { task ->
             Thread(task, "QuranFirstApplicationWorker")
         }
@@ -137,6 +151,16 @@ class QuranFirstApplication : Application() {
             diagnosticEventProvider = diagnosticJournal::snapshot,
             diagnosticSessionId = diagnosticSessionId,
         )
+        focusAccessDurationCoordinator = FocusAccessDurationCoordinator(
+            repository = focusPreferencesStore,
+            canChangeDuration = { focusPrototypeCoordinator.state().canChangeAccessDuration },
+            applyRuntimeDuration = focusPrototypeCoordinator::setAccessDurationMinutes,
+        )
+        databaseReady.whenComplete { _, _ ->
+            if (::focusPrototypeCoordinator.isInitialized) {
+                focusPrototypeCoordinator.refreshSpecialAccess()
+            }
+        }
     }
 
     fun recordMainActivityCreated() {

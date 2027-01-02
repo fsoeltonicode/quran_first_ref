@@ -77,7 +77,7 @@ class FocusSessionStateStoreTest {
             ),
         )
 
-        assertFalse(store.updateAccessDurationMinutes(10))
+        assertFalse(store.updateAccessDurationMinutes(5))
         assertEquals(15, store.snapshot().accessDurationMinutes)
     }
 

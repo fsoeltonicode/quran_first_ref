@@ -321,6 +321,8 @@ A practical initial code organization may use these logical packages or modules:
 - platform.android.focus — foreground monitoring, permissions, overlay, and timer adapters;
 - platform.android.audio — microphone capture and audio-processing integration.
 
+The first-run entry flow follows the same dependency direction: presentation observes the onboarding state and sends completion through the application-layer OnboardingEntryCoordinator; the coordinator depends on the OnboardingCompletionRepository contract; the DataStore-backed FocusPreferencesStore implements that contract. Presentation and MainActivity do not manipulate DataStore keys or persistence details directly.
+
 This is a suggested starting boundary, not a requirement to create a separate Gradle module for every item. Keep the first implementation small and split modules only when there is a concrete build, ownership, or testability benefit.
 
 ## 12. Decisions still open

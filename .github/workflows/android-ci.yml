@@ -2,9 +2,15 @@ name: Android CI
 
 on:
   push:
-    branches: [main, feat/android-focus-prototype, feat/tilawa-quran-integration]
+    branches:
+      - main
+      - feat/android-focus-prototype
+      - feat/tilawa-quran-integration
+      - feat/splash-onboarding-dashboard-flow-2027-01
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - feat/tilawa-quran-integration
   workflow_dispatch:
     inputs:
       run_instrumented_ui:
@@ -121,7 +127,7 @@ jobs:
 
   instrumented-ui-test:
     name: Optional Compose instrumentation test on GitHub emulator
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_instrumented_ui) || (github.event_name == 'push' && github.ref == 'refs/heads/feat/tilawa-quran-integration')
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_instrumented_ui) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/tilawa-quran-integration' || github.ref == 'refs/heads/feat/splash-onboarding-dashboard-flow-2027-01')) || (github.event_name == 'pull_request' && github.base_ref == 'feat/tilawa-quran-integration')
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk

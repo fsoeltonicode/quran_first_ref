@@ -1,5 +1,6 @@
 package com.quranfirst.app.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,11 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -65,9 +70,13 @@ internal fun QuranFirstRoot(
     tilawaState: TilawaRecordingState,
     onStartTilawaRecording: (Int, Int, Int, Int) -> Unit,
     onStopTilawaRecording: () -> Unit,
-    focusContent: @Composable (Modifier) -> Unit,
+    startOnFocus: Boolean = false,
+    onExitFocusSetup: () -> Unit = {},
+    focusContent: @Composable (Modifier, (() -> Unit)?) -> Unit,
 ) {
-    var selectedModule by rememberSaveable { mutableStateOf(QuranFirstModule.TILAWA.name) }
+    var selectedModule by rememberSaveable(startOnFocus) {
+        mutableStateOf(if (startOnFocus) QuranFirstModule.FOCUS.name else QuranFirstModule.TILAWA.name)
+    }
     val activeModule = runCatching { QuranFirstModule.valueOf(selectedModule) }
         .getOrDefault(QuranFirstModule.TILAWA)
     val recordingInProgress = tilawaState is TilawaRecordingState.Starting ||
@@ -76,22 +85,25 @@ internal fun QuranFirstRoot(
         tilawaState is TilawaRecordingState.Processing
 
     Scaffold(
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    modifier = Modifier.testTag("navigation-tilawa"),
-                    selected = activeModule == QuranFirstModule.TILAWA,
-                    onClick = { selectedModule = QuranFirstModule.TILAWA.name },
-                    icon = { Text("📖") },
-                    label = { Text("Tilawa") },
-                )
-                NavigationBarItem(
-                    selected = activeModule == QuranFirstModule.FOCUS,
-                    enabled = !recordingInProgress,
-                    onClick = { selectedModule = QuranFirstModule.FOCUS.name },
-                    icon = { Text("🎯") },
-                    label = { Text("Android Focus") },
-                )
+            if (!startOnFocus) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 8.dp) {
+                    NavigationBarItem(
+                        modifier = Modifier.testTag("navigation-tilawa"),
+                        selected = activeModule == QuranFirstModule.TILAWA,
+                        onClick = { selectedModule = QuranFirstModule.TILAWA.name },
+                        icon = { Text("◉", color = MaterialTheme.colorScheme.primary) },
+                        label = { Text("Tilawah") },
+                    )
+                    NavigationBarItem(
+                        selected = activeModule == QuranFirstModule.FOCUS,
+                        enabled = !recordingInProgress,
+                        onClick = { selectedModule = QuranFirstModule.FOCUS.name },
+                        icon = { Text("◎", color = MaterialTheme.colorScheme.secondary) },
+                        label = { Text("Android Focus") },
+                    )
+                }
             }
         },
     ) { innerPadding ->
@@ -106,6 +118,7 @@ internal fun QuranFirstRoot(
             )
             QuranFirstModule.FOCUS -> focusContent(
                 Modifier.padding(innerPadding),
+                if (startOnFocus) onExitFocusSetup else null,
             )
         }
     }
@@ -201,33 +214,62 @@ private fun TilawaHomeScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().testTag("tilawa-content"),
+        modifier = modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background, Color(0xFFF0F2FA), Color(0xFFF8F7FC))))
+            .testTag("tilawa-content"),
         state = listState,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Quran First",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = "Tilawa",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "Baca Al-Qur'an • Mushaf Standar Indonesia",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
+                            ),
+                            MaterialTheme.shapes.medium,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("QF", color = Color.White, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "QURAN FIRST",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(
+                        text = "Tilawah",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "Mushaf Standar Indonesia",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -259,7 +301,12 @@ private fun TilawaHomeScreen(
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -364,7 +411,12 @@ private fun TilawaHomeScreen(
 
         if (loadError != null) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
                     Text(
                         text = "Data surah gagal dimuat: " + loadError,
                         modifier = Modifier.padding(16.dp),
@@ -375,7 +427,12 @@ private fun TilawaHomeScreen(
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -671,7 +728,12 @@ private fun TilawaVerseCard(
         }
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

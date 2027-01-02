@@ -19,15 +19,16 @@ The main journey has three connected parts:
 
 ## 3. First-time setup
 
-1. The user opens Quran First.
-2. Quran First explains that app restriction depends on operating-system capabilities and the permissions the user grants.
-3. The user grants the permissions needed by the selected platform.
-4. The user chooses which apps Quran First should restrict.
-5. The user chooses the temporary access duration that will apply after a Quran task qualifies.
-6. Quran First shows the selected apps and the configured duration.
-7. Setup is complete when the required capabilities have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or that every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
+1. The user opens Quran First and sees the Splash screen.
+2. On first launch, the user enters a four-step horizontal stepper: **Izin aplikasi → Aplikasi target → Aktivitas Quran → Durasi akses**. Returning users proceed from Splash to Dashboard.
+3. **Step 1 — Izin aplikasi:** Quran First shows the actual Usage Access, overlay, notification permission, device-notification, and encrypted-storage states. Each Android permission action opens the relevant system page. When the user returns, Quran First re-checks capability state; visiting Settings alone is never treated as a granted permission. The user may continue with a truthful limited status.
+4. **Step 2 — Aplikasi target:** the user selects one or more installed launcher apps that Focus should restrict. At least one target must be selected before continuing.
+5. **Step 3 — Aktivitas Quran:** the user chooses Tilawah or Hafalan, selects a surah, starting ayah, and ayah count. Quran First validates the requested ayah range against the bundled chapter data. Hafalan selection is saved as a preference, but its exercise experience remains unavailable in this prototype and must be labelled clearly.
+6. **Step 4 — Durasi akses:** the user chooses the temporary access duration that will apply after a qualifying Quran task: 5, 15, 30, 45, or 60 minutes (15 minutes by default).
+7. On final confirmation, Quran First saves the selected activity plan and marks onboarding complete, then opens Dashboard. The Dashboard displays the saved activity plan; Focus remains separately accessible from settings.
+8. Setup completion does not guarantee that the overlay is currently visible or that every launch path is covered. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
 
-**Important:** The duration configured here is the time the user gets to access selected apps after a successful Quran task. It is not a countdown for how long the apps remain locked. For the Android prototype, choices are 5, 10, 15 or 30 minutes (default 15); the setting is editable only while the Focus session is stopped, and the timer cannot be paused or extended.
+**Important:** The duration configured here is the time the user gets to access selected apps after a successful Quran task. It is not a countdown for how long the apps remain locked. For the Android prototype, choices are 5, 15, 30, 45 or 60 minutes (default 15); the setting is editable only while the Focus session is stopped, and the timer cannot be paused or extended.
 
 Android is prioritized for the first implementation. Exact permission screens and setup sequence will be specified after the Android app-restriction mechanism has passed feasibility testing. iOS remains a possible later platform.
 

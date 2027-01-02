@@ -2,6 +2,7 @@ package com.quranfirst.app.data.local
 
 import com.quranfirst.app.application.focus.FocusSessionCheckpoint
 import com.quranfirst.app.application.focus.FocusSessionRepository
+import com.quranfirst.app.domain.focus.FocusAccessTimer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 
@@ -72,6 +73,6 @@ class RoomFocusSessionRepository(
     }
 
     companion object {
-        private val SUPPORTED_DURATIONS = setOf(5, 10, 15, 30)
+        private val SUPPORTED_DURATIONS = FocusAccessTimer.AVAILABLE_DURATION_MINUTES.toSet()
     }
 }

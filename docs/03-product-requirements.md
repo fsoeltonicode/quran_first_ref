@@ -49,7 +49,19 @@ Permission setup is a core product requirement. Users must not be left to work t
 
 ### Permission inventory
 
-For the Android Blocking Overlay prototype, Usage Access and Display over other apps are candidate special accesses. Quran First MUST explain each separately, request them only when the relevant focus-control feature is being configured, and verify their state when the user returns from Settings. The final permission inventory remains subject to prototype results and policy review. The product MUST NOT request a broad permission simply because it is convenient for implementation.
+For the Android Blocking Overlay prototype, Usage Access and Display over other apps are candidate special accesses. Quran First MUST explain each separately, request them only when the relevant focus-control feature is being configured, and verify their state when the user returns from Settings. Notification authorization and device-level notification enablement MUST be shown as separate states. The final permission inventory remains subject to prototype results and policy review. The product MUST NOT request a broad permission simply because it is convenient for implementation.
+
+### First-run onboarding stepper
+
+| ID | Priority | Requirement |
+|---|---|---|
+| SETUP-01 | MUST | First launch MUST use a four-step stepper in this order: Android permissions, target-app selection, Quran activity plan, and temporary-access duration. |
+| SETUP-02 | MUST | The permission step MUST show live, separately verified Usage Access, overlay, notification authorization, device notification, and encrypted-storage status. Returning from Android Settings MUST refresh the relevant status. |
+| SETUP-03 | MUST | The target-app step MUST let the user select one or more installed launcher apps. The user MUST select at least one target before continuing. Only explicitly selected apps may be treated as Focus targets. |
+| SETUP-04 | MUST | The Quran activity step MUST allow Tilawah or Hafalan selection and capture surah number, starting ayah, and ayah count. The ayah range MUST be validated against the selected surah's bundled canonical chapter data. |
+| SETUP-05 | MUST | The duration step MUST use the existing supported duration choices of 5, 15, 30, 45, and 60 minutes, with 15 minutes as the default and existing Focus persistence as the source of truth. |
+| SETUP-06 | MUST | Final onboarding confirmation MUST persist the selected Quran activity plan atomically with onboarding completion. A failed write MUST keep the user on the final step and MUST NOT route to Dashboard. |
+| SETUP-07 | MUST | Hafalan may be selected and saved as a preference while its activity experience is unavailable, but the UI MUST clearly disclose that it cannot yet be started. |
 
 For every permission or protected capability identified during platform design, the team must record:
 
@@ -72,7 +84,7 @@ For every permission or protected capability identified during platform design, 
 | APP-06 | MUST | Quran First MUST explain when the operating system or a missing permission prevents an app from being selected or restricted. |
 | APP-07 | MUST | If no supported app is selected, Quran First MUST explain that focus control is not configured and MUST NOT imply that selected apps are being restricted. |
 
-For the Android Focus prototype, the approved duration choices are **5, 10, 15 and 30 minutes**, with **15 minutes** as the default. The user may change the configured duration only while the Focus session is stopped. Pause and extension are not available in this prototype. Per-activity overrides remain OPEN.
+For the Android Focus prototype, the approved duration choices are **5, 15, 30, 45 and 60 minutes**, with **15 minutes** as the default. The user may change the configured duration only while the Focus session is stopped. Pause and extension are not available in this prototype. Per-activity overrides remain OPEN.
 
 ## 6. Quran activity: tilawah and memorization
 

@@ -7,6 +7,9 @@ import java.util.concurrent.Executor
 data class FocusPrototypeCapabilities(
     val usageAccessGranted: Boolean,
     val overlayPermissionGranted: Boolean,
+    val notificationPermissionGranted: Boolean = false,
+    val notificationsEnabled: Boolean = false,
+    val encryptedStorageReady: Boolean = false,
 )
 
 data class ForegroundAppObservation(
@@ -93,6 +96,9 @@ interface FocusPrototypeGateway {
 data class FocusPrototypeUiState(
     val usageAccessGranted: Boolean = false,
     val overlayPermissionGranted: Boolean = false,
+    val notificationPermissionGranted: Boolean = false,
+    val notificationsEnabled: Boolean = false,
+    val encryptedStorageReady: Boolean = false,
     val selectableTargetApps: List<SelectableTargetApp> = emptyList(),
     val selectedTargetPackages: Set<String> = emptySet(),
     /** Launcher catalog exists only while the in-app picker is open. */
@@ -101,6 +107,8 @@ data class FocusPrototypeUiState(
     val focusSessionRuntimeStatus: FocusSessionRuntimeStatus = FocusSessionRuntimeStatus.STOPPED,
     val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
     val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
+    val accessDurationMessage: String = "Durasi akses 15 menit digunakan untuk sesi Focus berikutnya.",
+    val accessDurationSaving: Boolean = false,
     val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
     val accessTimerMessage: String = "Timer belum dimulai.",
     val targetAppsLoading: Boolean = false,
@@ -128,11 +136,38 @@ data class FocusPrototypeUiState(
             else -> focusProbeMessage
         }
 
+    val focusSetupReady: Boolean
+        get() = !targetAppsLoading &&
+            usageAccessGranted &&
+            overlayPermissionGranted &&
+            notificationPermissionGranted &&
+            notificationsEnabled &&
+            encryptedStorageReady &&
+            selectedTargetPackages.isNotEmpty()
+
+    val focusSetupReadinessMessage: String
+        get() = when {
+            targetAppsLoading -> "Daftar aplikasi sedang diperbarui."
+            selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target."
+            !usageAccessGranted -> "Izin Usage Access belum aktif."
+            !overlayPermissionGranted -> "Izin tampil di atas aplikasi lain belum aktif."
+            !notificationPermissionGranted -> "Izin notifikasi Quran First belum diberikan."
+            !notificationsEnabled -> "Notifikasi Quran First dinonaktifkan di pengaturan perangkat."
+            !encryptedStorageReady -> "Penyimpanan lokal terenkripsi belum siap atau tidak tersedia."
+            else -> "Konfigurasi Focus siap untuk dimulai. Perlindungan tetap bersifat best-effort Android."
+        }
+
+    /**
+     * Keep this action available when notification authorization is missing:
+     * the Android gateway uses the tap to request POST_NOTIFICATIONS or explain
+     * that app notifications were disabled in system settings.
+     */
     val canStartFocusSession: Boolean
         get() = !targetAppsLoading &&
             !targetAppPickerOpen &&
             usageAccessGranted &&
             overlayPermissionGranted &&
+            encryptedStorageReady &&
             selectedTargetPackages.isNotEmpty() &&
             focusSessionRuntimeStatus != FocusSessionRuntimeStatus.RUNNING &&
             focusSessionRuntimeStatus != FocusSessionRuntimeStatus.STARTING &&
@@ -149,6 +184,9 @@ data class FocusPrototypeUiState(
             selectedTargetPackages.isEmpty() -> "Pilih minimal satu aplikasi target melalui tombol Tambah aplikasi."
             !usageAccessGranted -> "Aktifkan Usage Access sebelum memulai sesi uji."
             !overlayPermissionGranted -> "Aktifkan izin overlay sebelum memulai sesi uji."
+            !notificationPermissionGranted -> "Berikan izin notifikasi agar sesi Focus memiliki notifikasi dan kontrol berhenti."
+            !notificationsEnabled -> "Aktifkan notifikasi Quran First di pengaturan perangkat."
+            !encryptedStorageReady -> "Penyimpanan lokal terenkripsi belum siap atau tidak tersedia. Sesi tidak dapat dimulai."
             focusSessionRuntimeStatus == FocusSessionRuntimeStatus.RUNNING ||
                 focusSessionRuntimeStatus == FocusSessionRuntimeStatus.STARTING ->
                 "Sesi sedang aktif atau dimulai. Hentikan sesi sebelum mengubah pilihan."
@@ -240,12 +278,18 @@ class FocusPrototypeCoordinator(
                     "SPECIAL_ACCESS_REFRESH",
                     "COMPLETED",
                     "Usage Access=" + (if (capabilities.usageAccessGranted) "GRANTED" else "NOT_GRANTED") +
-                        "; overlay=" + (if (capabilities.overlayPermissionGranted) "GRANTED" else "NOT_GRANTED") + ".",
+                        "; overlay=" + (if (capabilities.overlayPermissionGranted) "GRANTED" else "NOT_GRANTED") +
+                        "; notification_permission=" + (if (capabilities.notificationPermissionGranted) "GRANTED" else "NOT_GRANTED") +
+                        "; notifications_enabled=" + (if (capabilities.notificationsEnabled) "YES" else "NO") +
+                        "; encrypted_storage=" + (if (capabilities.encryptedStorageReady) "READY" else "NOT_READY") + ".",
                 )
                 updateState {
                     it.copy(
                         usageAccessGranted = capabilities.usageAccessGranted,
                         overlayPermissionGranted = capabilities.overlayPermissionGranted,
+                        notificationPermissionGranted = capabilities.notificationPermissionGranted,
+                        notificationsEnabled = capabilities.notificationsEnabled,
+                        encryptedStorageReady = capabilities.encryptedStorageReady,
                     )
                 }
             }
@@ -254,6 +298,9 @@ class FocusPrototypeCoordinator(
                     it.copy(
                         usageAccessGranted = false,
                         overlayPermissionGranted = false,
+                        notificationPermissionGranted = false,
+                        notificationsEnabled = false,
+                        encryptedStorageReady = false,
                     )
                 }
             }
@@ -290,16 +337,27 @@ class FocusPrototypeCoordinator(
     fun setTargetAppSelected(packageName: String, selected: Boolean) =
         targetAppSelectionCoordinator.setTargetAppSelected(packageName, selected)
 
-    fun setAccessDurationMinutes(minutes: Int) {
+    fun setAccessDurationMinutes(minutes: Int): Boolean {
         if (sessionStateStore.updateAccessDurationMinutes(minutes)) {
             recordDiagnosticEvent("FOCUS_TIMER_DURATION", "UPDATED", "Durasi akses diperbarui.")
             updateState {
-                it.copy(accessTimerMessage = "Durasi akses " + minutes + " menit digunakan untuk sesi berikutnya.")
+                it.copy(accessDurationMessage = "Durasi akses " + minutes + " menit tersimpan untuk sesi berikutnya.")
             }
-        } else {
-            updateState {
-                it.copy(accessTimerMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.")
-            }
+            return true
+        }
+        updateState {
+            it.copy(accessDurationMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.")
+        }
+        return false
+    }
+
+    fun setAccessDurationSaving(saving: Boolean) {
+        updateState { it.copy(accessDurationSaving = saving) }
+    }
+
+    fun reportAccessDurationPersistenceFailure() {
+        updateState {
+            it.copy(accessDurationMessage = "Durasi tidak dapat disimpan. Pilihan sebelumnya tetap digunakan.")
         }
     }
 
