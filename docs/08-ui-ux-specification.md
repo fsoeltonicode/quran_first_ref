@@ -80,11 +80,11 @@ Users may continue to Dashboard after reviewing Focus setup even if a capability
 
 ### 3.1 Primary navigation
 
-The approved Android prototype navigation has two destinations in one APK:
+The approved Android prototype uses one APK with Dashboard as the post-onboarding entry screen and two independently testable activity modules:
 
 | Destination | Main content |
 |---|---|
-| **Tilawa** | Default landing/home module for Quran reading, passage selection, user-started recording, local verification, and result review as each capability becomes available. |
+| **Tilawa** | Primary Quran-reading module, opened from the Tilawah card on Dashboard. It contains passage selection, user-started recording, local verification, and result review as each capability becomes available. |
 | **Android Focus** | Separate secondary module for selected-app configuration, permission/capability status, focus-session controls, and temporary-access status. It is reached during onboarding setup and from Dashboard settings. |
 
 Tilawa MUST be the initial destination whenever the app is launched or restored without a previously selected destination. Android Focus MUST remain separately reachable from the bottom navigation. The two modules share one application package and diagnostic foundation, but their application/domain responsibilities remain independent.
@@ -93,7 +93,7 @@ Opening Tilawa MUST NOT automatically start microphone capture or a Focus sessio
 
 Progress and history remain Quran activity capabilities and may be reached from the Tilawa experience when implemented; they are not a third top-level module in this two-module prototype navigation.
 
-The exact navigation component may adapt to screen size. On compact phones, use a simple bottom navigation pattern. On larger windows, the implementation may use a navigation rail or another adaptive pattern without changing the two-module information architecture.
+Hafalan is a planned activity entry point and must be visibly marked unavailable until its implementation is complete. The exact navigation component may adapt to screen size. On compact phones, use a simple bottom navigation pattern. On larger windows, the implementation may use a navigation rail or another adaptive pattern without changing the two-module information architecture.
 
 ### 3.2 Global navigation behavior
 
