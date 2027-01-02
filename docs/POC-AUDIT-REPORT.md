@@ -142,7 +142,7 @@ The Decision Register remains authoritative. In particular:
 | DEC-016 Indonesian privacy/legal review | BLOCKED | No beta/public release approval |
 | DEC-017 no-egress/no-telemetry baseline | DECIDED | Binding privacy constraint |
 | DEC-018 minimum OS/device support | OPEN | No final device floor |
-| DEC-029 SDK/model/runtime distribution rights | BLOCKED | No public/commercial package until cleared |
+| DEC-010 asset/runtime rights evidence | Release gate OPEN | No public/commercial package until written rights and provenance are cleared |
 
 The current authoritative Decision Register does not contain a separate DEC-029 entry. Asset/runtime distribution rights are therefore recorded here as an evidence requirement within DEC-010's release gate, not as a new or separately approved decision.
 
