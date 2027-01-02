@@ -64,10 +64,11 @@ Deliverables:
 - Explicit mapping from P2.1 reuse matrix to proposed production components.
 
 Exit gate:
-- Document 05 and Decision Register alignment reviewed.
-- No vendor SDK or Android platform types leak into domain/presentation.
-- Focus, verifier and progress ownership tests are specified.
-- Product owner approves architecture and material ADRs before implementation.
+- [x] Document 05 and Decision Register alignment reviewed.
+- [x] No vendor SDK or Android platform types leak into domain/presentation.
+- [x] Focus, verifier and progress ownership tests are specified.
+- [x] Product owner approved ADR-0014 and ADR-0015 architecture directions on 2 January 2027.
+- [ ] Accessibility/RTL, navigation restoration, supported-device, exact dependency/license, security threat-model, privacy/legal, backup/retention/deletion and persistence recovery evidence must pass before their respective implementation gates.
 
 ### P2.4 — Quran Reader & Content Readiness
 
@@ -228,4 +229,9 @@ The P2.3 architecture blueprint and proposed ADRs are available for owner review
 
 The blueprint specifies logical component/package ownership, app-owned contracts, typed failure states, Focus/Quran/progress state boundaries, data flows, test seams, architecture quality rules, SBOM/asset boundaries and the P2.1 reuse/refactor/rebuild/hold mapping. It does not select or install dependencies.
 
-**P2.3 status: READY FOR PRODUCT-OWNER REVIEW; EXIT GATE NOT YET PASSED.** ADR approval, normative cross-review and explicit architecture approval remain required before implementation. This record does not close any DEC or GAP evidence gate.
+**P2.3 status: ARCHITECTURE DIRECTION APPROVED BY PRODUCT OWNER; IMPLEMENTATION GATES OPEN.** ADR-0014/0015 direction approval and normative cross-review are recorded. Accessibility/device, navigation, security/privacy, data lifecycle and all other DEC/GAP evidence gates remain open or blocked as recorded. This record does not authorize production implementation or close any evidence gate.
+
+
+### P2.3 owner approval record — 2 January 2027
+
+The product owner approved all P2.3 architecture recommendations, with the stated conditions, tests and blockers retained. ADR-0014 and ADR-0015 are accepted as architectural direction only. DEC-023 is decided for direction; DEC-014/015 remain open, DEC-016 remains blocked, and all Focus, Quran content, qualification, device, licensing and release gates retain their existing status. No production code or dependency implementation is authorized.
