@@ -53,7 +53,7 @@ This approval does not authorize adding dependencies or implementing the UI foun
 
 ## Required evidence before implementation
 
-- Product owner accepts the toolkit/navigation/DI choices.
+- Product-owner direction approval is recorded above; accessibility, device-floor and navigation conditions below remain mandatory.
 - Prototype screen map demonstrates all P2.2 journeys and failure states.
 - RTL Arabic text, font scaling, TalkBack focus order/labels, contrast, touch targets, keyboard and system inset tests are specified.
 - A small Compose-vs-Views comparison is recorded against the actual supported device floor when DEC-018 is known.
