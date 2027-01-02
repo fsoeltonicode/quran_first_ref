@@ -38,7 +38,7 @@ Deliverables:
 
 Exit gate:
 - Product owner approves scope, screen map, journeys, edge cases and MVP exclusions.
-- DEC-008/009 metric scope and DEC-022 product direction are recorded; DEC-005 choices are 5/15/30/45/60 minutes, with default/per-activity/timer semantics still open.
+- DEC-008/009 metric scope and DEC-022 product direction are recorded; DEC-005 choices are 5/15/30/45/60 minutes with a 15-minute default; per-activity/timer semantics remain open.
 - No unresolved behavior is silently filled with assumptions.
 
 ### P2.3 — Production Architecture Blueprint
