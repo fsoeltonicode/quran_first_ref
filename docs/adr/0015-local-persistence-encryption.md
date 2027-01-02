@@ -52,7 +52,7 @@ This is an approved architectural direction, not approval of a schema, dependenc
 
 ## Required evidence before implementation
 
-- Product owner approves the persistence option and logical record scope.
+- Product-owner direction approval is recorded above; DEC-014/015 closure and security/privacy evidence remain mandatory.
 - Security reviewer completes a threat model and recommends encryption/key lifecycle.
 - Privacy/legal reviewer approves data inventory, retention, deletion and backup/transfer behavior under DEC-015/016.
 - Migration, corruption, partial transaction, key invalidation, reinstall, restore and process-death tests are specified.
