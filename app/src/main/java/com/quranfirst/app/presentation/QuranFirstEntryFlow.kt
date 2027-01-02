@@ -2,7 +2,6 @@ package com.quranfirst.app.presentation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -45,7 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.ui.theme.AppBorder
-import com.quranfirst.app.ui.theme.AppCanvas
 import com.quranfirst.app.ui.theme.AppCyan
 import com.quranfirst.app.ui.theme.AppIndigo
 import com.quranfirst.app.ui.theme.AppInk
@@ -230,7 +226,7 @@ private fun OnboardingScreen(
             )
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                    .padding(horizontal = 24.dp, vertical = 22.dp).testTag("onboarding-step-$step"),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
