@@ -46,7 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.quranfirst.app.application.focus.AplikasiPrototypeUiState
+import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.entry.OnboardingActivityPlan
 import com.quranfirst.app.presentation.focus.TargetAppPickerCard
 import com.quranfirst.app.ui.theme.AppBorder
@@ -110,7 +110,7 @@ internal fun QuranFirstSplashScreen() {
 @Composable
 internal fun QuranFirstOnboardingScreen(
     step: Int,
-    focusState: AplikasiPrototypeUiState,
+    focusState: FocusPrototypeUiState,
     activityPlan: OnboardingActivityPlan,
     onBack: () -> Unit,
     onContinue: () -> Unit,
@@ -122,7 +122,7 @@ internal fun QuranFirstOnboardingScreen(
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onDismissTargetAppPicker: () -> Unit,
     loadVerseCount: suspend (Int) -> Int,
-    onAccessAktivitasChanged: (Int) -> Unit,
+    onAccessDurationChanged: (Int) -> Unit,
     onComplete: suspend (OnboardingActivityPlan) -> Unit,
 ) {
     var isCompleting by rememberSaveable { mutableStateOf(false) }
@@ -188,7 +188,7 @@ internal fun QuranFirstOnboardingScreen(
                     Text("QURAN FIRST", color = AppInk, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
-                    Text("PERSIAPAN AKUN", color = AppMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("PENGATURAN", color = AppMuted, style = MaterialTheme.typography.labelSmall)
                 }
                 HorizontalStepper(activeStep = step)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,8 +206,8 @@ internal fun QuranFirstOnboardingScreen(
                     )
                     Text(
                         when (step) {
-                            0 -> "Aktifkan izin Android yang diperlukan agar Aplikasi dapat bekerja. Status akan diperiksa kembali saat Anda kembali ke aplikasi."
-                            1 -> "Pilih satu atau beberapa aplikasi yang akan menjadi target pembatasan Aplikasi."
+                            0 -> "Aktifkan izin Android yang diperlukan agar Focus dapat bekerja. Status akan diperiksa kembali saat Anda kembali ke aplikasi."
+                            1 -> "Pilih satu atau beberapa aplikasi yang akan menjadi target pembatasan Focus."
                             2 -> "Tentukan apakah Anda ingin Tilawah atau Hafalan, lalu pilih surah dan rentang ayat."
                             else -> "Tentukan berapa lama aplikasi target dapat dibuka setelah aktivitas Quran selesai."
                         },
@@ -247,9 +247,9 @@ internal fun QuranFirstOnboardingScreen(
                         verseCountError = verseCountError,
                         validActivityRange = validActivityRange,
                     )
-                    else -> AktivitasStep(
+                    else -> DurationStep(
                         focusState = focusState,
-                        onAccessAktivitasChanged = onAccessAktivitasChanged,
+                        onAccessDurationChanged = onAccessDurationChanged,
                         activityPlan = selectedActivityPlan,
                     )
                 }
@@ -305,7 +305,7 @@ internal fun QuranFirstOnboardingScreen(
                                 }
                             }
                         },
-                        enabled = !isCompleting && !focusState.accessAktivitasSaving && canContinue,
+                        enabled = !isCompleting && !focusState.accessDurationSaving && canContinue,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppIndigo),
@@ -320,7 +320,7 @@ internal fun QuranFirstOnboardingScreen(
                     }
                 }
                 Text(
-                    "Pengaturan dapat diubah kembali melalui menu Aplikasi.",
+                    "Pengaturan dapat diubah kembali melalui menu Focus.",
                     modifier = Modifier.fillMaxWidth(),
                     color = AppMuted, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
@@ -357,7 +357,7 @@ private fun HorizontalStepper(activeStep: Int) {
 
 @Composable
 private fun PermissionStep(
-    focusState: AplikasiPrototypeUiState,
+    focusState: FocusPrototypeUiState,
     onOpenUsageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
@@ -376,7 +376,7 @@ private fun PermissionStep(
             CapabilityRow("Notifikasi perangkat", focusState.notificationsEnabled)
             Button(onClick = onOpenNotificationSettings, modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)) { Text("Buka pengaturan notifikasi") }
-            CapabilityRow("Penyimpanan lokal terenkripsi", focusState.encryptedStorageDurasi)
+            CapabilityRow("Penyimpanan lokal terenkripsi", focusState.encryptedStorageReady)
             Text(
                 "Android akan membuka halaman pengaturan sistem. Setelah kembali, status izin diperiksa ulang. Izin yang belum aktif tetap ditampilkan apa adanya; Anda dapat melanjutkan dan mengaturnya lagi nanti.",
                 color = AppMuted, style = MaterialTheme.typography.bodySmall,
@@ -387,7 +387,7 @@ private fun PermissionStep(
 
 @Composable
 private fun TargetAppsStep(
-    focusState: AplikasiPrototypeUiState,
+    focusState: FocusPrototypeUiState,
     onAddTargetApp: () -> Unit,
     onTargetAppSelectionChanged: (String, Boolean) -> Unit,
     onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
@@ -398,7 +398,7 @@ private fun TargetAppsStep(
             Text("APLIKASI YANG AKAN DIBATASI", color = AppMuted,
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Pilih aplikasi yang ingin Anda jadikan target Aplikasi. Daftar aplikasi dibaca dari perangkat dan pilihan tetap berada di perangkat Anda.",
+                "Pilih aplikasi yang ingin Anda jadikan target Focus. Daftar aplikasi dibaca dari perangkat dan pilihan tetap berada di perangkat Anda.",
                 color = AppMuted, style = MaterialTheme.typography.bodySmall,
             )
             TargetAppPickerCard(
@@ -512,9 +512,9 @@ private fun ActivityPlanStep(
 }
 
 @Composable
-private fun AktivitasStep(
-    focusState: AplikasiPrototypeUiState,
-    onAccessAktivitasChanged: (Int) -> Unit,
+private fun DurationStep(
+    focusState: FocusPrototypeUiState,
+    onAccessDurationChanged: (Int) -> Unit,
     activityPlan: OnboardingActivityPlan,
 ) {
     GlassCard {
@@ -525,14 +525,14 @@ private fun AktivitasStep(
                 "${if (activityPlan.activityType == OnboardingActivityPlan.TILAWAH) "Tilawah" else "Hafalan"} • Surah ${activityPlan.surahNumber} • Ayat ${activityPlan.startingAyah}–${activityPlan.startingAyah + activityPlan.ayahCount - 1}",
                 color = AppMuted, style = MaterialTheme.typography.bodySmall,
             )
-            Text("${focusState.accessAktivitasMinutes} min", color = AppInk,
+            Text("${focusState.accessDurationMinutes} min", color = AppInk,
                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                focusState.accessAktivitasOptions.forEach { minutes ->
-                    val selected = focusState.accessAktivitasMinutes == minutes
+                focusState.accessDurationOptions.forEach { minutes ->
+                    val selected = focusState.accessDurationMinutes == minutes
                     Surface(
-                        onClick = { onAccessAktivitasChanged(minutes) },
-                        enabled = focusState.canChangeAccessAktivitas && !focusState.accessAktivitasSaving,
+                        onClick = { onAccessDurationChanged(minutes) },
+                        enabled = focusState.canChangeAccessDuration && !focusState.accessDurationSaving,
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) AppIndigo else Color.White,
                         contentColor = if (selected) Color.White else AppInk,
@@ -550,18 +550,18 @@ private fun AktivitasStep(
                 }
             }
             Text(
-                if (focusState.accessAktivitasSaving) {
+                if (focusState.accessDurationSaving) {
                     "Menyimpan pilihan durasi..."
-                } else if (focusState.canChangeAccessAktivitas) {
-                    "Default 15 menit. Durasi hanya dapat diubah saat sesi Aplikasi berhenti."
+                } else if (focusState.canChangeAccessDuration) {
+                    "Default 15 menit. Durasi hanya dapat diubah saat sesi Focus berhenti."
                 } else {
-                    "Durasi tidak dapat diubah selama sesi Aplikasi aktif."
+                    "Durasi tidak dapat diubah selama sesi Focus aktif."
                 },
                 color = AppMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                focusState.accessAktivitasMessage,
+                focusState.accessDurationMessage,
                 color = AppMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -573,7 +573,7 @@ private fun AktivitasStep(
 internal fun QuranFirstDashboardScreen(
     activityPlan: OnboardingActivityPlan,
     onOpenTilawah: () -> Unit,
-    onOpenAplikasi: () -> Unit,
+    onOpenFocus: () -> Unit,
 ) {
     Scaffold(containerColor = Color.Transparent) { insets ->
         Box(Modifier.fillMaxSize().background(EntryGradient).padding(insets)) {
@@ -586,7 +586,7 @@ internal fun QuranFirstDashboardScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("QURAN FIRST", color = AppMuted, style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold)
-                        Text("Izin back.", color = AppInk, style = MaterialTheme.typography.headlineLarge,
+                        Text("Selamat datang kembali.", color = AppInk, style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.weight(1f))
@@ -600,11 +600,11 @@ internal fun QuranFirstDashboardScreen(
                         .background(PrimaryGradient).padding(22.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("PERJALANAN HARI INI", color = Color.White.copy(alpha = 0.84f),
+                        Text("PERJALANAN HARI INI", color = Color.White.copy(alpha = 0.82f),
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text("Mulai dari satu ayat.", color = Color.White,
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("Luangkan waktu untuk terhubung dengan Al-Qur'an.", color = Color.White.copy(alpha = 0.92f))
+                        Text("Luangkan waktu untuk terhubung dengan Al-Qur'an.", color = Color.White.copy(alpha = 0.9f))
                     }
                 }
                 Text("Aktivitas Anda", color = AppInk, style = MaterialTheme.typography.titleLarge,
@@ -654,10 +654,10 @@ internal fun QuranFirstDashboardScreen(
                     }
                 }
                 OutlinedButton(
-                    onClick = onOpenAplikasi,
+                    onClick = onOpenFocus,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                ) { Text("Aplikasi settings") }
+                ) { Text("Pengaturan Focus") }
             }
         }
     }
@@ -671,7 +671,7 @@ private fun GlassCard(content: @Composable () -> Unit) {
             RoundedCornerShape(24.dp),
         ),
         shape = RoundedCornerShape(24.dp),
-        color = Color.White,
+        color = Color.White.copy(alpha = 0.82f),
         shadowElevation = 2.dp,
     ) {
         Column(Modifier.padding(20.dp), content = { content() })
