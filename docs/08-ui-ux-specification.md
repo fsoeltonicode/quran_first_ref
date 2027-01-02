@@ -9,7 +9,7 @@
 
 This document defines the proposed information architecture, core screens, navigation, interaction behavior, user-facing states, and usability requirements for Quran First.
 
-It is a functional UI/UX specification, not a final visual design system or a pixel-perfect mockup. The exact brand palette, typography, icon set, illustration style, UI toolkit, and final screen compositions remain open until separately reviewed.
+It is a functional UI/UX specification and approved visual direction. The implementation uses a light-premium, Apple-inspired contemporary product aesthetic without copying proprietary Apple assets or relying on conventional religious visual tropes. Kotlin, Jetpack Compose, and Material 3 remain the existing approved prototype UI stack; no new UI framework or dependency is introduced.
 
 The experience should feel modern, premium, sleek, sophisticated, and focused. Its visual identity should come from contemporary digital-product design—not from conventional religious visual tropes. Users should always understand:
 
@@ -57,6 +57,25 @@ Do not communicate important states through color alone. Use a text label and, w
 
 The app must not design its own UI to cover or compete with Android Home, Back, Overview, notification shade, or other protected system controls. The Blocking Overlay is a best-effort app-level barrier, not a device lock.
 
+## 2.9 Approved visual direction
+
+The product owner approved the following visual system on 2 January 2027:
+
+- **Theme:** light premium as the primary and current app theme.
+- **Palette:** cool off-white canvas, white surfaces, deep ink typography, indigo primary, violet and cyan accents.
+- **Composition:** spacious layouts, clear typographic hierarchy, restrained gradients, soft elevation, rounded 20–30 dp surfaces, and subtle translucent/glass-like cards.
+- **Motion:** restrained transitions and clear state changes; motion must not obscure status or block accessibility.
+- **Brand character:** modern, minimal, sleek, focused, and calm. Do not add mosque imagery, calligraphy decoration, crescent motifs, or traditional green-and-gold religious styling as a default visual language.
+- **Consistency:** apply the shared Material 3 color and shape tokens across Splash, onboarding, Dashboard, Tilawah, and Android Focus. Individual modules may retain task-specific layouts, but must not introduce conflicting palettes or component styles.
+
+The app entry journey is Splash → four-step horizontal onboarding on first launch → Dashboard. Returning users go from Splash to Dashboard. The four onboarding steps are:
+1. **Welcome:** explain the product and its available activity areas.
+2. **Focus:** open the existing Focus setup module to inspect Android capabilities and select target apps. On return, re-check capability state; opening Settings alone is never treated as permission approval.
+3. **Duration:** configure the existing Focus temporary-access duration using the supported 5, 15, 30, 45, and 60 minute choices (15 minutes default).
+4. **Ready:** review the actual capability, selected-app, and duration state before completing onboarding.
+
+Users may continue to Dashboard after reviewing Focus setup even if a capability is unavailable or declined. The interface must show Focus as limited/not ready and preserve access to unaffected Quran activity. Onboarding completion is persisted only after the final confirmation; the selected duration continues to be owned by the existing Focus configuration/persistence path.
+
 ## 3. Information architecture
 
 ### 3.1 Primary navigation
@@ -66,7 +85,7 @@ The approved Android prototype navigation has two destinations in one APK:
 | Destination | Main content |
 |---|---|
 | **Tilawa** | Default landing/home module for Quran reading, passage selection, user-started recording, local verification, and result review as each capability becomes available. |
-| **Android Focus** | Separate secondary module for selected-app configuration, permission/capability status, focus-session controls, and temporary-access status. |
+| **Android Focus** | Separate secondary module for selected-app configuration, permission/capability status, focus-session controls, and temporary-access status. It is reached during onboarding setup and from Dashboard settings. |
 
 Tilawa MUST be the initial destination whenever the app is launched or restored without a previously selected destination. Android Focus MUST remain separately reachable from the bottom navigation. The two modules share one application package and diagnostic foundation, but their application/domain responsibilities remain independent.
 
