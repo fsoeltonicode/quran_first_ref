@@ -111,13 +111,13 @@ The current prototype intentionally leaves `matchedAyahs` empty and does not emi
 - SDK event stream and return values may overlap; terminal-event deduplication must be deterministic.
 - The presence of Room/database/key classes alone does not prove that the active application composition root wires durable Focus checkpoint storage and recovery. The audited composition path used an in-memory Focus state store; durable recovery must be proven behaviorally.
 - MSI display coordinates and Tilawa reference coordinates require a complete, versioned, checksummed mapping and rights review.
-- SDK adoption does not approve commercial redistribution, public release, automatic qualification or tajwid judgments.
+- SDK adoption does not itself establish legal distribution rights, public-release approval, automatic qualification or tajwid judgments. Distribution-rights follow-up is assigned to the designated release owner; engineering may continue technical integration without representing rights as verified.
 
 ## 6. Privacy and offline boundary
 
-The approved product baseline is local-only for user-generated and user-linked data. Audio, temporary buffers, transcripts, phoneme/embedding representations, verification outcomes, progress/history, selected-app identifiers, foreground observations and user-linked diagnostics must not be uploaded.
+**AI execution boundary:** Quran recitation inference must run on-device. Raw audio, temporary audio buffers, transcripts, phoneme/embedding representations and user-linked inference inputs must not be sent to a cloud AI service. The product does not require every app function to be offline: internet access may be used for non-AI functions such as approved content or model-asset downloads, subject to a documented data-flow and privacy/security review. Network availability must never trigger cloud inference or a paid remote AI API as a fallback.
 
-For the tested Tilawa CI artifact, the workflow checks the merged manifest for absence of `INTERNET` and validates pinned offline assets. This is useful source/build evidence, but a full release claim still requires a complete dependency/SBOM review, runtime network observation, and confirmation that no transitive component performs prohibited egress. Do not include recordings, private evaluation data, personal identifiers or selected-app package identities in repository files or CI artifacts.
+The existing privacy baseline remains in force for user-generated/user-linked data and prohibits remote analytics, telemetry, remote crash reporting, advertising and unapproved data uploads. For the tested Tilawa CI artifact, the workflow checks the merged manifest for absence of `INTERNET` and validates pinned offline assets. This is useful source/build evidence, but it does not prove that every future non-AI network path is safe. Any permitted network path must be explicit, limited to its approved purpose and tested; dependency/SBOM review and runtime network observation remain necessary. Do not include recordings, private evaluation data, personal identifiers or selected-app package identities in repository files or CI artifacts.
 
 ## 7. Product decisions and gates carried forward
 
@@ -133,16 +133,16 @@ The Decision Register remains authoritative. In particular:
 | DEC-006 Quran source rights | BLOCKED | No public/commercial content distribution clearance |
 | DEC-007 page-to-ayah map | BLOCKED | Page selection remains gated |
 | DEC-008 sequential journey cursor | OPEN | Define product rules before implementation |
-| DEC-010 Tilawa engine | DECIDED for architecture; release gate OPEN | Use SDK 3.1.0 behind app-owned contracts; rights and release evidence remain open |
+| DEC-010 Tilawa engine | DECIDED for architecture; release gate OPEN | SDK 3.1.0 is fixed behind a thin app-owned adapter; verify asset identity/integrity, on-device execution and device performance. Distribution-rights clearance is assigned to the designated release owner, not the engineering selection workstream |
 | DEC-011 qualification policy | BLOCKED | AI cannot grant Focus access or verified progress |
 | DEC-012 quality threshold/challenge set | BLOCKED | No production accuracy/qualification claim |
 | DEC-013 pronunciation/tajwid | DEFERRED | Keep product feature disabled |
 | DEC-014 local store/encryption | OPEN | Do not finalize production persistence choice |
 | DEC-015 backup/retention/deletion/export | OPEN | Must be approved before production |
 | DEC-016 Indonesian privacy/legal review | BLOCKED | No beta/public release approval |
-| DEC-017 no-egress/no-telemetry baseline | DECIDED | Binding privacy constraint |
+| DEC-017 privacy / no-telemetry baseline | DECIDED | No cloud AI inference, user-data upload, remote analytics, telemetry, remote crash reporting or advertising; approved non-AI network paths may be considered explicitly |
 | DEC-018 minimum OS/device support | OPEN | No final device floor |
-| DEC-010 asset/runtime rights evidence | Release gate OPEN | No public/commercial package until written rights and provenance are cleared |
+
 
 The current authoritative Decision Register does not contain a separate DEC-029 entry. Asset/runtime distribution rights are therefore recorded here as an evidence requirement within DEC-010's release gate, not as a new or separately approved decision.
 
