@@ -1,6 +1,7 @@
 package com.quranfirst.app.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import com.quranfirst.app.ui.theme.AppInk
 import com.quranfirst.app.ui.theme.AppLavender
 import com.quranfirst.app.ui.theme.AppMuted
 import com.quranfirst.app.ui.theme.AppSuccess
+import com.quranfirst.app.ui.theme.AppWarning
 import com.quranfirst.app.ui.theme.AppViolet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -250,7 +252,10 @@ private fun HorizontalStepper(activeStep: Int) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
-                        .background(if (index <= activeStep) PrimaryGradient else AppBorder),
+                        .background(
+                            if (index <= activeStep) PrimaryGradient
+                            else Brush.linearGradient(listOf(AppBorder, AppBorder)),
+                        ),
                 )
                 Text(
                     label,
