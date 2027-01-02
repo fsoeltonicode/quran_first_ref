@@ -127,28 +127,29 @@ class MainActivityTest {
                 composeRule.onAllNodesWithText("Mulai Tilawah").fetchSemanticsNodes().isNotEmpty()
         }
         if (composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Continue").performClick()
+            // Step 1: review Android permissions. They may remain limited in the emulator.
+            composeRule.onNodeWithText("Lanjut").performClick()
+
+            // Step 2: select one installed launcher app as a Focus target.
+            composeRule.onNodeWithText("Tambah aplikasi").performClick()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Open Focus settings").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("target-app-option").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("Open Focus settings").performClick()
+            composeRule.onAllNodesWithTag("target-app-option").onFirst().performClick()
+            composeRule.onNodeWithText("Selesai").performClick()
+            composeRule.onNodeWithText("Lanjut").performClick()
+
+            // Step 3: keep the default Tilawah plan (Surah 1, Ayah 1).
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Aplikasi untuk sesi ini").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("onboarding-step-2").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("Kembali").performClick()
+            composeRule.onNodeWithText("Lanjut").performClick()
+
+            // Step 4: retain the default 15-minute temporary access duration.
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Set up your Focus.").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Selesaikan setup").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("Continue").performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Choose your rhythm.").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithText("15m").performClick()
-            composeRule.onNodeWithText("Continue").performClick()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("You're ready to begin.").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithText("Mulai sekarang").performClick()
+            composeRule.onNodeWithText("Selesaikan setup").performClick()
         }
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Mulai Tilawah").fetchSemanticsNodes().isNotEmpty()
