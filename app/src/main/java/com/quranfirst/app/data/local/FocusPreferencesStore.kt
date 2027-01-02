@@ -1,6 +1,7 @@
 package com.quranfirst.app.data.local
 
 import android.content.Context
+import com.quranfirst.app.application.entry.OnboardingCompletionRepository
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -16,16 +17,16 @@ private val Context.quranFirstPreferences by preferencesDataStore(
  * DataStore contains only non-sensitive preferences. Active Focus session
  * records and selected package identifiers belong in encrypted Room.
  */
-class FocusPreferencesStore(context: Context) {
+class FocusPreferencesStore(context: Context) : OnboardingCompletionRepository {
     private val dataStore = context.applicationContext.quranFirstPreferences
     private val accessDurationKey = intPreferencesKey("focus_access_duration_minutes")
     private val onboardingCompleteKey = booleanPreferencesKey("onboarding_complete")
 
-    val onboardingComplete: Flow<Boolean> = dataStore.data.map { preferences ->
+    override val onboardingComplete: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[onboardingCompleteKey] ?: false
     }
 
-    suspend fun markOnboardingComplete() {
+    override suspend fun markOnboardingComplete() {
         dataStore.edit { preferences -> preferences[onboardingCompleteKey] = true }
     }
 
