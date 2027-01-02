@@ -1,6 +1,6 @@
 # ADR-0015: Local Persistence, Encryption and Key Lifecycle
 
-- **Status:** PROPOSED — product-owner and security/privacy approval required before implementation
+- **Status:** ACCEPTED — storage architecture direction only (2 January 2027); implementation remains gated by DEC-014/015
 - **Date:** 2 January 2027
 - **Decision owner:** Product owner; Android + Security + Privacy are required reviewers
 - **Scope:** Local persistence boundaries for Focus checkpoints, Quran activity/history, progress, preferences and content/asset manifests
@@ -20,7 +20,7 @@ The architecture needs atomic Focus checkpoint updates and deadline/idempotency 
 | SQLite through app-owned DAO | Fewer abstraction layers and precise transaction control | More hand-written mapping, migration and query code; higher correctness burden |
 | SQLDelight | Typed SQL and Kotlin-facing APIs; multiplatform potential | Additional build/plugin/runtime and generated-code complexity not currently justified by Android-only scope |
 
-## Proposed recommendation
+## Approved architecture direction
 
 1. Prefer **Room for relational local records** (Focus operation journal/checkpoint, activity attempts, qualified activity, coverage/cursor, content and asset manifests) and **DataStore for small non-sensitive preferences**. This is a recommendation only; no dependency or schema is approved yet.
 2. Keep all access behind app-owned repository interfaces. Domain and presentation never import Room, DataStore, SQLite or Android Keystore types.
@@ -30,6 +30,19 @@ The architecture needs atomic Focus checkpoint updates and deadline/idempotency 
 6. Use transactional repository operations for Focus state + operation journal + deadline and for qualified activity + progress updates. Do not let a partial write create an access grant or falsely advance progress.
 7. Do not persist raw audio by default. Keep transient audio buffers in memory and clear them on stop, cancellation, interruption, failure and completion.
 
+## Approval record — 2 January 2027
+
+The product owner approves the following direction, subject to all security, privacy and data-lifecycle conditions below:
+
+1. Prefer Room for relational local records and DataStore for small non-sensitive preferences.
+2. Keep persistence behind app-owned repository interfaces; domain and presentation remain independent of storage and Keystore APIs.
+3. Do not select or add SQLCipher or another encryption dependency yet. Encryption and key lifecycle require a threat model and security/privacy review.
+4. Exclude sensitive data from automatic backup/device transfer by default until DEC-015 defines approved behavior.
+5. Define explicit retention, deletion/reset and export behavior before production data implementation.
+6. Do not persist raw audio by default; transient buffers must be cleared on all terminal paths.
+
+This is an approved architectural direction, not approval of a schema, dependency version, encryption design, key-management implementation or production persistence. DEC-014/015 remain OPEN until their evidence and owner gates close.
+
 ## Consequences
 
 - The initial local data model can be tested behind repository fakes before a database is selected.
@@ -37,7 +50,7 @@ The architecture needs atomic Focus checkpoint updates and deadline/idempotency 
 - Encryption, key wrapping, backup exclusion, deletion and retention are independent security/privacy decisions; this ADR does not claim a complete threat model or legal review.
 - No remote database, account service, cloud backup, analytics or telemetry is introduced.
 
-## Required evidence before ACCEPTED
+## Required evidence before implementation
 
 - Product owner approves the persistence option and logical record scope.
 - Security reviewer completes a threat model and recommends encryption/key lifecycle.
