@@ -200,7 +200,7 @@ Do not label it as "lama aplikasi terkunci".
 
 The screen should show the selected duration and explain that the countdown begins only after the focus controller establishes the applicable access-release condition. If a selected app is foregrounded and a Blocking Overlay was confirmed visible during the current pending-focus session, confirm its removal and run the best-available app-state checks. If a selected app is foregrounded but no overlay was ever confirmed visible during that pending-focus session, keep the timer inactive and show focus control as limited/unknown. If no selected app is foregrounded, confirm that no overlay is attached or scheduled to cover a selected app and that required focus-control capabilities remain ready. These are platform-observable application signals, not a guarantee that Android has verified every target-app interaction.
 
-The actual duration choices, minimum/maximum, and whether activity-specific overrides are supported remain open. Do not hard-code a list of durations into this specification.
+The approved duration choices are 5, 15, 30, 45 and 60 minutes. The default selection and whether the setting is shared across Tilawah/Hafalan or can vary by activity remain open under DEC-005.
 
 ### 5.7 Setup completion
 
@@ -734,7 +734,7 @@ The first UI build should pass these user-visible scenarios:
 23. History distinguishes attempts from verified completions and records measured activity duration when available; unknown Quran location is explicitly labeled unknown.
 24. Progress separates Tilawah and Hafalan and includes qualified sessions, unique ayah coverage, activity duration, streaks and percentage progress.
 25. Daily and weekly summaries clearly identify their period and distinguish attempts from qualified completions.
-26. The combined activity score is clearly labeled as an engagement indicator, not a religious or recitation-quality grade.
+26. Any numeric assessment value is shown only when it is a documented, supported Tilawa SDK output with its original meaning; otherwise show qualification outcome and supported checker/mistake summary, without an invented score.
 27. The app remains understandable with TalkBack, text scaling, and system dark mode if dark theme is supported.
 28. Tappable controls meet minimum touch-target guidance and do not conflict with system gesture areas.
 29. Content and controls remain usable across supported screen sizes and Android navigation modes.
