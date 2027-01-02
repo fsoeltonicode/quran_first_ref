@@ -8,6 +8,38 @@ import org.junit.Test
 
 class FocusPrototypeCoordinatorTest {
     @Test
+    fun focusSetupIsReadyOnlyWhenEveryRequiredCapabilityAndTargetIsAvailable() {
+        val ready = FocusPrototypeUiState(
+            usageAccessGranted = true,
+            overlayPermissionGranted = true,
+            notificationPermissionGranted = true,
+            notificationsEnabled = true,
+            encryptedStorageReady = true,
+            selectedTargetPackages = setOf("com.sample.reader"),
+        )
+        assertTrue(ready.focusSetupReady)
+        assertTrue(ready.canStartFocusSession)
+
+        val withoutNotifications = ready.copy(notificationsEnabled = false)
+        assertFalse(withoutNotifications.focusSetupReady)
+        assertTrue(withoutNotifications.canStartFocusSession)
+        assertTrue(withoutNotifications.focusSetupReadinessMessage.contains("Notifikasi"))
+
+        val withoutNotificationPermission = ready.copy(notificationPermissionGranted = false)
+        assertFalse(withoutNotificationPermission.focusSetupReady)
+        // The Start action remains available so Android can request the permission.
+        assertTrue(withoutNotificationPermission.canStartFocusSession)
+
+        val withoutEncryptedStorage = ready.copy(encryptedStorageReady = false)
+        assertFalse(withoutEncryptedStorage.focusSetupReady)
+        assertFalse(withoutEncryptedStorage.canStartFocusSession)
+
+        val withoutTargetApps = ready.copy(selectedTargetPackages = emptySet())
+        assertFalse(withoutTargetApps.focusSetupReady)
+        assertFalse(withoutTargetApps.canStartFocusSession)
+    }
+
+    @Test
     fun opensInAppLauncherCatalogWithoutSelectingAnythingAndClearsItOnClose() {
         val apps = listOf(
             SelectableTargetApp("com.sample.reader", "Sample Reader", "com.sample.reader.Launcher", "icon-reader"),
@@ -41,7 +73,7 @@ class FocusPrototypeCoordinatorTest {
         store.updateOverlayStatus(BlockingOverlayRuntimeStatus.FAILED)
         store.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
         )
         val coordinator = FocusPrototypeCoordinator(gateway, store)
@@ -64,7 +96,7 @@ class FocusPrototypeCoordinatorTest {
         store.updateOverlayStatus(BlockingOverlayRuntimeStatus.NOT_ATTACHED)
         store.updateSessionStatus(FocusSessionRuntimeStatus.LIMITED)
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
         )
         val coordinator = FocusPrototypeCoordinator(gateway, store)
@@ -171,7 +203,7 @@ class FocusPrototypeCoordinatorTest {
             "maps-icon",
         )
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
             launchableApps = listOf(reader, maps),
         )
@@ -438,7 +470,7 @@ class FocusPrototypeCoordinatorTest {
     fun cannotStartSessionWhileASelectedTargetIsStillBeingResolved() {
         val queuedTasks = mutableListOf<Runnable>()
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
         )
         val coordinator = FocusPrototypeCoordinator(
@@ -468,7 +500,7 @@ class FocusPrototypeCoordinatorTest {
     @Test
     fun partialMetadataDoesNotPreventProbeOrSessionEligibility() {
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
             metadataUnavailablePackages = setOf("com.unknown.target"),
         )
@@ -524,7 +556,7 @@ class FocusPrototypeCoordinatorTest {
     @Test
     fun startPassesOnlySelectedAppsToGateway() {
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             startOutcome = FocusSessionStartOutcome.Started,
         )
         val store = FocusSessionStateStore()
@@ -617,7 +649,7 @@ class FocusPrototypeCoordinatorTest {
     @Test
     fun foregroundProbeResultIsMappedToPresentationMessage() {
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             foregroundObservation = ForegroundAppObservation("com.whatsapp", 7),
         )
         val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore())
@@ -637,7 +669,7 @@ class FocusPrototypeCoordinatorTest {
         val queuedTasks = mutableListOf<Runnable>()
         val worker = Executor { command -> queuedTasks += command }
         val gateway = FakeGateway(
-            capabilities = FocusPrototypeCapabilities(true, true),
+            capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
             foregroundObservation = ForegroundAppObservation("com.whatsapp", 2),
         )
         val coordinator = FocusPrototypeCoordinator(gateway, FocusSessionStateStore(), worker)
@@ -724,7 +756,7 @@ class FocusPrototypeCoordinatorTest {
     fun diagnosticEventLogDoesNotStoreForegroundAppIdentity() {
         val coordinator = FocusPrototypeCoordinator(
             FakeGateway(
-                capabilities = FocusPrototypeCapabilities(true, true),
+                capabilities = FocusPrototypeCapabilities(true, true, true, true, true),
                 foregroundObservation = ForegroundAppObservation("com.whatsapp", 7),
             ),
             FocusSessionStateStore(),

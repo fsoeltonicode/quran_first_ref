@@ -7,6 +7,7 @@ import android.os.SystemClock
 import com.quranfirst.app.BuildConfig
 import com.quranfirst.app.diagnostics.TilawaSessionFeedback
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
+import com.quranfirst.app.application.focus.FocusAccessDurationCoordinator
 import com.quranfirst.app.application.entry.OnboardingCompletionRepository
 import com.quranfirst.app.application.entry.OnboardingEntryCoordinator
 import com.quranfirst.app.application.focus.FocusSessionController
@@ -47,6 +48,9 @@ class QuranFirstApplication : Application() {
         private set
 
     lateinit var focusPrototypeCoordinator: FocusPrototypeCoordinator
+        private set
+
+    lateinit var focusAccessDurationCoordinator: FocusAccessDurationCoordinator
         private set
 
     lateinit var focusPreferencesStore: FocusPreferencesStore
@@ -147,6 +151,16 @@ class QuranFirstApplication : Application() {
             diagnosticEventProvider = diagnosticJournal::snapshot,
             diagnosticSessionId = diagnosticSessionId,
         )
+        focusAccessDurationCoordinator = FocusAccessDurationCoordinator(
+            repository = focusPreferencesStore,
+            canChangeDuration = { focusPrototypeCoordinator.state().canChangeAccessDuration },
+            applyRuntimeDuration = focusPrototypeCoordinator::setAccessDurationMinutes,
+        )
+        databaseReady.whenComplete { _, _ ->
+            if (::focusPrototypeCoordinator.isInitialized) {
+                focusPrototypeCoordinator.refreshSpecialAccess()
+            }
+        }
     }
 
     fun recordMainActivityCreated() {

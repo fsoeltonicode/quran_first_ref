@@ -108,9 +108,7 @@ internal fun QuranFirstOnboardingScreen(
     var isCompleting by rememberSaveable { mutableStateOf(false) }
     var completionError by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val focusReady = focusState.usageAccessGranted &&
-        focusState.overlayPermissionGranted &&
-        focusState.selectedTargetPackages.isNotEmpty()
+    val focusReady = focusState.focusSetupReady
 
     Scaffold(containerColor = Color.Transparent) { insets ->
         Box(
@@ -279,15 +277,18 @@ private fun FocusSetupStep(
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("FOCUS READINESS", color = AppMuted, style = MaterialTheme.typography.labelSmall,
+                Text("KESIAPAN FOCUS", color = AppMuted, style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                StatusLabel(if (focusReady) "READY" else "NEEDS SETUP", focusReady)
+                StatusLabel(if (focusReady) "SIAP DIMULAI" else "PERLU SETUP", focusReady)
             }
             CapabilityRow("Usage Access", focusState.usageAccessGranted)
-            CapabilityRow("Display over other apps", focusState.overlayPermissionGranted)
-            CapabilityRow("Target apps selected", focusState.selectedTargetPackages.isNotEmpty(),
-                detail = "${focusState.selectedTargetPackages.size} selected")
+            CapabilityRow("Izin tampil di atas aplikasi", focusState.overlayPermissionGranted)
+            CapabilityRow("Aplikasi target dipilih", focusState.selectedTargetPackages.isNotEmpty(),
+                detail = "${focusState.selectedTargetPackages.size} dipilih")
+            CapabilityRow("Izin notifikasi", focusState.notificationPermissionGranted)
+            CapabilityRow("Notifikasi perangkat aktif", focusState.notificationsEnabled)
+            CapabilityRow("Penyimpanan lokal terenkripsi", focusState.encryptedStorageReady)
             Button(
                 onClick = onOpenFocusSetup,
                 modifier = Modifier.fillMaxWidth(),
@@ -298,9 +299,9 @@ private fun FocusSetupStep(
             }
             Text(
                 if (focusSetupVisited) {
-                    "Status di atas diperiksa dari kemampuan Android yang terdeteksi. Izin yang belum aktif tidak dianggap berhasil."
+                    focusState.focusSetupReadinessMessage
                 } else {
-                    "Buka halaman Focus untuk meninjau izin Android dan memilih aplikasi target."
+                    "Buka halaman Focus untuk memeriksa izin Android, notifikasi, penyimpanan lokal, dan memilih aplikasi target."
                 },
                 color = AppMuted,
                 style = MaterialTheme.typography.bodySmall,
@@ -316,7 +317,7 @@ private fun DurationStep(
 ) {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("ACCESS DURATION", color = AppMuted, style = MaterialTheme.typography.labelSmall,
+            Text("DURASI AKSES", color = AppMuted, style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold)
             Text("${focusState.accessDurationMinutes} min", color = AppInk,
                 style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
@@ -344,10 +345,15 @@ private fun DurationStep(
             }
             Text(
                 if (focusState.canChangeAccessDuration) {
-                    "Default 15 minutes. Duration can be changed while a Focus session is stopped."
+                    "Default 15 menit. Durasi hanya dapat diubah saat sesi Focus berhenti."
                 } else {
-                    "Duration cannot be changed while a Focus session is active."
+                    "Durasi tidak dapat diubah selama sesi Focus aktif."
                 },
+                color = AppMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                focusState.accessDurationMessage,
                 color = AppMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -367,23 +373,21 @@ private fun ReviewStep(
                 Text("SETUP SUMMARY", color = AppMuted, style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                StatusLabel(if (focusReady) "READY" else "LIMITED", focusReady)
+                StatusLabel(if (focusReady) "SIAP DIMULAI" else "TERBATAS", focusReady)
             }
             SummaryRow("Guided setup", if (focusSetupVisited) "Reviewed" else "Not reviewed")
-            SummaryRow("Usage Access", if (focusState.usageAccessGranted) "Enabled" else "Not enabled")
-            SummaryRow("Overlay access", if (focusState.overlayPermissionGranted) "Enabled" else "Not enabled")
-            SummaryRow("Target apps", "${focusState.selectedTargetPackages.size} selected")
-            SummaryRow("Access duration", "${focusState.accessDurationMinutes} minutes")
-            if (!focusReady) {
-                Text(
-                    "Quran First tetap dapat dibuka. Focus akan berstatus terbatas sampai izin dan pilihan aplikasi disiapkan.",
-                    color = AppMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Text("Focus capabilities terdeteksi siap. Perilaku overlay tetap best-effort Android.",
-                    color = AppMuted, style = MaterialTheme.typography.bodySmall)
-            }
+            SummaryRow("Usage Access", if (focusState.usageAccessGranted) "Aktif" else "Belum aktif")
+            SummaryRow("Izin overlay", if (focusState.overlayPermissionGranted) "Aktif" else "Belum aktif")
+            SummaryRow("Aplikasi target", "${focusState.selectedTargetPackages.size} dipilih")
+            SummaryRow("Izin notifikasi", if (focusState.notificationPermissionGranted) "Aktif" else "Belum aktif")
+            SummaryRow("Notifikasi perangkat", if (focusState.notificationsEnabled) "Aktif" else "Nonaktif")
+            SummaryRow("Penyimpanan terenkripsi", if (focusState.encryptedStorageReady) "Siap" else "Belum siap")
+            SummaryRow("Durasi akses", "${focusState.accessDurationMinutes} menit")
+            Text(
+                focusState.focusSetupReadinessMessage,
+                color = AppMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -499,7 +503,7 @@ private fun CapabilityRow(label: String, ready: Boolean, detail: String? = null)
         Spacer(Modifier.size(10.dp))
         Text(label, color = AppInk, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.weight(1f))
-        Text(detail ?: if (ready) "Ready" else "Needed", color = AppMuted,
+        Text(detail ?: if (ready) "Aktif" else "Belum aktif", color = AppMuted,
             style = MaterialTheme.typography.labelSmall)
     }
 }

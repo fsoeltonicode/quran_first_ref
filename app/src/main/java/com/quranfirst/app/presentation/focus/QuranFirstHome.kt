@@ -244,6 +244,7 @@ private fun QuranFirstContent(
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Text(state.accessDurationMessage, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 val timerStatusText = when (state.accessTimerSnapshot.status) {
                     FocusTimerRuntimeStatus.IDLE -> state.accessTimerMessage

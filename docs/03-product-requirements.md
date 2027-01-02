@@ -72,7 +72,7 @@ For every permission or protected capability identified during platform design, 
 | APP-06 | MUST | Quran First MUST explain when the operating system or a missing permission prevents an app from being selected or restricted. |
 | APP-07 | MUST | If no supported app is selected, Quran First MUST explain that focus control is not configured and MUST NOT imply that selected apps are being restricted. |
 
-For the Android Focus prototype, the approved duration choices are **5, 10, 15 and 30 minutes**, with **15 minutes** as the default. The user may change the configured duration only while the Focus session is stopped. Pause and extension are not available in this prototype. Per-activity overrides remain OPEN.
+For the Android Focus prototype, the approved duration choices are **5, 15, 30, 45 and 60 minutes**, with **15 minutes** as the default. The user may change the configured duration only while the Focus session is stopped. Pause and extension are not available in this prototype. Per-activity overrides remain OPEN.
 
 ## 6. Quran activity: tilawah and memorization
 

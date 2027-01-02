@@ -34,9 +34,20 @@ internal class AndroidFocusPrototypeGateway(
     private val diagnosticExporter = AndroidDiagnosticExporter(appContext, sessionStateStore)
 
     override fun readCapabilities(): FocusPrototypeCapabilities =
+        val notificationPermissionGranted =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        val notificationsEnabled =
+            appContext.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
         FocusPrototypeCapabilities(
             usageAccessGranted = FocusAccess.hasUsageAccess(appContext),
             overlayPermissionGranted = Settings.canDrawOverlays(appContext),
+            notificationPermissionGranted = notificationPermissionGranted,
+            notificationsEnabled = notificationsEnabled,
+            encryptedStorageReady = databaseReady.isDone &&
+                !databaseReady.isCompletedExceptionally &&
+                !databaseReady.isCancelled,
         )
 
     override fun launchableTargetApps(): List<SelectableTargetApp> =

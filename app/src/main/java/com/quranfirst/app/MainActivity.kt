@@ -12,8 +12,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
@@ -96,10 +100,24 @@ class MainActivity : ComponentActivity() {
             QuranFirstTheme {
                 val onboardingEntry = quranFirstApplication.onboardingEntryCoordinator
                 val onboardingComplete by onboardingEntry.onboardingComplete.collectAsState(initial = null)
+                val durationCoordinator = quranFirstApplication.focusAccessDurationCoordinator
+                val durationScope = rememberCoroutineScope()
+                var durationPreferencesReady by remember { mutableStateOf(false) }
+                LaunchedEffect(durationCoordinator) {
+                    runCatching { durationCoordinator.restoreStoredDuration() }
+                        .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                    durationPreferencesReady = true
+                }
+                val updateAccessDuration: (Int) -> Unit = { minutes ->
+                    durationScope.launch {
+                        runCatching { durationCoordinator.setAccessDurationMinutes(minutes) }
+                            .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                    }
+                }
                 QuranFirstEntryFlow(
-                    onboardingComplete = onboardingComplete,
+                    onboardingComplete = if (durationPreferencesReady) onboardingComplete else null,
                     focusState = uiState,
-                    onAccessDurationChanged = coordinator::setAccessDurationMinutes,
+                    onAccessDurationChanged = updateAccessDuration,
                     onCompleteOnboarding = {
                         onboardingEntry.completeOnboarding()
                     },
@@ -135,7 +153,7 @@ class MainActivity : ComponentActivity() {
                             onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
                             onStartFocusSession = ::requestStartFocusSession,
                             onStopFocusSession = coordinator::stopFocusSession,
-                            onAccessDurationChanged = coordinator::setAccessDurationMinutes,
+                            onAccessDurationChanged = updateAccessDuration,
                             onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
                             showTimerTestControls = BuildConfig.DEBUG,
                             onExport = coordinator::exportDiagnostic,
