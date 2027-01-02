@@ -79,7 +79,7 @@ The initial product should support the capabilities needed for Focus-first dooms
 
 **Focus control**
 - selecting apps to restrict;
-- choosing a curated temporary-access duration template, with a custom-duration option where supported;
+- choosing from curated temporary-access duration templates;
 - attempting the best-effort Blocking Overlay over selected apps detected in the foreground while a Quran task is pending;
 - completing tilawah or memorization submission;
 - evaluating whether the Quran task qualifies;
