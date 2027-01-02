@@ -116,6 +116,7 @@ internal fun QuranFirstEntryFlow(
             },
         )
         EntryDestination.DASHBOARD -> QuranFirstDashboardScreen(
+            activityPlan = activityPlan,
             onOpenTilawah = { destinationName = EntryDestination.ACTIVITY.name },
             onOpenFocus = {
                 focusSetupReturnToDashboard = true
