@@ -216,3 +216,16 @@ Do not distribute a commercial/public build while:
 - Do not merge PRs or start production integration without explicit product-owner approval.
 - Keep private audio, evaluation data, identifiers and user diagnostics out of GitHub and CI.
 - Report exact commit/run/device/model/version for every evidence claim.
+
+
+## 7. P2.3 execution record — 2 January 2027
+
+The P2.3 architecture blueprint and proposed ADRs are available for owner review on branch `docs/p2-3-production-architecture-blueprint-2027-01`:
+
+- [P2.3 Production Architecture Blueprint](P2.3-PRODUCTION-ARCHITECTURE-BLUEPRINT.md)
+- [ADR-0014 — UI Toolkit, Navigation and Dependency Composition](adr/0014-ui-navigation-dependency-composition.md) — PROPOSED.
+- [ADR-0015 — Local Persistence, Encryption and Key Lifecycle](adr/0015-local-persistence-encryption.md) — PROPOSED.
+
+The blueprint specifies logical component/package ownership, app-owned contracts, typed failure states, Focus/Quran/progress state boundaries, data flows, test seams, architecture quality rules, SBOM/asset boundaries and the P2.1 reuse/refactor/rebuild/hold mapping. It does not select or install dependencies.
+
+**P2.3 status: READY FOR PRODUCT-OWNER REVIEW; EXIT GATE NOT YET PASSED.** ADR approval, normative cross-review and explicit architecture approval remain required before implementation. This record does not close any DEC or GAP evidence gate.
