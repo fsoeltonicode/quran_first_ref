@@ -183,8 +183,9 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("2. Uji overlay manual", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -212,8 +213,9 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("3. Sesi fokus dan timer akses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -305,8 +307,9 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
