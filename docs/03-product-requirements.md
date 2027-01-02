@@ -15,7 +15,7 @@ The initial product is a Focus-first anti-doomscrolling experience with three co
 
 1. **Focus control (primary):** users must configure supported distracting apps and an access-duration template during first-run setup. Selected apps are subject to best-effort Blocking Overlay coverage while access is pending.
 2. **Quran activity (qualifying action):** users complete Tilawah or Hafalan before temporary access can be released. A qualification result alone is insufficient unless the Focus Controller also confirms the applicable release condition.
-3. **Progress visibility:** users review history and daily/weekly summaries including attempts, qualified sessions, ayah coverage, duration, streaks, percentages and a combined activity score.
+3. **Progress visibility:** users review history and daily/weekly summaries including attempts, qualified sessions, ayah coverage, duration, streaks, percentages and SDK-native assessment summaries only where supported.
 
 The product is for adults using their own personal devices. Android is prioritized for the first implementation; iOS remains a possible later platform. Android release readiness remains conditional on the feasibility gates in the platform assessment.
 
