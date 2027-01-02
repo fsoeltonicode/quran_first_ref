@@ -93,7 +93,7 @@ Exit gate:
 
 Deliverables:
 - Pinned SDK/model/verifier/reference/runtime/configuration identity and checksum manifest.
-- App-owned adapter for lifecycle, capability registry, free recitation, declared passage, event stream, checker, position, policy, mistakes and terminal states.
+- A thin app-owned adapter for lifecycle and the SDK capabilities actually used by the product (free recitation, declared passage, event stream, checker, position, policy, mistakes and terminal states); do not add a generic plugin framework or unsupported features.
 - Raw event/type preservation for forward compatibility.
 - Deterministic event ordering/deduplication and explicit terminal-event semantics.
 - Audio contract: mono 16 kHz Float32, ordered suspendable pushes, bounded buffering/backpressure and explicit stream-end reason.
