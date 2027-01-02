@@ -78,9 +78,7 @@ class QuranFirstEntryFlowTest {
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
         advancePastSplash()
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("dashboard-screen").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("dashboard-screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().size)
     }
