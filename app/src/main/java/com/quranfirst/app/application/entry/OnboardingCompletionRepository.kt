@@ -3,12 +3,12 @@ package com.quranfirst.app.application.entry
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Application-facing contract for first-run completion state.
- * The presentation layer observes and requests completion without depending
- * directly on DataStore or another persistence implementation.
+ * Application-facing contract for first-run completion and activity setup.
+ * Persistence details stay behind this boundary.
  */
 interface OnboardingCompletionRepository {
     val onboardingComplete: Flow<Boolean>
+    val activityPlan: Flow<OnboardingActivityPlan>
 
-    suspend fun markOnboardingComplete()
+    suspend fun markOnboardingComplete(activityPlan: OnboardingActivityPlan)
 }
