@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             QuranFirstTheme {
                 val onboardingComplete by quranFirstApplication.focusPreferencesStore
-                    .onboardingComplete.collectAsState(initial = false)
+                    .onboardingComplete.collectAsState(initial = null)
                 QuranFirstEntryFlow(
                     onboardingComplete = onboardingComplete,
                     focusState = uiState,
