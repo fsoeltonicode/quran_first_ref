@@ -144,7 +144,7 @@ The Decision Register remains authoritative. In particular:
 | DEC-018 minimum OS/device support | OPEN | No final device floor |
 | DEC-029 SDK/model/runtime distribution rights | BLOCKED | No public/commercial package until cleared |
 
-DEC-029 is tracked in the current engineering gate notes as the asset/runtime distribution-rights gate; reconcile its numbering with the authoritative Decision Register if that register is revised. This audit does not create or approve a new decision.
+The current authoritative Decision Register does not contain a separate DEC-029 entry. Asset/runtime distribution rights are therefore recorded here as an evidence requirement within DEC-010's release gate, not as a new or separately approved decision.
 
 ## 8. P2.1 exit assessment
 
