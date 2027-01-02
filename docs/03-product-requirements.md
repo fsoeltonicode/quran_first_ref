@@ -11,10 +11,11 @@ It translates the product vision and user flow into testable requirements. Andro
 
 ## 2. Product scope
 
-The initial product has two connected pillars:
+The initial product is a Focus-first anti-doomscrolling experience with three connected capabilities:
 
-1. **Focus control:** users choose apps for best-effort Blocking Overlay coverage, complete a qualifying Quran activity, receive temporary access after the applicable release condition is established, and have the overlay attempted again over a selected app at expiry.
-2. **Progress visibility:** users can review their Quran activity history and simple daily and weekly progress summaries.
+1. **Focus control (primary):** users must configure supported distracting apps and an access-duration template during first-run setup. Selected apps are subject to best-effort Blocking Overlay coverage while access is pending.
+2. **Quran activity (qualifying action):** users complete Tilawah or Hafalan before temporary access can be released. A qualification result alone is insufficient unless the Focus Controller also confirms the applicable release condition.
+3. **Progress visibility:** users review history and daily/weekly summaries including attempts, qualified sessions, ayah coverage, duration, streaks, percentages and a combined activity score.
 
 The product is for adults using their own personal devices. Android is prioritized for the first implementation; iOS remains a possible later platform. Android release readiness remains conditional on the feasibility gates in the platform assessment.
 
@@ -72,7 +73,7 @@ For every permission or protected capability identified during platform design, 
 | APP-06 | MUST | Quran First MUST explain when the operating system or a missing permission prevents an app from being selected or restricted. |
 | APP-07 | MUST | If no supported app is selected, Quran First MUST explain that focus control is not configured and MUST NOT imply that selected apps are being restricted. |
 
-The available duration options, minimum and maximum values, and whether the user can override the duration for an individual activity are **OPEN** decisions.
+The user must be able to choose an access-duration template; a custom-duration option may also be offered. Exact template values, minimum/maximum, per-activity overrides, timer deadline and recovery semantics remain OPEN under DEC-005.
 
 ## 6. Quran activity: tilawah and memorization
 
@@ -146,14 +147,14 @@ Progress and reporting are part of the initial product, but the first version sh
 | PROG-07 | MUST | Tilawah and memorization progress MUST be presented separately when their units or qualification rules differ. |
 | PROG-08 | MUST | Reports MUST be based on recorded activity and MUST NOT imply that an attempted activity passed verification. |
 | PROG-09 | SHOULD | The progress area SHOULD make it easy to understand consistency over time without requiring the user to interpret complex analytics. |
-| PROG-10 | MUST | MVP metrics follow DEC-009: attempts by outcome in history; distinct QUALIFIED sessions; unique canonical ayah coverage from fully qualified passages, deduplicated and separated by activity type. No duration totals, streaks, combined scores or percentages. Calendar grouping uses completion-time UTC instant plus captured IANA timezone ID/offset, local completion date and Monday–Sunday ISO weeks; timezone changes do not move historical events; missing/corrupt history is unavailable, not zero. |
+| PROG-10 | MUST | MVP reports MUST include attempts by outcome; distinct QUALIFIED sessions; unique canonical ayah coverage; measured activity-duration totals; streaks; percentage progress; and a combined activity score, in addition to daily and weekly summaries. Tilawah and Hafalan remain separately visible. Duration must distinguish activity/recording time from processing time and attempted from qualified activity. Percentages must disclose the denominator and remain separate by activity type. The combined score is an engagement indicator, not a religious grade or a claim about faith, piety, tajwid or recitation correctness; its formula/weighting and edge cases must be specified before implementation. Calendar grouping uses completion-time UTC instant plus captured IANA timezone ID/offset, local completion date and Monday–Sunday ISO weeks; timezone changes do not move historical events; missing/corrupt history is unavailable, not zero. |
 | PROG-11 | MUST | Quran First MUST save the last successfully completed Quran position separately for tilawah and memorization. The saved position MUST identify the relevant surah and ayah range, and page range when applicable. |
 | PROG-12 | MUST | At the next activity of the same type, Quran First MUST offer the saved continuation suggestion for that activity type. The last-completed-passage record and the optional sequential-journey cursor MUST remain distinct; the app MUST NOT infer sequential completion from an arbitrary manually selected passage. |
 | PROG-13 | MUST | The user MUST remain free to choose a different passage instead of continuing from the saved position. A manual selection MUST NOT force the user into the full-Quran sequence. |
 | PROG-14 | MUST | The last-completed passage and any sequential-journey cursor MUST advance only according to the approved qualification and journey rules. NOT_QUALIFIED, UNCERTAIN, TECHNICAL_FAILURE, or CANCELLED attempts MUST NOT advance verified progress. |
 | PROG-15 | MUST | Updating the saved position for tilawah MUST NOT change the saved position for memorization, and vice versa. |
 
-The product must not invent a single combined score that mixes tilawah and memorization. The last-qualified activity position and sequential-journey coverage/cursor are separate concepts. Under DEC-008, fully qualified manually selected ranges add canonical coverage, repeats are deduplicated, and the next sequential suggestion is the first uncovered ayah in canonical order. Tilawah and Hafalan remain independent. Production AI output cannot advance verified coverage until DEC-011/012 gates pass.
+The combined activity score is an approved MVP reporting surface, but it must not be presented as a religious grade or as a substitute for separate Tilawah/Hafalan measures. Its transparent formula and weighting must be documented before implementation. The last-qualified activity position and sequential-journey coverage/cursor remain separate concepts. Under DEC-008, fully qualified manually selected ranges add canonical coverage, repeats are deduplicated, and the next sequential suggestion is the first uncovered ayah in canonical order. Tilawah and Hafalan remain independent. Production AI output cannot advance verified coverage until DEC-011/012 gates pass.
 
 ## 10. Privacy and data handling
 
