@@ -4,7 +4,7 @@
 - **Date:** 2 January 2027
 - **Decision owner:** Product owner
 - **Scope:** Native Android presentation framework, navigation boundary and dependency composition for Quran First
-- **Related:** DEC-021, DEC-018; Document 05 §§3, 11, 12B
+- **Related:** DEC-018, DEC-021, DEC-023; Document 05 §§3, 11, 12B
 
 ## Context
 
