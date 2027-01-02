@@ -57,8 +57,8 @@ A classification is not permission to copy code or merge a branch.
 | Room persistence and encrypted key handling | REFACTOR | Verify active composition wiring. Decide local storage, encryption, migrations, retention, deletion and export before production (DEC-014/015). |
 | Progress/history model | REBUILD | Keep activity history separate from verified progress; tilawah and memorization separate; define journey cursor independently from last-qualified passage. |
 | Diagnostics/export | REFACTOR / HOLD | No remote reporting. Keep minimized local diagnostics; user export only after privacy and data-minimization review. |
-| SDK model/verifier/reference/runtime assets | HOLD | Pin full identity and checksums; verify provenance, licenses, commercial redistribution and offline behavior (DEC-010 and asset-rights gate). |
-| Telemetry, evidence upload, report sending, cloud inference | REJECT | Prohibited by the current local-only/no-egress baseline (DEC-017). |
+| SDK model/verifier/reference/runtime assets | REFACTOR / HOLD FOR RELEASE | Pin full identity and checksums; verify integrity, compatibility and on-device inference. The designated release owner handles distribution-rights clearance; it is not an engineering engine-selection task and must not be described as already legally verified (DEC-010). |
+| Cloud AI inference, audio/user-data upload, telemetry, remote crash reporting and advertising | REJECT | AI inference must remain on-device; user-linked inference data must not be uploaded. Non-AI network use is not categorically prohibited, but each path requires explicit purpose, data-flow review and approval under DEC-017. |
 
 ## 4. Cross-cutting production boundaries
 
@@ -69,7 +69,7 @@ A classification is not permission to copy code or merge a branch.
 5. **Focus Session Controller** is the only owner of access grant, timer and overlay state transitions.
 6. **Local repositories** implement app-owned persistence contracts.
 7. **Progress** accepts only approved qualified activity; history may record attempts without marking them verified.
-8. **All user-generated/user-linked data remains local.** No upload, analytics, remote crash reporting, advertising, telemetry or cloud inference.
+8. **AI inference stays on-device.** Do not upload audio or user-linked inference data; keep the DEC-017 prohibitions on analytics, remote crash reporting, advertising and telemetry. Approved non-AI network functions may be added through explicit, reviewed data-source boundaries.
 
 ## 5. Promotion checklist for any selected source component
 
@@ -80,7 +80,7 @@ Before copying/adapting source code into a production implementation branch:
 - [ ] Vendor/platform types are kept behind app-owned interfaces.
 - [ ] Failure, cancellation, uncertainty and lifecycle semantics are explicit.
 - [ ] Unit/contract tests cover normal, boundary and failure paths.
-- [ ] Privacy/data-flow impact is reviewed; no user data egress is introduced.
+- [ ] Privacy/data-flow impact is reviewed; no audio or user-linked inference data egress is introduced. Any non-AI network path has an explicit approved purpose.
 - [ ] Asset/dependency versions and checksums are pinned where relevant.
 - [ ] Required Decision Register items are DECIDED or explicitly gated.
 - [ ] Owner approves the selected implementation scope.
