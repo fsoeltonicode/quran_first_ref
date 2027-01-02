@@ -124,7 +124,7 @@ Before recording, the user selects or accepts a continuation passage using the r
 
 ## 6. Memorization submission flow
 
-Before recording, the user selects or accepts a memorization passage using the same passage-reference rules in Document 6. Whether the selected text is hidden during the attempt, revealed after submission, or offered as a study aid remains open in Document 8.
+Before recording, the user selects or accepts a memorization passage using the same passage-reference rules in Document 6. Per the product-owner-approved Hafalan interaction (2 January 2027), the selected Quran text is visible during passage review/preparation, hidden throughout recording, and revealed again after stop/submit for review alongside the result. The surah/ayah reference remains visible during recording; no show-text toggle is offered in the MVP.
 
 1. The user selects **Memorization**.
 2. The user submits a recitation from memory.
