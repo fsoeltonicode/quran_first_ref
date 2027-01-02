@@ -94,9 +94,7 @@ class QuranFirstEntryFlowTest {
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
         advancePastSplash()
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Continue").performClick()
         composeRule.onNodeWithText("Open Focus settings").performClick()
         composeRule.onNodeWithText("Kembali ke onboarding").performClick()
