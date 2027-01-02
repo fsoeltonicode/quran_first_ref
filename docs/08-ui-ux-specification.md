@@ -271,7 +271,7 @@ Description: "Menyetorkan ayat yang dipilih dari ingatan."
 
 Primary action: "Mulai Hafalan".
 
-The exact memorization presentation—whether the selected text is hidden throughout the attempt, revealed only after submission, or optionally shown as a study aid—is **OPEN**. The UI must not silently choose a behavior before the product owner approves it.
+**Approved Hafalan text-visibility rule (2 January 2027):** the user may review the selected Quran text on Passage Review/preparation. Once the user explicitly starts recording, hide the Quran text for the duration of recording so the activity is a genuine setoran from memory. After stop/submit, reveal the selected text again for review alongside the result. Do not offer a user-selectable “show text while recording” mode in the MVP. Keep the surah/ayah reference visible during recording.
 
 ## 8. Passage selection
 
@@ -327,7 +327,7 @@ The screen should show:
 - an option to start from the beginning when no cursor exists; and
 - an option to choose a different passage manually.
 
-The exact size of a sequential chunk and the rule for how a manually selected passage affects the separate journey cursor remain open. Until these rules are approved, show only the continuation information that can be computed safely.
+**Approved DEC-008 behavior:** no fixed chunk size. The user chooses a contiguous surah/ayah range; the suggestion begins at the first canonical ayah not yet covered, and the user chooses the end of the session range. A fully qualified manual passage adds its canonical interval to coverage and may fill a gap, but the next suggestion remains at the first uncovered ayah in canonical order. Repeats do not inflate unique coverage. Tilawah and Hafalan coverage/cursors are independent. Until DEC-011/012 pass their gates, use synthetic fixtures only; production AI output cannot advance verified coverage.
 
 ### 8.5 Passage Review
 
@@ -364,16 +364,7 @@ The exact Arabic font, Uthmani text rendering, line-break behavior, and whether 
 
 The Memorization screen should show the selected passage reference and the controls needed to submit a recitation from memory.
 
-The content display mode is **OPEN**:
-
-- text hidden during recitation;
-- text visible as a study aid;
-- text revealed after submission; or
-- a user-selected mode.
-
-Do not implement these as multiple settings without product approval. The final decision must match the intended meaning of a memorization submission and must be consistent across the recording and verification flows.
-
-The user must always be able to confirm which passage is being submitted, even when the text itself is hidden during the attempt.
+**Approved interaction (2 January 2027):** show the selected Quran text during passage review/preparation; hide the text immediately when the user starts recording; keep the surah/ayah reference visible throughout recording; reveal the selected text again after stop/submit for review alongside the result. There is no user-selectable show-text-during-recording mode in the MVP. The recording screen must make the hidden-text setoran state clear.
 
 ## 11. Recording experience
 
@@ -542,7 +533,7 @@ The Progres destination should show independent sections or tabs for:
 
 Do not combine them into one score. Their underlying units and qualification rules may differ.
 
-The first version should prioritize readable facts over complex analytics. Exact quantity measures, streaks, chart types, and report calculations remain open.
+The first version prioritizes readable facts over complex analytics. Apply the approved DEC-009 metric dictionary: attempts by outcome in history; distinct qualified sessions; and unique canonical ayah coverage per activity type, deduplicated across repeats. Do not ship duration totals, streaks, combined scores or percentages. Missing/corrupt history is unavailable, not zero.
 
 ### 15.2 Daily and weekly summary
 
@@ -551,11 +542,14 @@ Provide an understandable way to switch between daily and weekly views.
 The summary should:
 
 - identify the period it covers;
-- distinguish tilawah from memorization;
-- count only qualified activities as verified completions;
-- show attempts separately if they are included;
-- use the approved local-date and week-start rules; and
+- distinguish Tilawah from Hafalan;
+- show all retained attempts by outcome as history, not completed progress;
+- count distinct QUALIFIED activity records as qualified sessions;
+- count unique canonical ayat covered by fully qualified passages, deduplicated across repeats;
+- assign each event to the local date in the IANA timezone captured at completion, with Monday–Sunday ISO weeks; and
 - link to the underlying activity history.
+
+A later timezone change does not silently move historical events. Missing or corrupt history is shown as unavailable, not zero.
 
 Do not invent metrics such as a combined Quran score or a streak unless their meaning and calculation have been approved.
 
@@ -738,7 +732,7 @@ The first UI build should pass these user-visible scenarios:
 2. Final Arabic Quran font and rendering approach, subject to license and MSI text fidelity.
 3. Whether dark theme follows the system, is manually selectable, or both.
 4. Final wording for onboarding, overlay, verification results, and error/recovery messages.
-5. Whether memorization text is hidden during recording, visible as a study aid, or selectable by the user.
+5. Whether memorization text is hidden during recording, visible as a study aid, or selectable by the user — **RESOLVED** by product owner on 2 January 2027: hide during recording, reveal after submission; no show-text toggle.
 6. Recording pause/resume, maximum duration, silence detection, and confirmation behavior.
 7. Final access-duration choices and whether the setting can vary by activity.
 8. Whether any notifications are required for timer status, expiry, or ongoing monitoring.
