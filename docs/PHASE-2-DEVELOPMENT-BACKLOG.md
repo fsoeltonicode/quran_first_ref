@@ -33,12 +33,12 @@ Deliverables:
 - Memorization/setoran journey: surah/ayah range, sequential sessions, error/uncertainty feedback and review.
 - Separate last-qualified passage and sequential journey cursor for tilawah and memorization.
 - Result states: qualified, partial, uncertain, cancelled, technical failure and not assessed; do not invent automatic qualification while DEC-011/012 are blocked.
-- Progress/history terminology, including attempts, qualified sessions, ayah coverage, activity duration, streaks, percentages, combined activity score and empty states.
+- Progress/history terminology, including attempts, qualified sessions, ayah coverage, activity duration, streaks, percentages, SDK-native assessment summaries (only when supported) and empty states.
 - Accessibility, large text, touch targets and truthful Focus wording.
 
 Exit gate:
 - Product owner approves scope, screen map, journeys, edge cases and MVP exclusions.
-- DEC-008/009 metric scope and DEC-022 product direction are recorded; DEC-005 duration-template values and timer semantics remain open.
+- DEC-008/009 metric scope and DEC-022 product direction are recorded; DEC-005 choices are 5/15/30/45/60 minutes, with default/per-activity/timer semantics still open.
 - No unresolved behavior is silently filled with assumptions.
 
 ### P2.3 — Production Architecture Blueprint
