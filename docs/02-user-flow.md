@@ -164,7 +164,7 @@ This design does not suspend or disable selected apps. It places a screen overla
 
 At minimum, activity history should identify the activity type, date, and verification outcome. Tilawah and memorization progress should remain distinguishable.
 
-The MVP report surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress and a combined activity score. Daily and weekly summaries are both in scope. Calculation rules, score formula/weighting, visualizations, filters and export/share behavior must be explicitly specified before implementation.
+The MVP report surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks and percentage progress. Daily and weekly summaries are both in scope. Any numeric assessment score or summary must come directly from a documented, supported Tilawa SDK output; do not invent an app-level or cross-activity score. If the SDK does not expose a supported overall score, show qualification outcome and supported checker/mistake summary instead.
 
 ## 9. Simple flow diagram
 
