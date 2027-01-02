@@ -90,7 +90,6 @@ internal fun QuranFirstEntryFlow(
     var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
     var focusSetupVisited by rememberSaveable { mutableStateOf(false) }
     var focusSetupReturnToDashboard by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val destination = runCatching { EntryDestination.valueOf(destinationName) }
         .getOrDefault(EntryDestination.SPLASH)
 
@@ -141,11 +140,8 @@ internal fun QuranFirstEntryFlow(
             },
             onAccessDurationChanged = onAccessDurationChanged,
             onComplete = {
-                scope.launch {
-                    runCatching { onCompleteOnboarding() }
-                        .onSuccess { destinationName = EntryDestination.DASHBOARD.name }
-                        .onFailure { /* Keep the user on the final step; retry remains available. */ }
-                }
+                onCompleteOnboarding()
+                destinationName = EntryDestination.DASHBOARD.name
             },
         )
         EntryDestination.DASHBOARD -> DashboardScreen(
@@ -211,7 +207,7 @@ private fun OnboardingScreen(
     onContinue: () -> Unit,
     onOpenFocusSetup: () -> Unit,
     onAccessDurationChanged: (Int) -> Unit,
-    onComplete: () -> Unit,
+    onComplete: suspend () -> Unit,
 ) {
     var isCompleting by rememberSaveable { mutableStateOf(false) }
     var completionError by rememberSaveable { mutableStateOf(false) }
