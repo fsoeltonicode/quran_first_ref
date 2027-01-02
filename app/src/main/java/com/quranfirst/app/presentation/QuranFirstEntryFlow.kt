@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
+import com.quranfirst.app.application.entry.OnboardingActivityPlan
 import kotlinx.coroutines.delay
 
 private enum class EntryDestination {
@@ -27,8 +28,17 @@ private enum class EntryDestination {
 internal fun QuranFirstEntryFlow(
     onboardingComplete: Boolean?,
     focusState: FocusPrototypeUiState,
+    activityPlan: OnboardingActivityPlan,
+    onOpenUsageSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onAddTargetApp: () -> Unit,
+    onTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onCatalogTargetAppSelectionChanged: (String, Boolean) -> Unit,
+    onDismissTargetAppPicker: () -> Unit,
+    loadVerseCount: suspend (Int) -> Int,
     onAccessDurationChanged: (Int) -> Unit,
-    onCompleteOnboarding: suspend () -> Unit,
+    onCompleteOnboarding: suspend (OnboardingActivityPlan) -> Unit,
     activityContent: @Composable (
         startOnFocus: Boolean,
         onExitFocusSetup: () -> Unit,
@@ -36,7 +46,6 @@ internal fun QuranFirstEntryFlow(
 ) {
     var destinationName by rememberSaveable { mutableStateOf(EntryDestination.SPLASH.name) }
     var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
-    var focusSetupVisited by rememberSaveable { mutableStateOf(false) }
     var focusSetupReturnToDashboard by rememberSaveable { mutableStateOf(false) }
     val destination = runCatching { EntryDestination.valueOf(destinationName) }
         .getOrDefault(EntryDestination.SPLASH)
@@ -64,7 +73,6 @@ internal fun QuranFirstEntryFlow(
     }
 
     fun exitFocusSetup() {
-        if (!focusSetupReturnToDashboard) focusSetupVisited = true
         destinationName = if (focusSetupReturnToDashboard) {
             EntryDestination.DASHBOARD.name
         } else {
@@ -90,16 +98,20 @@ internal fun QuranFirstEntryFlow(
         EntryDestination.ONBOARDING -> QuranFirstOnboardingScreen(
             step = onboardingStep,
             focusState = focusState,
-            focusSetupVisited = focusSetupVisited,
+            activityPlan = activityPlan,
             onBack = { onboardingStep = (onboardingStep - 1).coerceAtLeast(0) },
             onContinue = { onboardingStep = (onboardingStep + 1).coerceAtMost(3) },
-            onOpenFocusSetup = {
-                focusSetupReturnToDashboard = false
-                destinationName = EntryDestination.FOCUS_SETUP.name
-            },
+            onOpenUsageSettings = onOpenUsageSettings,
+            onOpenOverlaySettings = onOpenOverlaySettings,
+            onOpenNotificationSettings = onOpenNotificationSettings,
+            onAddTargetApp = onAddTargetApp,
+            onTargetAppSelectionChanged = onTargetAppSelectionChanged,
+            onCatalogTargetAppSelectionChanged = onCatalogTargetAppSelectionChanged,
+            onDismissTargetAppPicker = onDismissTargetAppPicker,
+            loadVerseCount = loadVerseCount,
             onAccessDurationChanged = onAccessDurationChanged,
-            onComplete = {
-                onCompleteOnboarding()
+            onComplete = { selectedPlan ->
+                onCompleteOnboarding(selectedPlan)
                 destinationName = EntryDestination.DASHBOARD.name
             },
         )
