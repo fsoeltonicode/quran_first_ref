@@ -1,9 +1,9 @@
 package com.quranfirst.app.data.local
 
 import android.content.Context
-import com.quranfirst.app.application.entry.OnboardingCompletionRepository
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import com.quranfirst.app.application.entry.OnboardingCompletionRepository
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
