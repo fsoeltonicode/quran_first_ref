@@ -94,14 +94,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             QuranFirstTheme {
-                val onboardingComplete by quranFirstApplication.focusPreferencesStore
-                    .onboardingComplete.collectAsState(initial = null)
+                val onboardingRepository = quranFirstApplication.onboardingCompletionRepository
+                val onboardingComplete by onboardingRepository.onboardingComplete.collectAsState(initial = null)
                 QuranFirstEntryFlow(
                     onboardingComplete = onboardingComplete,
                     focusState = uiState,
                     onAccessDurationChanged = coordinator::setAccessDurationMinutes,
                     onCompleteOnboarding = {
-                        quranFirstApplication.focusPreferencesStore.markOnboardingComplete()
+                        onboardingRepository.markOnboardingComplete()
                     },
                 ) { startOnFocus, onExitFocusSetup ->
                     QuranFirstRoot(
