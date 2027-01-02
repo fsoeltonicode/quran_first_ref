@@ -202,7 +202,11 @@ private fun QuranFirstContent(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("3. Sesi fokus dan timer akses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -282,7 +286,8 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Batas pengujian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
