@@ -25,35 +25,39 @@ The interface must never imply that an unconfirmed Android operation succeeded.
 
 ## 2. UX principles
 
-### 2.1 Keep the main journey simple
+### 2.1 Focus is the primary experience
+
+The first-run and home experience must communicate that Quran First is an anti-doomscrolling Focus product. Focus setup is mandatory as a guided onboarding journey; the user configures target apps and a duration template before reaching the normal home experience. Permissions remain system-controlled, and unavailable/denied Focus capabilities must be represented honestly. Tilawah and Hafalan are the qualifying Quran actions that can lead to temporary access after all qualification and release gates pass.
+
+### 2.2 Keep the main journey simple
 
 The primary journey should require as few decisions as possible without hiding important information. Do not make the user navigate through technical screens to begin a Quran activity.
 
-### 2.2 Explain permissions at the moment they are needed
+### 2.3 Explain permissions at the moment they are needed
 
 Permission setup is a guided checklist, not a permission dump on first launch. Explain one capability at a time, use the most direct supported system prompt or Settings destination, then re-check status automatically when the user returns.
 
-### 2.3 Keep Quran activity separate from app-access status
+### 2.4 Keep Quran activity separate from app-access status
 
 A Quran activity can be verified successfully while overlay hiding or app access remains unconfirmed. The interface must show these as separate facts.
 
-### 2.4 Give users freedom over Quran passage selection
+### 2.5 Give users freedom over Quran passage selection
 
 Users may select any surah/ayah range or supported page range, continue a suggested sequence, or choose a different passage. The app must not make the ordered journey mandatory.
 
-### 2.5 Distinguish the two activity types
+### 2.6 Distinguish the two activity types
 
 Tilawah and memorization must be visibly separate entry points and have independent continuation positions, histories, and progress summaries.
 
-### 2.6 Be honest and respectful about AI
+### 2.7 Be honest and respectful about AI
 
 AI feedback must use cautious language. Do not shame, judge, or issue religious rulings. Poor recording quality must not be reported as a Quran-recitation error.
 
-### 2.7 Use understandable status labels
+### 2.8 Use understandable status labels
 
 Do not communicate important states through color alone. Use a text label and, where helpful, a supporting icon. Distinguish ready, pending, active, failed, limited, and unknown states.
 
-### 2.8 Respect system navigation and user control
+### 2.9 Respect system navigation and user control
 
 The app must not design its own UI to cover or compete with Android Home, Back, Overview, notification shade, or other protected system controls. The Blocking Overlay is a best-effort app-level barrier, not a device lock.
 
@@ -65,9 +69,9 @@ Proposed top-level navigation has three destinations:
 
 | Destination | Main content |
 |---|---|
-| **Beranda** | Focus status, selected-app summary, temporary-access status, and entry points for tilawah and memorization. |
+| **Beranda** | Focus-first status, selected-app summary, pending/temporary-access state, and the primary action to complete Tilawah or Hafalan before selected apps become temporarily accessible. |
 | **Progres** | Separate tilawah and memorization summaries, activity history, and daily/weekly views. |
-| **Pengaturan** | Selected apps, access duration, permission/capability status, Quran content information, and privacy/help information. |
+| **Pengaturan** | Selected apps, duration templates/custom duration, permission/capability status, Quran content information, and privacy/help information. |
 
 A Quran activity is a task flow launched from Beranda, not a separate permanent navigation destination.
 
@@ -533,7 +537,7 @@ The Progres destination should show independent sections or tabs for:
 
 Do not combine them into one score. Their underlying units and qualification rules may differ.
 
-The first version prioritizes readable facts over complex analytics. Apply the approved DEC-009 metric dictionary: attempts by outcome in history; distinct qualified sessions; and unique canonical ayah coverage per activity type, deduplicated across repeats. Do not ship duration totals, streaks, combined scores or percentages. Missing/corrupt history is unavailable, not zero.
+The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress and a combined activity score. Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. The combined score is an engagement indicator, not a religious grade. Its formula, weighting and edge cases must be specified before implementation. Missing/corrupt history is unavailable, not zero.
 
 ### 15.2 Daily and weekly summary
 
@@ -546,12 +550,16 @@ The summary should:
 - show all retained attempts by outcome as history, not completed progress;
 - count distinct QUALIFIED activity records as qualified sessions;
 - count unique canonical ayat covered by fully qualified passages, deduplicated across repeats;
+- show measured activity duration, excluding processing/wait time and distinguishing attempted from qualified totals;
+- show streaks based on consecutive captured local dates with qualifying activity;
+- show percentage coverage using the selected edition's canonical ayah total as the disclosed denominator;
+- show the combined activity score as an engagement indicator, never a religious grade;
 - assign each event to the local date in the IANA timezone captured at completion, with Monday–Sunday ISO weeks; and
 - link to the underlying activity history.
 
 A later timezone change does not silently move historical events. Missing or corrupt history is shown as unavailable, not zero.
 
-Do not invent metrics such as a combined Quran score or a streak unless their meaning and calculation have been approved.
+Metric families are approved under DEC-009. Do not display a metric as authoritative until its calculation, denominator, edge cases and data availability behavior are explicitly specified and tested.
 
 ### 15.3 Activity history
 
@@ -559,9 +567,12 @@ Each history row should show at least:
 
 - date/time;
 - activity type;
-- surah and ayah range;
+- surah and ayah range, or an explicit “Lokasi ayat tidak diketahui” state for free Tilawah without reliable position;
+- measured activity/recording duration when available;
 - outcome; and
 - whether the activity advanced verified progress.
+
+A location-unknown session remains in history. It must not create fabricated ayah coverage or percentage progress. It contributes to qualified-session totals only when the approved qualification policy permits it.
 
 Use clear text labels for all outcomes. A color or icon may support the label but cannot replace it.
 
@@ -698,11 +709,12 @@ Every screen that loads data or depends on a platform capability must define its
 
 The first UI build should pass these user-visible scenarios:
 
-1. A new user understands Quran First's purpose and the limitations of Blocking Overlay before granting special access.
+1. A new user understands that Quran First is a Focus-first anti-doomscrolling product and understands the limitations of Blocking Overlay before granting special access.
 2. The user sees only the capabilities needed by the validated implementation.
 3. Returning from Android Settings refreshes capability status automatically.
-4. The user can select supported apps and see which are selected.
-5. The user understands that the configured duration is temporary access after successful verification.
+4. First-run onboarding requires the user to complete the Focus setup journey; there is no silent skip. If system capabilities are denied or unavailable, the app states that Focus is inactive and does not grant temporary access.
+5. The user can select supported apps and see which are selected.
+6. The user can choose a duration template (and a custom duration if supported) and understands that it is temporary access after successful verification.
 6. Beranda clearly shows whether focus control is ready, pending, active, limited, or unknown.
 7. The user can start tilawah or memorization directly from Beranda.
 8. The user can select a passage by surah/ayah range.
@@ -719,9 +731,10 @@ The first UI build should pass these user-visible scenarios:
 19. The access timer is visible only after the applicable access-release condition is established: a foreground selected app must have had its overlay confirmed visible in the current pending-focus session and then removed; a foreground selected app with no confirmed overlay keeps the timer inactive; when no selected app is foregrounded, no overlay is attached or scheduled and the required focus capabilities remain ready.
 20. Timer expiry shows pending/confirmed/failed/unknown re-lock status truthfully.
 21. The Blocking Overlay has no dismiss, skip, or close control but preserves Android system navigation.
-22. History distinguishes attempts from verified completions.
-23. Progress separates tilawah and memorization.
-24. Daily and weekly summaries clearly identify their time period and count only qualified records as verified completions.
+23. History distinguishes attempts from verified completions and records measured activity duration when available; unknown Quran location is explicitly labeled unknown.
+24. Progress separates Tilawah and Hafalan and includes qualified sessions, unique ayah coverage, activity duration, streaks and percentage progress.
+25. Daily and weekly summaries clearly identify their period and distinguish attempts from qualified completions.
+26. The combined activity score is clearly labeled as an engagement indicator, not a religious or recitation-quality grade.
 25. The app remains understandable with TalkBack, text scaling, and system dark mode if dark theme is supported.
 26. Tappable controls meet minimum touch-target guidance and do not conflict with system gesture areas.
 27. Content and controls remain usable across supported screen sizes and Android navigation modes.
@@ -734,7 +747,7 @@ The first UI build should pass these user-visible scenarios:
 4. Final wording for onboarding, overlay, verification results, and error/recovery messages.
 5. Whether memorization text is hidden during recording, visible as a study aid, or selectable by the user — **RESOLVED** by product owner on 2 January 2027: hide during recording, reveal after submission; no show-text toggle.
 6. Recording pause/resume, maximum duration, silence detection, and confirmation behavior.
-7. Final access-duration choices and whether the setting can vary by activity.
+7. Exact duration-template values, custom-duration bounds, and whether the setting can vary by activity (DEC-005 remains OPEN).
 8. Whether any notifications are required for timer status, expiry, or ongoing monitoring.
 9. Additional report filters, chart presentation, and history date formatting beyond the approved DEC-009 metric/calendar rules.
 10. Whether export, sharing, or deletion of individual activity records is available in the initial release.
