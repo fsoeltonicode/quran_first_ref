@@ -39,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.ui.theme.AppBorder
-import com.quranfirst.app.ui.theme.AppCyan
 import com.quranfirst.app.ui.theme.AppIndigo
 import com.quranfirst.app.ui.theme.AppInk
 import com.quranfirst.app.ui.theme.AppLavender
