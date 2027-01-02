@@ -4,11 +4,11 @@ import androidx.compose.ui.graphics.Color
 
 // Quran First light-premium design tokens.
 val AppInk = Color(0xFF18213A)
-val AppMuted = Color(0xFF74809A)
+val AppMuted = Color(0xFF65718A)
 val AppCanvas = Color(0xFFF5F7FC)
 val AppSurface = Color(0xFFFFFFFF)
 val AppIndigo = Color(0xFF5969D8)
-val AppViolet = Color(0xFF8874E8)
+val AppViolet = Color(0xFF6E5BC8)
 val AppCyan = Color(0xFF63B9D7)
 val AppLavender = Color(0xFFE9ECFF)
 val AppBorder = Color(0xFFE4E8F2)
