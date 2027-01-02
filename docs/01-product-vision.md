@@ -164,7 +164,7 @@ The following items are intentionally not decided in this document:
 - supported device and operating-system versions;
 - authoritative Quran text, audio reference, and licensing source;
 - exact qualification rules for tilawah and memorization, including how imperfect or uncertain recitations are handled;
-- default duration selection and whether the duration can vary by activity;
+- whether the duration can vary by activity;
 - precise platform mechanism for restricting selected apps;
 - exact progress metrics and units for tilawah and memorization;
 - whether progress summaries need export or sharing in the initial release; and
