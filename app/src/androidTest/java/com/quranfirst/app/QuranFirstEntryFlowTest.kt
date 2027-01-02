@@ -17,6 +17,7 @@ import androidx.compose.ui.test.waitUntil
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.presentation.QuranFirstEntryFlow
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +27,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 class QuranFirstEntryFlowTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Before
+    fun disableAutomaticClockAdvance() {
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    private fun advancePastSplash() {
+        composeRule.mainClock.advanceTimeBy(600L)
+        composeRule.waitForIdle()
+    }
 
     @Test
     fun firstRunReviewsFocusAndDurationBeforeCompletingOnboarding() {
@@ -41,6 +52,7 @@ class QuranFirstEntryFlowTest {
         }
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
+        advancePastSplash()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()
         }
@@ -68,6 +80,7 @@ class QuranFirstEntryFlowTest {
         }
 
         composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
+        advancePastSplash()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("dashboard-screen").fetchSemanticsNodes().isNotEmpty()
         }
@@ -84,6 +97,8 @@ class QuranFirstEntryFlowTest {
             )
         }
 
+        composeRule.onNodeWithTag("splash-screen").assertIsDisplayed()
+        advancePastSplash()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()
         }
