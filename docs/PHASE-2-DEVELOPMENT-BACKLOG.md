@@ -10,7 +10,7 @@
 - Tilawa is the canonical local recitation engine, behind an app-owned adapter and capability registry.
 - Quran reading/tilawah and memorization are distinct journeys and progress domains.
 - Focus is a secondary capability and remains a best-effort Android overlay, not an unbypassable lock.
-- User-generated and user-linked data stays on-device. No cloud inference, upload, analytics, telemetry, remote crash reporting, advertising or backend user profile.
+- AI inference must run on-device; raw audio and user-linked inference data must not be uploaded for cloud processing. The app need not be fully offline: approved non-AI network functions (for example, content or model-asset downloads) may be used after an explicit data-flow/privacy/security review. No cloud AI inference, remote analytics, telemetry, remote crash reporting or advertising.
 - UI does not call the SDK directly.
 - The verifier returns evidence/assessment; it cannot control Focus.
 - Only the Focus Session Controller owns overlay, access-grant and timer transitions.
@@ -98,15 +98,15 @@ Deliverables:
 - Deterministic event ordering/deduplication and explicit terminal-event semantics.
 - Audio contract: mono 16 kHz Float32, ordered suspendable pushes, bounded buffering/backpressure and explicit stream-end reason.
 - Permission, interruption, cancellation, stop/drain and buffer-cleanup tests.
-- Offline/no-egress proof, telemetry disabled, no report/evidence upload, merged-manifest and dependency/SBOM review.
+- On-device inference proof, no audio or user-linked inference-data egress, telemetry disabled, no unapproved report/evidence upload, merged-manifest and dependency/SBOM review. Document and review any non-AI network path separately.
 - Physical-device CPU/RAM/latency/thermal/battery/microphone measurements.
 - Separate provisional live feedback from terminal assessment.
 
 Exit gate:
 - Adapter/audio contract tests pass.
-- Runtime/assets are integrity-checked and run offline.
+- Runtime/assets are integrity-checked and AI inference runs on-device without network fallback; audio and user-linked inference data do not leave the device.
 - Physical-device baseline meets owner-approved performance floor.
-- Rights remain a release blocker until written clearance is received.
+- Commercial/public distribution-rights clearance is handled by the designated release owner. Engineering integration does not certify those rights; the release owner must complete the required clearance before distribution.
 
 **Important:** P2.5 does not enable automatic qualification. DEC-011/012 remain separate human/product gates.
 
@@ -202,7 +202,7 @@ Do not proceed to AI-driven Focus release or verified progress while:
 
 Do not distribute a commercial/public build while:
 - Quran content/page-map rights are unresolved (DEC-006/007).
-- SDK/model/verifier/reference/runtime rights are unresolved.
+- The designated release owner has not completed the required SDK/model/verifier/reference/runtime distribution-rights clearance.
 - Indonesian privacy/legal review is incomplete (DEC-016).
 - Supported device floor and required physical-device evidence are not established (DEC-018).
 - Focus is included without the applicable Android/Play policy and device evidence.
