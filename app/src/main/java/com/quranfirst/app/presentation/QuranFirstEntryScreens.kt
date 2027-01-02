@@ -52,7 +52,7 @@ private val EntryGradient = Brush.linearGradient(
     colors = listOf(Color(0xFFF9FAFF), Color(0xFFEAF0FF), Color(0xFFF7F4FF)),
 )
 private val PrimaryGradient = Brush.linearGradient(
-    colors = listOf(AppIndigo, AppViolet, AppCyan),
+    colors = listOf(Color(0xFF4F60C8), Color(0xFF6553B8), Color(0xFF3C7E9D)),
 )
 
 /**
