@@ -48,6 +48,7 @@ internal fun QuranFirstEntryFlow(
 ) {
     var destinationName by rememberSaveable { mutableStateOf(EntryDestination.SPLASH.name) }
     var focusSetupVisited by rememberSaveable { mutableStateOf(false) }
+    var focusSetupReturnToDashboard by rememberSaveable { mutableStateOf(false) }
     val destination = runCatching { EntryDestination.valueOf(destinationName) }
         .getOrDefault(EntryDestination.SPLASH)
 
@@ -64,7 +65,7 @@ internal fun QuranFirstEntryFlow(
 
     BackHandler(enabled = destination == EntryDestination.ACTIVITY || destination == EntryDestination.FOCUS_SETUP) {
         destinationName = if (destination == EntryDestination.FOCUS_SETUP) {
-            EntryDestination.ONBOARDING.name
+            if (focusSetupReturnToDashboard) EntryDestination.DASHBOARD.name else EntryDestination.ONBOARDING.name
         } else {
             EntryDestination.DASHBOARD.name
         }
@@ -76,6 +77,7 @@ internal fun QuranFirstEntryFlow(
             focusSetupVisited = focusSetupVisited,
             onOpenFocusSetup = {
                 focusSetupVisited = true
+                focusSetupReturnToDashboard = false
                 destinationName = EntryDestination.FOCUS_SETUP.name
             },
             onComplete = {
@@ -85,7 +87,10 @@ internal fun QuranFirstEntryFlow(
         )
         EntryDestination.DASHBOARD -> DashboardScreen(
             onOpenTilawah = { destinationName = EntryDestination.ACTIVITY.name },
-            onOpenFocus = { destinationName = EntryDestination.FOCUS_SETUP.name },
+            onOpenFocus = {
+                focusSetupReturnToDashboard = true
+                destinationName = EntryDestination.FOCUS_SETUP.name
+            },
         )
         EntryDestination.ACTIVITY -> activityContent(false)
         EntryDestination.FOCUS_SETUP -> activityContent(true)

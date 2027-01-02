@@ -123,15 +123,27 @@ class MainActivityTest {
 
     private fun enterTilawaFromDashboard() {
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Saya sudah memahami pengaturan Focus")
+            composeRule.onAllNodesWithText("Buka pengaturan Focus")
                 .fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Mulai Tilawah")
                     .fetchSemanticsNodes().isNotEmpty()
         }
-        if (composeRule.onAllNodesWithText("Saya sudah memahami pengaturan Focus")
+        if (composeRule.onAllNodesWithText("Buka pengaturan Focus")
                 .fetchSemanticsNodes().isNotEmpty()
         ) {
-            composeRule.onNodeWithText("Saya sudah memahami pengaturan Focus").performClick()
+            composeRule.onNodeWithText("Buka pengaturan Focus").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Aplikasi untuk sesi ini")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.activityRule.scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Selesai, lanjut ke Dashboard")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Selesai, lanjut ke Dashboard").performClick()
         }
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Mulai Tilawah")
