@@ -18,8 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
+import com.quranfirst.app.application.entry.OnboardingActivityPlan
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
 import com.quranfirst.app.application.focus.FocusSessionStartOutcome
 import com.quranfirst.app.application.verification.TilawaRecordingController
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
             QuranFirstTheme {
                 val onboardingEntry = quranFirstApplication.onboardingEntryCoordinator
                 val onboardingComplete by onboardingEntry.onboardingComplete.collectAsState(initial = null)
+                val activityPlan by onboardingEntry.activityPlan.collectAsState(initial = OnboardingActivityPlan())
                 val durationCoordinator = quranFirstApplication.focusAccessDurationCoordinator
                 val durationScope = rememberCoroutineScope()
                 var durationPreferencesReady by remember { mutableStateOf(false) }
@@ -133,9 +137,37 @@ class MainActivity : ComponentActivity() {
                 QuranFirstEntryFlow(
                     onboardingComplete = if (durationPreferencesReady) onboardingComplete else null,
                     focusState = uiState,
+                    activityPlan = activityPlan,
+                    onOpenUsageSettings = {
+                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    },
+                    onOpenOverlaySettings = {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName"),
+                            ),
+                        )
+                    },
+                    onOpenNotificationSettings = {
+                        startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            },
+                        )
+                    },
+                    onAddTargetApp = coordinator::openTargetAppPicker,
+                    onTargetAppSelectionChanged = coordinator::setTargetAppSelected,
+                    onCatalogTargetAppSelectionChanged = coordinator::setCatalogTargetAppSelected,
+                    onDismissTargetAppPicker = coordinator::closeTargetAppPicker,
+                    loadVerseCount = { surah ->
+                        withContext(Dispatchers.IO) {
+                            quranFirstApplication.quranCorpusRepository.loadChapter(surah).verses.size
+                        }
+                    },
                     onAccessDurationChanged = updateAccessDuration,
-                    onCompleteOnboarding = {
-                        onboardingEntry.completeOnboarding()
+                    onCompleteOnboarding = { selectedPlan ->
+                        onboardingEntry.completeOnboarding(selectedPlan)
                     },
                 ) { startOnFocus, onExitFocusSetup ->
                     QuranFirstRoot(
