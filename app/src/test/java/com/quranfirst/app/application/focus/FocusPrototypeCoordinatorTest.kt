@@ -8,6 +8,17 @@ import org.junit.Test
 
 class FocusPrototypeCoordinatorTest {
     @Test
+    fun durationSavingStateCanBeObservedByTheEntryFlow() {
+        val coordinator = FocusPrototypeCoordinator(FakeGateway(), FocusSessionStateStore())
+
+        coordinator.setAccessDurationSaving(true)
+        assertTrue(coordinator.state().accessDurationSaving)
+
+        coordinator.setAccessDurationSaving(false)
+        assertFalse(coordinator.state().accessDurationSaving)
+    }
+
+    @Test
     fun focusSetupIsReadyOnlyWhenEveryRequiredCapabilityAndTargetIsAvailable() {
         val ready = FocusPrototypeUiState(
             usageAccessGranted = true,

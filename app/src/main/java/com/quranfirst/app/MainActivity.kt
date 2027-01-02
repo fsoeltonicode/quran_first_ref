@@ -109,9 +109,16 @@ class MainActivity : ComponentActivity() {
                     durationPreferencesReady = true
                 }
                 val updateAccessDuration: (Int) -> Unit = { minutes ->
-                    durationScope.launch {
-                        runCatching { durationCoordinator.setAccessDurationMinutes(minutes) }
-                            .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                    if (!coordinator.state().accessDurationSaving) {
+                        coordinator.setAccessDurationSaving(true)
+                        durationScope.launch {
+                            try {
+                                runCatching { durationCoordinator.setAccessDurationMinutes(minutes) }
+                                    .onFailure { coordinator.reportAccessDurationPersistenceFailure() }
+                            } finally {
+                                coordinator.setAccessDurationSaving(false)
+                            }
+                        }
                     }
                 }
                 QuranFirstEntryFlow(

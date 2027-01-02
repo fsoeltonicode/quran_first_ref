@@ -207,7 +207,8 @@ internal fun QuranFirstOnboardingScreen(
                                 }
                             }
                         },
-                        enabled = !isCompleting && (step != 1 || focusSetupVisited),
+                        enabled = !isCompleting && !focusState.accessDurationSaving &&
+                            (step != 1 || focusSetupVisited),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppIndigo),
@@ -326,7 +327,7 @@ private fun DurationStep(
                     val selected = focusState.accessDurationMinutes == minutes
                     Surface(
                         onClick = { onAccessDurationChanged(minutes) },
-                        enabled = focusState.canChangeAccessDuration,
+                        enabled = focusState.canChangeAccessDuration && !focusState.accessDurationSaving,
                         shape = RoundedCornerShape(14.dp),
                         color = if (selected) AppIndigo else Color.White,
                         contentColor = if (selected) Color.White else AppInk,
@@ -344,7 +345,9 @@ private fun DurationStep(
                 }
             }
             Text(
-                if (focusState.canChangeAccessDuration) {
+                if (focusState.accessDurationSaving) {
+                    "Menyimpan pilihan durasi..."
+                } else if (focusState.canChangeAccessDuration) {
                     "Default 15 menit. Durasi hanya dapat diubah saat sesi Focus berhenti."
                 } else {
                     "Durasi tidak dapat diubah selama sesi Focus aktif."

@@ -221,7 +221,7 @@ private fun QuranFirstContent(
                     state.accessDurationOptions.forEach { minutes ->
                         Button(
                             onClick = { onAccessDurationChanged(minutes) },
-                            enabled = state.canChangeAccessDuration,
+                            enabled = state.canChangeAccessDuration && !state.accessDurationSaving,
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -237,7 +237,9 @@ private fun QuranFirstContent(
                     }
                 }
                 Text(
-                    text = if (state.canChangeAccessDuration) {
+                    text = if (state.accessDurationSaving) {
+                        "Menyimpan pilihan durasi..."
+                    } else if (state.canChangeAccessDuration) {
                         "Default 15 menit. Durasi hanya dapat diubah saat sesi berhenti; timer tidak dapat dijeda atau diperpanjang."
                     } else {
                         "Durasi tidak dapat diubah selama sesi fokus berlangsung."

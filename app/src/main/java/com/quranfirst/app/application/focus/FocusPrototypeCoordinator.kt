@@ -108,6 +108,7 @@ data class FocusPrototypeUiState(
     val focusOverlayRuntimeStatus: BlockingOverlayRuntimeStatus = BlockingOverlayRuntimeStatus.NOT_ATTACHED,
     val accessDurationMinutes: Int = FocusAccessTimer.DEFAULT_DURATION_MINUTES,
     val accessDurationMessage: String = "Durasi akses 15 menit digunakan untuk sesi Focus berikutnya.",
+    val accessDurationSaving: Boolean = false,
     val accessTimerSnapshot: FocusTimerRuntimeSnapshot = FocusTimerRuntimeSnapshot(),
     val accessTimerMessage: String = "Timer belum dimulai.",
     val targetAppsLoading: Boolean = false,
@@ -348,6 +349,10 @@ class FocusPrototypeCoordinator(
             it.copy(accessDurationMessage = "Durasi hanya dapat diubah saat sesi fokus berhenti.")
         }
         return false
+    }
+
+    fun setAccessDurationSaving(saving: Boolean) {
+        updateState { it.copy(accessDurationSaving = saving) }
     }
 
     fun reportAccessDurationPersistenceFailure() {
