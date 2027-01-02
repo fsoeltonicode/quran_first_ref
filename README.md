@@ -96,3 +96,7 @@ The Focus prototype has an accepted exit and is frozen as a technical reference;
 - The old candidate-model comparison is superseded as the primary engine-selection path. Retain its evaluation methods only to validate Tilawa quality, privacy, device performance and product qualification.
 
 **100% plug-and-play** is an integration objective: every public SDK capability relevant and permitted by Quran First must be reachable through stable app-owned contracts, tested and discoverable at runtime. It is not a claim of 100% recognition accuracy or production readiness.
+
+- [P2.3 Production Architecture Blueprint](docs/P2.3-PRODUCTION-ARCHITECTURE-BLUEPRINT.md) | Proposed package/component contracts, state/data flows, test seams, asset boundaries and prototype promotion mapping |
+- [ADR-0014 — UI, Navigation and Dependency Composition](docs/adr/0014-ui-navigation-dependency-composition.md) | Proposed presentation/navigation/DI choices; owner approval required |
+- [ADR-0015 — Local Persistence and Encryption](docs/adr/0015-local-persistence-encryption.md) | Proposed local storage and security approach; owner/security/privacy approval required |
