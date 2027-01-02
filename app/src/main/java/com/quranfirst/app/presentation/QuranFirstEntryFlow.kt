@@ -73,7 +73,7 @@ private val PrimaryGradient = Brush.linearGradient(
  */
 @Composable
 internal fun QuranFirstEntryFlow(
-    onboardingComplete: Boolean,
+    onboardingComplete: Boolean?,
     focusState: FocusPrototypeUiState,
     onAccessDurationChanged: (Int) -> Unit,
     onCompleteOnboarding: suspend () -> Unit,
@@ -90,9 +90,9 @@ internal fun QuranFirstEntryFlow(
         .getOrDefault(EntryDestination.SPLASH)
 
     LaunchedEffect(onboardingComplete) {
-        if (destination == EntryDestination.SPLASH) {
+        if (destination == EntryDestination.SPLASH && onboardingComplete != null) {
             delay(550L)
-            destinationName = if (onboardingComplete) {
+            destinationName = if (onboardingComplete == true) {
                 EntryDestination.DASHBOARD.name
             } else {
                 EntryDestination.ONBOARDING.name
