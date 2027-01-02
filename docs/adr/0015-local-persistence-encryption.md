@@ -10,7 +10,7 @@
 
 Quran First's approved baseline is local-first and excludes user-data sync, cloud inference, remote diagnostics, telemetry, analytics, remote crash reporting and advertising. User-linked audio, transcripts, phoneme/embedding data, assessment details, progress/history, selected-app identifiers and usage observations must remain on-device.
 
-The architecture needs atomic Focus checkpoint updates and deadline/idempotency records, appendable activity history, independently updated progress/cursors, user preferences and versioned content/asset manifests. Database technology, encryption, Android Keystore lifecycle, backup, retention, deletion and export remain open under DEC-014/015. GAP-005 also records that prototype persistence classes do not prove durable checkpoint storage is wired into the active composition.
+The architecture needs atomic Focus checkpoint updates and deadline/idempotency records, appendable activity history, independently updated progress/cursors, user preferences and versioned content/asset manifests. The product owner prefers the simplest reliable local-first direction: Room for relational records and DataStore for small non-sensitive preferences, with no cloud sync and no raw audio storage by default. This does not claim Room is encrypted. Encryption/Keystore strategy, threat model, backup, retention, deletion and export details remain open under DEC-014/015. GAP-005 also records that prototype persistence classes do not prove durable checkpoint storage is wired into the active composition.
 
 ## Options considered
 
@@ -41,7 +41,7 @@ The product owner approves the following direction, subject to all security, pri
 5. Define explicit retention, deletion/reset and export behavior before production data implementation.
 6. Do not persist raw audio by default; transient buffers must be cleared on all terminal paths.
 
-This is an approved architectural direction, not approval of a schema, dependency version, encryption design, key-management implementation or production persistence. DEC-014/015 remain OPEN until their evidence and owner gates close.
+This is an approved storage direction, not approval of a schema, dependency version, encryption design, key-management implementation or production persistence. DEC-014 remains OPEN; DEC-015 direction is approved but its lifecycle rules and evidence remain OPEN.
 
 ## Consequences
 
