@@ -3,6 +3,7 @@ package com.quranfirst.app.presentation.focus
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +28,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quranfirst.app.application.focus.FocusPrototypeUiState
@@ -75,7 +78,7 @@ fun QuranFirstHome(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
     ) { innerPadding ->
         QuranFirstContent(
             contentPadding = innerPadding,
@@ -122,6 +125,7 @@ private fun QuranFirstContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFFF8FAFF), Color(0xFFEFF2FF), Color(0xFFF8F6FF))))
             .padding(contentPadding)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -145,7 +149,8 @@ private fun QuranFirstContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("1. Deteksi aplikasi target terakhir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -168,7 +173,11 @@ private fun QuranFirstContent(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("2. Uji overlay manual", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
