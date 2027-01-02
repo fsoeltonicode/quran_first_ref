@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.quranfirst.app.application.focus.FocusPrototypeCoordinator
@@ -28,7 +27,6 @@ import com.quranfirst.app.presentation.QuranFirstRoot
 import com.quranfirst.app.presentation.QuranFirstEntryFlow
 import com.quranfirst.app.presentation.focus.QuranFirstHome
 import com.quranfirst.app.ui.theme.QuranFirstTheme
-import kotlinx.coroutines.launch
 
 /**
  * Android Activity adapter: launches system Settings/permission UI, observes
@@ -98,15 +96,14 @@ class MainActivity : ComponentActivity() {
             QuranFirstTheme {
                 val onboardingComplete by quranFirstApplication.focusPreferencesStore
                     .onboardingComplete.collectAsState(initial = false)
-                val scope = rememberCoroutineScope()
                 QuranFirstEntryFlow(
                     onboardingComplete = onboardingComplete,
+                    focusState = uiState,
+                    onAccessDurationChanged = coordinator::setAccessDurationMinutes,
                     onCompleteOnboarding = {
-                        scope.launch {
-                            quranFirstApplication.focusPreferencesStore.markOnboardingComplete()
-                        }
+                        quranFirstApplication.focusPreferencesStore.markOnboardingComplete()
                     },
-                ) { startOnFocus ->
+                ) { startOnFocus, onExitFocusSetup ->
                     QuranFirstRoot(
                         quranCorpusRepository = quranFirstApplication.quranCorpusRepository,
                         tilawaAssetBundle = quranFirstApplication.tilawaAssetBundle,
@@ -114,7 +111,8 @@ class MainActivity : ComponentActivity() {
                         onStartTilawaRecording = ::requestStartTilawaRecording,
                         onStopTilawaRecording = tilawaRecordingController::stop,
                         startOnFocus = startOnFocus,
-                    ) { focusModifier ->
+                        onExitFocusSetup = onExitFocusSetup,
+                    ) { focusModifier, onBack ->
                         QuranFirstHome(
                             modifier = focusModifier,
                             state = uiState,
@@ -141,6 +139,7 @@ class MainActivity : ComponentActivity() {
                             onTimerTest = coordinator::simulateQualifiedActivityForTimerTest,
                             showTimerTestControls = BuildConfig.DEBUG,
                             onExport = coordinator::exportDiagnostic,
+                            onBack = onBack,
                         )
                     }
                 }
