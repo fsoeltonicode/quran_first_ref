@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Typography
 
 private val QuranFirstColors = lightColorScheme(
     primary = AppIndigo,
@@ -34,6 +35,8 @@ private val QuranFirstColors = lightColorScheme(
     scrim = Color(0x660E1730),
 )
 
+private val QuranFirstTypography = Typography()
+
 private val QuranFirstShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
@@ -47,6 +50,7 @@ fun QuranFirstTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = QuranFirstColors,
         shapes = QuranFirstShapes,
+        typography = QuranFirstTypography,
         content = content,
     )
 }
