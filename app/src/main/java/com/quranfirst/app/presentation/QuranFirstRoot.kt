@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -86,19 +87,19 @@ internal fun QuranFirstRoot(
         containerColor = Color.Transparent,
         bottomBar = {
             if (!startOnFocus) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 8.dp) {
                     NavigationBarItem(
                         modifier = Modifier.testTag("navigation-tilawa"),
                         selected = activeModule == QuranFirstModule.TILAWA,
                         onClick = { selectedModule = QuranFirstModule.TILAWA.name },
-                        icon = { Text("01") },
+                        icon = { Text("◉", color = MaterialTheme.colorScheme.primary) },
                         label = { Text("Tilawah") },
                     )
                     NavigationBarItem(
                         selected = activeModule == QuranFirstModule.FOCUS,
                         enabled = !recordingInProgress,
                         onClick = { selectedModule = QuranFirstModule.FOCUS.name },
-                        icon = { Text("02") },
+                        icon = { Text("◎", color = MaterialTheme.colorScheme.secondary) },
                         label = { Text("Android Focus") },
                     )
                 }
@@ -213,7 +214,7 @@ private fun TilawaHomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFFF8FAFF), Color(0xFFEFF2FF), Color(0xFFF8F6FF))))
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background, Color(0xFFF0F2FA), Color(0xFFF8F7FC))))
             .testTag("tilawa-content"),
         state = listState,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
@@ -228,19 +229,24 @@ private fun TilawaHomeScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Tilawa",
+                    text = "Tilawah",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Baca Al-Qur'an • Mushaf Standar Indonesia",
+                    text = "Baca Al-Qur'an · Mushaf Standar Indonesia",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
