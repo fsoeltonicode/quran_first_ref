@@ -16,8 +16,8 @@ The prototype does not yet contain the Quran reading and verification flow. A cl
 
 ### Duration policy
 
-- Available durations are **5, 10, 15 and 30 minutes**.
-- The default is **15 minutes**.
+- The original 30 December 2026 approval offered **5, 10, 15 and 30 minutes**.
+- **Amendment — 2 January 2027 (DEC-035):** the available durations are now **5, 15, 30, 45 and 60 minutes**. This supersedes the original list; the default remains **15 minutes**.
 - The user may change the configured duration only while the Focus session is stopped and no access timer is active.
 - The timer has no pause or extension action in this prototype.
 - A later, genuinely qualified activity may start a new timer after the prior timer has expired and the release condition is re-established.
