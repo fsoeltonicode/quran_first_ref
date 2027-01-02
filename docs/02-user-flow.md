@@ -13,7 +13,7 @@ It describes the intended product journey, not the final screen design or platfo
 
 The main journey is Focus-first and has four connected parts:
 
-1. **Mandatory Focus setup:** choose distracting apps to restrict and select an access-duration template (or a supported custom duration).
+1. **Mandatory Focus setup:** choose distracting apps to restrict and select an access-duration template.
 2. **Pending Focus:** selected apps remain subject to best-effort Blocking Overlay behavior while access is pending.
 3. **Complete a Quran activity:** perform Tilawah or submit Hafalan; only a qualifying result plus a confirmed Focus release condition can start temporary access.
 4. **Review activity and habit progress:** inspect history, duration, streaks, percentage progress, and the combined activity score.
@@ -25,7 +25,7 @@ The main journey is Focus-first and has four connected parts:
 3. The user enters the mandatory Focus setup flow; there is no silent skip of the setup journey.
 4. Quran First checks capabilities and guides the user through the necessary system permission steps. The operating system remains in control; the app cannot grant permissions on the user's behalf.
 5. The user chooses which supported distracting apps to restrict.
-6. The user chooses an access-duration template, with a custom-duration option if supported by the validated design. Exact template values and limits remain subject to DEC-005.
+6. The user chooses from the available access-duration templates. Exact template values and limits remain subject to DEC-005; no custom-duration option is assumed in the MVP.
 7. Quran First shows the selected apps, chosen template/duration and capability status.
 8. Setup is complete only when required capability states have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
 9. If required permissions are denied or Focus is unavailable, Quran First must state clearly that the core Focus protection is not active; it must not represent setup as complete or imply selected apps are being restricted. The user may retry or leave setup, but cannot receive temporary access through an inactive/unverified Focus controller.
