@@ -22,7 +22,7 @@ class MainActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun startsOnTilawaAndKeepsFocusAsSecondaryModule() {
+    fun dashboardLaunchesTilawahAndKeepsFocusAsSecondaryModule() {
         enterTilawaFromDashboard()
         // The reader auto-scrolls to the selected ayah after loading. Bring the
         // lazy list back to the header before asserting that the landing content
