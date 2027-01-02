@@ -82,13 +82,15 @@ class FocusAccessDurationCoordinatorTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsUnsupportedDuration() = runBlocking {
-        val coordinator = FocusAccessDurationCoordinator(
-            repository = FakeRepository(15),
-            canChangeDuration = { true },
-            applyRuntimeDuration = { true },
-        )
-        coordinator.setAccessDurationMinutes(10)
+    fun rejectsUnsupportedDuration() {
+        runBlocking {
+            val coordinator = FocusAccessDurationCoordinator(
+                repository = FakeRepository(15),
+                canChangeDuration = { true },
+                applyRuntimeDuration = { true },
+            )
+            coordinator.setAccessDurationMinutes(10)
+        }
     }
 
     private class FakeRepository(initialMinutes: Int) : FocusAccessDurationRepository {
