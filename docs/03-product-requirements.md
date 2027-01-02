@@ -73,7 +73,7 @@ For every permission or protected capability identified during platform design, 
 | APP-06 | MUST | Quran First MUST explain when the operating system or a missing permission prevents an app from being selected or restricted. |
 | APP-07 | MUST | If no supported app is selected, Quran First MUST explain that focus control is not configured and MUST NOT imply that selected apps are being restricted. |
 
-The user must be able to choose an access-duration template; a custom-duration option may also be offered. Exact template values, minimum/maximum, per-activity overrides, timer deadline and recovery semantics remain OPEN under DEC-005.
+The user must be able to choose from curated access-duration templates. Exact template values, minimum/maximum, per-activity overrides, timer deadline and recovery semantics remain OPEN under DEC-005. No custom-duration option is assumed unless separately approved.
 
 ## 6. Quran activity: tilawah and memorization
 
