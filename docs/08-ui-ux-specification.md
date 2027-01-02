@@ -736,7 +736,7 @@ The first UI build should pass these user-visible scenarios:
 6. Recording pause/resume, maximum duration, silence detection, and confirmation behavior.
 7. Final access-duration choices and whether the setting can vary by activity.
 8. Whether any notifications are required for timer status, expiry, or ongoing monitoring.
-9. Exact progress metrics, report filters, charts, and history date formatting.
+9. Additional report filters, chart presentation, and history date formatting beyond the approved DEC-009 metric/calendar rules.
 10. Whether export, sharing, or deletion of individual activity records is available in the initial release.
 11. Exact setup sequence after the Android overlay prototype and policy review.
 12. Supported phone/tablet/foldable form factors for the initial release.
