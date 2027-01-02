@@ -10,8 +10,9 @@ class OnboardingEntryCoordinator(
     private val repository: OnboardingCompletionRepository,
 ) {
     val onboardingComplete: Flow<Boolean> = repository.onboardingComplete
+    val activityPlan: Flow<OnboardingActivityPlan> = repository.activityPlan
 
-    suspend fun completeOnboarding() {
-        repository.markOnboardingComplete()
+    suspend fun completeOnboarding(activityPlan: OnboardingActivityPlan) {
+        repository.markOnboardingComplete(activityPlan)
     }
 }
