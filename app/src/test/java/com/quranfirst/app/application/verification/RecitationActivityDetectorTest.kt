@@ -69,12 +69,14 @@ class RecitationActivityDetectorTest {
             RecitationActivityDetector.Signal.NONE,
             detector.accept(silence, 200L, 4, 4),
         )
+        // Each chunk is 100 ms. The chunk starting at 300 ms ends at 400 ms,
+        // exactly 300 ms after the locked SDK position observed at 100 ms.
         assertEquals(
-            RecitationActivityDetector.Signal.NONE,
+            RecitationActivityDetector.Signal.AYAH_END_DETECTED,
             detector.accept(silence, 300L, 4, 4),
         )
         assertEquals(
-            RecitationActivityDetector.Signal.AYAH_END_DETECTED,
+            RecitationActivityDetector.Signal.NONE,
             detector.accept(silence, 400L, 4, 4),
         )
     }
