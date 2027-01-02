@@ -71,7 +71,7 @@ Proposed top-level navigation has three destinations:
 |---|---|
 | **Beranda** | Focus-first status, selected-app summary, pending/temporary-access state, and the primary action to complete Tilawah or Hafalan before selected apps become temporarily accessible. |
 | **Progres** | Separate tilawah and memorization summaries, activity history, and daily/weekly views. |
-| **Pengaturan** | Selected apps, duration templates/custom duration, permission/capability status, Quran content information, and privacy/help information. |
+| **Pengaturan** | Selected apps, duration templates, permission/capability status, Quran content information, and privacy/help information. |
 
 A Quran activity is a task flow launched from Beranda, not a separate permanent navigation destination.
 
@@ -535,7 +535,7 @@ The Progres destination should show independent sections or tabs for:
 - Tilawah; and
 - Hafalan.
 
-Do not combine them into one score. Their underlying units and qualification rules may differ.
+Keep Tilawah and Hafalan measures individually visible because their units and qualification rules differ. Also show the owner-approved combined activity score as a separate engagement indicator, not as a replacement for the individual measures.
 
 The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress and a combined activity score. Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. The combined score is an engagement indicator, not a religious grade. Its formula, weighting and edge cases must be specified before implementation. Missing/corrupt history is unavailable, not zero.
 
@@ -714,7 +714,7 @@ The first UI build should pass these user-visible scenarios:
 3. Returning from Android Settings refreshes capability status automatically.
 4. First-run onboarding requires the user to complete the Focus setup journey; there is no silent skip. If system capabilities are denied or unavailable, the app states that Focus is inactive and does not grant temporary access.
 5. The user can select supported apps and see which are selected.
-6. The user can choose a duration template (and a custom duration if supported) and understands that it is temporary access after successful verification.
+6. The user can choose from curated duration templates and understands that the selected duration is temporary access after successful verification.
 6. Beranda clearly shows whether focus control is ready, pending, active, limited, or unknown.
 7. The user can start tilawah or memorization directly from Beranda.
 8. The user can select a passage by surah/ayah range.
