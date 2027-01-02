@@ -123,36 +123,39 @@ class MainActivityTest {
 
     private fun enterTilawaFromDashboard() {
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Buka pengaturan Focus")
-                .fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Mulai Tilawah")
-                    .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("Mulai Tilawah").fetchSemanticsNodes().isNotEmpty()
         }
-        if (composeRule.onAllNodesWithText("Buka pengaturan Focus")
-                .fetchSemanticsNodes().isNotEmpty()
-        ) {
-            composeRule.onNodeWithText("Buka pengaturan Focus").performClick()
+        if (composeRule.onAllNodesWithTag("onboarding-screen").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Continue").performClick()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Aplikasi untuk sesi ini")
-                    .fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Open Focus settings").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.activityRule.scenario.onActivity { activity ->
-                activity.onBackPressedDispatcher.onBackPressed()
-            }
+            composeRule.onNodeWithText("Open Focus settings").performClick()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("Selesai, lanjut ke Dashboard")
-                    .fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Aplikasi untuk sesi ini").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("Selesai, lanjut ke Dashboard").performClick()
+            composeRule.onNodeWithText("Kembali").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Set up your Focus.").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Continue").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Choose your rhythm.").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("15m").performClick()
+            composeRule.onNodeWithText("Continue").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("You're ready to begin.").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("Mulai sekarang").performClick()
         }
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Mulai Tilawah")
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mulai Tilawah").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Mulai Tilawah").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("tilawa-content")
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("tilawa-content").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
