@@ -229,6 +229,8 @@ A logical activity record should contain:
 | Started timestamp | When the user began the activity. |
 | Submitted timestamp | When the user submitted the activity, if applicable. |
 | Completed timestamp | When a qualifying completion was confirmed, if applicable. |
+| Measured activity duration | User-activity/recording elapsed time when available; processing/wait time is excluded from recitation duration and treated separately. |
+| Quran position confidence | Reliable canonical position, ambiguous/lost position, or location unknown; unknown must remain explicit and must not be converted into ayah coverage. |
 | Outcome | Qualified, not qualified, uncertain, technical failure, or cancelled. |
 | Qualification policy version | Identifies the rules applied to the activity. |
 | Verifier version | Identifies the local verification engine/model version where needed for reproducibility. |
@@ -247,7 +249,7 @@ The product must not silently overwrite a previous outcome. If a later attempt q
 
 ### 7.1 Source of truth
 
-The activity history is the source of truth. Progress summaries are derived from qualifying records and must not be maintained as unrelated counters that can drift from history.
+The activity history is the source of truth. Progress summaries are derived from activity records and qualifying evidence; they must not be maintained as unrelated counters that can drift from history. Free Tilawah sessions with unknown/ambiguous location remain in history with an explicit location-unknown state and measured activity duration when available. They must not create fabricated ayah coverage or percentage progress; qualified-session counting remains conditional on the approved qualification policy.
 
 At minimum, the app should support:
 
