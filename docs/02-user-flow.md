@@ -30,7 +30,7 @@ The main journey is Focus-first and has four connected parts:
 8. Setup is complete only when required capability states have been checked. While a Quran task is pending, Quran First attempts to show a Blocking Overlay whenever a selected app is detected in the foreground. Setup completion does not guarantee that the overlay is currently visible or every launch path is covered. This is a best-effort screen-level barrier, not operating-system suspension of the selected app.
 9. If required permissions are denied or Focus is unavailable, Quran First must state clearly that the core Focus protection is not active; it must not represent setup as complete or imply selected apps are being restricted. The user may retry or leave setup, but cannot receive temporary access through an inactive/unverified Focus controller.
 
-**Important:** The chosen duration is temporary access time after a qualifying Quran task and confirmed release condition. It is not a countdown for how long the apps remain locked. The user selects from curated templates; custom duration may be offered subject to DEC-005.
+**Important:** The chosen duration is temporary access time after a qualifying Quran task and confirmed release condition. It is not a countdown for how long the apps remain locked. The user selects from curated templates; exact template values and limits remain subject to DEC-005. No custom-duration option is assumed in the MVP.
 
 Android is prioritized for the first implementation. Exact permission screens and setup sequence will be specified after the Android app-restriction mechanism has passed feasibility testing. iOS remains a possible later platform.
 
