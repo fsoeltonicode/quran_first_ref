@@ -89,7 +89,7 @@ Exit gate:
 
 ### P2.5 — Tilawa Engine & Audio Readiness
 
-**Objective:** Make the selected SDK integration reliable, inspectable and offline under app-owned contracts.
+**Objective:** Make the selected SDK integration reliable and inspectable, with on-device inference and an explicit non-AI network boundary under app-owned contracts.
 
 Deliverables:
 - Pinned SDK/model/verifier/reference/runtime/configuration identity and checksum manifest.
