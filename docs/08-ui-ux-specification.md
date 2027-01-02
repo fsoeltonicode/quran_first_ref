@@ -535,9 +535,9 @@ The Progres destination should show independent sections or tabs for:
 - Tilawah; and
 - Hafalan.
 
-Keep Tilawah and Hafalan measures individually visible because their units and qualification rules differ. Also show the owner-approved combined activity score as a separate engagement indicator, not as a replacement for the individual measures.
+Keep Tilawah and Hafalan measures individually visible because their units and qualification rules differ. Show a numeric assessment score only when it is a documented, supported Tilawa SDK output whose meaning is preserved. Never create a combined Tilawah/Hafalan score or present raw confidence/diagnostic values as a user score.
 
-The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress and a combined activity score. Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. The combined score is an engagement indicator, not a religious grade. Its formula, weighting and edge cases must be specified before implementation. Missing/corrupt history is unavailable, not zero.
+The MVP Progres surface includes attempts by outcome, qualified sessions, unique ayah coverage, measured activity duration, streaks, percentage progress . Show daily and weekly views. Keep Tilawah/Hafalan measures distinct; disclose denominators and duration basis. Any SDK-derived assessment value must be identified according to its documented meaning. If no overall SDK score is available, omit a numeric score and show qualification outcome plus supported checker/mistake summary. Missing/corrupt history is unavailable, not zero.
 
 ### 15.2 Daily and weekly summary
 
@@ -553,13 +553,13 @@ The summary should:
 - show measured activity duration, excluding processing/wait time and distinguishing attempted from qualified totals;
 - show streaks based on consecutive captured local dates with qualifying activity;
 - show percentage coverage using the selected edition's canonical ayah total as the disclosed denominator;
-- show the combined activity score as an engagement indicator, never a religious grade;
+- show only documented, supported SDK assessment values with their original meaning; if no overall score exists, show qualification outcome and supported checker/mistake summary instead;
 - assign each event to the local date in the IANA timezone captured at completion, with Monday–Sunday ISO weeks; and
 - link to the underlying activity history.
 
 A later timezone change does not silently move historical events. Missing or corrupt history is shown as unavailable, not zero.
 
-Metric families are approved under DEC-009. Do not display a metric as authoritative until its calculation, denominator, edge cases and data availability behavior are explicitly specified and tested.
+Metric families are approved under DEC-009. Do not display a metric as authoritative until its calculation, denominator, edge cases and data availability behavior are explicitly specified and tested. Do not derive or fabricate a numeric assessment score from raw SDK confidence or checker diagnostics.
 
 ### 15.3 Activity history
 
@@ -747,7 +747,7 @@ The first UI build should pass these user-visible scenarios:
 4. Final wording for onboarding, overlay, verification results, and error/recovery messages.
 5. Whether memorization text is hidden during recording, visible as a study aid, or selectable by the user — **RESOLVED** by product owner on 2 January 2027: hide during recording, reveal after submission; no show-text toggle.
 6. Recording pause/resume, maximum duration, silence detection, and confirmation behavior.
-7. Exact duration-template values, custom-duration bounds, and whether the setting can vary by activity (DEC-005 remains OPEN).
+7. Whether the selected duration is shared across Tilawah/Hafalan or can vary by activity, default selection, and timer/recovery semantics (DEC-005 remains partly OPEN).
 8. Whether any notifications are required for timer status, expiry, or ongoing monitoring.
 9. Additional report filters, chart presentation, and history date formatting beyond the approved DEC-009 metric/calendar rules.
 10. Whether export, sharing, or deletion of individual activity records is available in the initial release.
