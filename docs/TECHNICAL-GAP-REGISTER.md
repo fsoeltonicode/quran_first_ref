@@ -13,6 +13,7 @@
 - **BLOCKED:** cannot proceed until an external decision/evidence gate is satisfied.
 - **IN PROGRESS:** active work with verifiable evidence.
 - **CLOSED:** evidence and acceptance condition reviewed and satisfied.
+- **NEEDS VERIFICATION:** a historical or suspected issue has not yet been checked against the current target branch/HEAD; do not treat it as a confirmed gap until verified.
 
 ## 2. Register
 
@@ -30,13 +31,13 @@
 | GAP-010 | P0 | False-qualified threshold and challenge set not approved | No approved false-pass target, held-out set, calibration method or confidence interval. | Pre-registered, speaker/session-disjoint challenge set; class/subgroup analysis; confidence intervals and owner approval. | ML + Product + Quran reviewers; DEC-012 | BLOCKED |
 | GAP-011 | P1 | Audio stream lifecycle contract incomplete | Need explicit end reason, ordered suspendable pushes, bounded buffers and stop/drain/cancel semantics. | Contract tests for format, order, backpressure, silence, interruption, cancellation, end and cleanup. | Android + ML | OPEN |
 | GAP-012 | P1 | Tilawa event semantics need exhaustive contract tests | Event stream and return values may overlap; terminal events, unknown events, SDK exceptions and cancellation must be mapped safely. | Contract test suite; subscribe-before-push; deterministic dedupe; unknown -> uncertainty; technical error never becomes success. | Android + ML | IN PROGRESS |
-| GAP-013 | P1 | Complete runtime/model asset identity and rights not closed | SDK, stream model, verifier, reference and runtime need exact provenance and checksum/size manifest; redistribution rights remain unresolved. | Full SBOM/asset manifest, pinned versions/checksums, written license/redistribution approval and offline test. | Android + Legal; DEC-010 / asset-rights gate | BLOCKED |
+| GAP-013 | P1 | Complete runtime/model asset identity and integrity not closed | SDK, stream model, verifier, reference and runtime need exact provenance and checksum/size manifest; on-device execution and compatibility must be demonstrated. | Full SBOM/asset manifest, pinned versions/checksums, on-device inference test and no-audio/user-data-egress evidence. | Android + ML; DEC-010 | OPEN |
 | GAP-014 | P1 | Physical-device performance and compatibility unmeasured broadly | Hosted emulator pass does not prove microphone/runtime performance on real low/mid/high devices. | Agreed device matrix, CPU/RAM/latency/thermal/battery results and microphone routing/interruption tests. | Android + ML; DEC-018 | OPEN |
 | GAP-015 | P0 | Indonesian privacy/legal review incomplete | Local-only engineering direction is recorded, but lawful basis, controller, notices, rights, DPIA and breach obligations are not signed off. | Release-stage legal/privacy review and documented DPIA decision. | Legal/Privacy + Product; DEC-016 | BLOCKED |
 | GAP-016 | P1 | Storage, encryption, backup, retention and deletion decisions remain open | DB/key lifecycle and backup/export/deletion behavior not approved. | Threat model + ADR; migration/key-loss/corruption tests; approved retention, backup, deletion and export rules. | Android + Security + Privacy; DEC-014/015 | OPEN |
 | GAP-017 | P1 | Final minimum OS/device floor remains open | Prototype minSdk does not equal a product support commitment; Tilawa SDK compatibility is only one constraint. | Approved min OS/hardware floor and tested representative device matrix. | Product + Android; DEC-018 | OPEN |
 | GAP-018 | P2 | Branch protection and review enforcement are weak | Branch protection reported disabled on inspected branches. | Owner-approved rulesets/required checks and documented exception policy. | Repository admin + Product | OPEN |
-| GAP-019 | P2 | Gradle build reproducibility needs review | Earlier integration audit noted missing committed Gradle Wrapper and use of system Gradle in CI. Re-check current branch before action. | Trusted wrapper scripts/JAR/properties pinned and checksum-verified, or explicit approved alternative. | Android / CI | OPEN |
+| GAP-019 | P2 | Gradle build reproducibility needs review | A historical integration audit noted possible missing committed Gradle Wrapper and use of system Gradle in CI; this has not been confirmed against the current target HEAD. | Inspect current target HEAD; if confirmed, pin trusted wrapper scripts/JAR/properties and checksum, or document an approved alternative. | Android / CI | NEEDS VERIFICATION |
 | GAP-020 | P1 | Production composition/orchestration needs clean ownership | Prototype integration must not let verifier callbacks control Focus or directly update verified progress. | App-owned orchestration and architecture tests proving controller/policy ownership. | Android + Product; DEC-011/012 | OPEN |
 | GAP-021 | P1 | Progress model and journey cursor need product rules | History, verified progress, last-qualified passage and sequential cursor are distinct concepts. | Approved metrics, transition rules and acceptance examples for tilawah and memorization separately. | Product + Quran content; DEC-008/009 | OPEN |
 | GAP-022 | P2 | UI/UX and accessibility have not been locked against production journey | Prototype screens do not replace approved onboarding, permissions, reader, result and history flows. | P2.2 journey, wireflow, accessibility acceptance and product approval. | Product + Design | OPEN |
@@ -49,7 +50,7 @@ These items are not treated as unresolved merely because the overall product is 
 - Run #770 build/lint/unit/APK/manifest/offline-asset checks and emulator instrumentation job completed successfully.
 - The silence-boundary test correction was test-only; no production detector algorithm was changed by that commit.
 - The Focus prototype has a frozen baseline pointer.
-- The repository has an approved local-only/no-telemetry direction and a canonical Tilawa SDK architecture selection.
+- The repository has an approved on-device inference direction, a no-telemetry baseline and a canonical Tilawa SDK architecture selection.
 - The product architecture already requires verifier/Focus/progress ownership separation.
 
 These facts close only their specific evidence items. They do not close related GAPs unless the stated closure evidence is met.
@@ -66,7 +67,8 @@ These facts close only their specific evidence items. They do not close related 
 ### Must remain blocked before beta/public or commercial distribution
 
 - GAP-006 / GAP-007 — Quran source/page-map rights.
-- GAP-013 — SDK/model/verifier/reference/runtime rights and complete asset identity.
+- GAP-013 — SDK/model/verifier/reference/runtime identity, integrity and on-device execution evidence.
+- Distribution-rights clearance is assigned to the designated release owner. It remains a public/commercial release sign-off, but is not an engineering team's engine-selection or integration task.
 - GAP-015 — Indonesian privacy/legal review.
 - GAP-014 / GAP-017 — real-device performance and supported device floor.
 - GAP-001 / GAP-002 / GAP-003 — Focus capability and policy evidence if Focus is included in the release.
